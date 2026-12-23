@@ -1,0 +1,23 @@
+/* The list of places. Each one lives in its own file (lugares/<id>.js), read only when somebody goes there.
+   n = island number, id = file name, grupo = heading in the map, pronto = already open to the public.
+   Lugares.carregar(n) resolves to true when the island is on the grid. */
+const Lugares = (() => {
+  const T = [
+    [4, 'jogos', 'Sala de jogos', 'Bairro', 1], [5, 'burger', 'burgerQueen', 'Bairro', 1],
+    [39, 'natal', 'Vila de Natal', 'Passeios', 1], [11, 'praia', 'Praia', 'Passeios', 1], [13, 'parque', 'Parque de diversões', 'Passeios', 0], [14, 'zoo', 'Zoológico', 'Passeios', 1], [30, 'lago', 'Lago', 'Passeios', 1], [31, 'camping', 'Camping', 'Passeios', 1], [16, 'museu', 'Museu', 'Passeios', 1], [40, 'arvore', 'Casa na árvore', 'Passeios', 0],
+    [20, 'padaria', 'Padaria', 'Comer', 1], [21, 'sorveteria', 'Sorveteria', 'Comer', 1], [22, 'japones', 'Restaurante japonês', 'Comer', 1], [23, 'pizzaria', 'Pizzaria', 'Comer', 1],
+    [12, 'cinema', 'Cinema', 'Diversão', 1], [25, 'karaoke', 'Karaokê', 'Diversão', 1], [26, 'balada', 'Balada anos 80', 'Diversão', 1], [27, 'boliche', 'Boliche', 'Diversão', 1], [28, 'kart', 'Kartódromo', 'Diversão', 0], [29, 'estadio', 'Estádio', 'Diversão', 1],
+    [99, 'exemplo', 'Exemplo', 'Teste', 0], [33, 'pet', 'Pet shop', 'Serviços', 1], [34, 'roupas', 'Loja de roupas', 'Serviços', 1], [37, 'escolinha', 'Escolinha', 'Serviços', 0]
+  ].map(([n, id, nome, grupo, pronto]) => ({ n, id, nome, grupo, pronto: !!pronto }));
+  const por = Object.fromEntries(T.map(l => [l.n, l])), wait = {};
+  function carregar(n) {
+    if (n < 4 || Casa.PLACES[n]) return wait[n] || Promise.resolve(true); if (!por[n]) return Promise.resolve(false);
+    return wait[n] ||= new Promise(ok => {
+      const s = document.createElement('script'); s.src = 'lugares/' + por[n].id + '.js'; const t = setTimeout(() => s.onerror(), 20000);
+      s.onload = async () => { clearTimeout(t); await Casa.PLACES[n]?.precisa; if (Casa.PLACES[n]) return ok(true); s.onerror(); }; s.onerror = () => { clearTimeout(t); delete wait[n]; s.remove(); ok(false); }; document.head.append(s);
+    });
+  }
+  // a file shared by several places, read once: lugares/<nome>.js. A place that needs one says precisa: Lugares.junto('nome')
+  const extra = {}, junto = nome => extra[nome] ||= new Promise(ok => { const s = document.createElement('script'); s.src = 'lugares/' + nome + '.js'; s.onload = () => ok(true); s.onerror = () => { delete extra[nome]; s.remove(); ok(false); }; document.head.append(s); });
+  return { LISTA: T, por, carregar, junto };
+})();

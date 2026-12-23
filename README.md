@@ -1,2 +1,22 @@
-# tamoai
-little silly vibecoded game
+# tamoAI
+
+Jogo em pixel art no navegador, no estilo Habbo: uma casa para andar, sentar, dormir, ouvir música, conversar e brincar com a Lani, a golden retriever.
+
+Tudo é HTML, canvas e JavaScript puro. Não há dependências nem etapa de build.
+
+## Pastas
+
+- `casa/`: o jogo. `casa.js` tem o mapa e os móveis, `jogo.js` o movimento, os menus e as ações, `bairro.js` a rua e a biblioteca, `avatar.js` os bonecos, `lani.js` a cachorra, `editor.js` a tela de personagem, `trilha.js` e `caixa.js` a música, `conversa.js` o chat, `voz.js` a voz por proximidade.
+- `casa/lugares/`: um arquivo por lugar do bairro (zoológico, museu, pet shop, loja de roupas, escolinha e outros). `pincel.js` é a tela de desenho do museu e da lousa.
+- `editor/`: o editor de personagem em uma página só dele. O `avatar.js` daqui é a versão mais nova do desenho dos bonecos; o cabeçalho do arquivo descreve como usar.
+- `trilhas/`: tocador das músicas 8-bit.
+
+## Rodar
+
+```
+python3 -m http.server 8000
+```
+
+Depois abra `http://localhost:8000/casa/`.
+
+Fora do claude.ai o jogo roda para uma pessoa só. Conversa, voz, presença de outras pessoas e personagem salvo na conta usam recursos dos artefatos do Claude.

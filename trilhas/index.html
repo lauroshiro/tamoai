@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<title>Trilhas sonoras</title>
+<meta name="claude:search" content="Seletor de música 8-bit para um jogo de salas em pixel art no estilo Habbo. A pessoa escolhe entre natal, lo-fi, indie, rock, medieval e silêncio, e ajusta o volume. Um rádio em pixel art toca em um cenário que muda com a trilha. Também: jukebox chiptune, trilha sonora de jogo.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Pixelify+Sans:wght@600&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff1d6,#262a3d);--ink:light-dark(#1d2130,#fbeed5);--line:light-dark(#1d2130,#0f1220);--tr-fundo:light-dark(#fffaf0,#343a54);--tr-tinta:var(--ink)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 "Atkinson Hyperlegible",Verdana,sans-serif}
+main{min-height:100%;display:grid;grid-template-columns:minmax(0,1fr) minmax(340px,420px)}
+#palco{position:relative;border-right:3px solid var(--line);background:#1b2140;overflow:hidden}
+canvas{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated}
+section{padding:24px 22px;align-self:center}
+h1{font:600 38px/1.05 "Pixelify Sans","Courier New",monospace;margin:0 0 6px}
+#agora{margin:0 0 18px}
+@media(max-width:799px){main{grid-template:min(46vh,360px) auto/minmax(0,1fr);min-height:0}#palco{border-right:0;border-bottom:3px solid var(--line)}section{padding:18px 16px 24px;align-self:start}h1{font-size:32px}}
+</style></head><body>
+<main><div id="palco"><canvas id="tela" role="img" aria-label="Rádio em pixel art em um cenário que muda com a trilha"></canvas></div>
+<section><h1>Trilhas sonoras</h1><p id="agora" role="status">Escolha uma trilha para ouvir.</p><div id="painel"></div></section></main>
+<script src="trilha.js"></script>
+<script>
+{
+const $=i=>document.getElementById(i),tela=$('tela'),c=tela.getContext('2d'),trilha=Trilha.criar();
+trilha.painel($('painel'));
+const FRASE={natal:'Jingle Bells e Deck the Halls com guizos.',lofi:'Batida lenta, acordes de jazz e chiado de vinil.',indie:'Guitarrinha dedilhada e bateria dançante.',rock:'Riff pesado, baixo firme e solo.',medieval:'Dança de castelo com alaúde e tambor.',silencio:'Sem música.'};
+trilha.aoMudar(e=>{$('agora').textContent=FRASE[e.id]});
+if(trilha.id!=='silencio')$('agora').textContent='Clique em qualquer lugar para retomar a música.';
+
+/* ---------- Cenário ---------- */
+let W=0,H=0,X=0,Y=0,t=0;
+const r=(x,y,w,h,cor)=>{c.fillStyle=cor;c.fillRect(Math.round(x),Math.round(y),Math.round(w),Math.round(h))};
+const ceu=cs=>cs.forEach((k,i)=>r(0,Math.floor(Y*i/cs.length),W,Math.ceil(Y/cs.length)+1,k)); // Y = linha do chão
+const sorte=i=>{const s=Math.sin(i*127.1)*43758.5;return s-Math.floor(s)};
+const morro=(base,alt,larg,fase,cor)=>{for(let x=0;x<W;x+=2)r(x,base-alt*(.6+.4*Math.sin((x-X)/larg+fase)),2,H,cor)};
+const estrelas=n=>{for(let i=0;i<n;i++)r(sorte(i)*W,sorte(i+50)*Y*.7,1,1,(i+t>>3)%5?'#cfd6f5':'#7c86b8')};
+const disco=(x,y,R,cor)=>{for(let j=-R;j<=R;j++){const w=Math.floor(Math.sqrt(R*R-j*j));r(x-w,y+j,w*2+1,1,cor)}};
+const pinheiro=(x,y,s,luz)=>{r(x-2,y-6,4,6,'#5b3a29');for(let k=0;k<3;k++)for(let j=0;j<s;j++){const w=Math.round((j+3)*(1+k*.28));const yy=y-6-(3-k)*s*.72+j;r(x-w,yy,w*2,1,j>s-3?'#eaf4ff':'#1f6a4d');r(x-w,yy,w*.7,1,j>s-3?'#fff':'#2c8560')}
+  if(luz){for(let i=0;i<11;i++)r(x-10+sorte(i)*20,y-10-sorte(i+9)*s*1.5,2,2,(i+(t>>2))%3?['#ffd24a','#ff5a4a','#6fc6ff'][i%3]:'#fff');r(x-1,y-11-s*2.16,3,3,'#ffe27a');r(x,y-13-s*2.16,1,7,'#ffe27a');r(x-3,y-10-s*2.16,7,1,'#ffe27a')}};
+const CENA={
+ silencio(){ceu(['#141a38','#1a2145','#212a54','#2a3563']);estrelas(60);disco(X+58,26,12,'#f2ecd0');disco(X+63,22,10,'#1a2145');morro(Y+4,34,40,1,'#1c2446');morro(Y+4,18,26,3,'#161c38');r(0,Y,W,H,'#2f3a52');r(0,Y,W,2,'#46536f');
+  r(X+44,Y-5,17,8,'#e39a55');r(X+42,Y-2,21,5,'#e39a55');r(X+41,Y-7,8,7,'#f0ad68');r(X+41,Y-9,2,2,'#f0ad68');r(X+47,Y-9,2,2,'#f0ad68');r(X+43,Y-4,2,1,'#6b3f22');r(X+53,Y-5,2,6,'#c47c3c');r(X+57,Y-4,2,5,'#c47c3c');
+  c.fillStyle='#cfd6f5';for(let i=0;i<3;i++){const p=(t/3+i*8)%24;const x=Math.round(X+50+p*.5),y=Math.round(Y-13-p);c.fillRect(x,y,4,1);c.fillRect(x+2,y+1,1,1);c.fillRect(x+1,y+2,1,1);c.fillRect(x,y+3,4,1)}},
+ natal(){ceu(['#1c3a66','#25497a','#30598d','#3f6c9f']);estrelas(30);morro(Y+4,40,44,0,'#7fa6c9');morro(Y+4,22,30,2,'#a9c8e0');for(const [d,s] of [[-104,14],[-78,18],[96,16],[122,13]])pinheiro(X+d,Y+2,s);
+  r(0,Y,W,H,'#eaf4ff');r(0,Y+8,W,H,'#cfe2f3');pinheiro(X+56,Y+6,25,1);for(const [x,a,b] of [[-62,'#c8362b','#ffd24a'],[-50,'#2c8560','#fff3dc']]){r(X+x,Y-4,11,11,a);r(X+x+4,Y-4,3,11,b);r(X+x,Y,11,2,b);r(X+x+3,Y-6,2,2,b);r(X+x+6,Y-6,2,2,b)}
+  for(let i=0;i<70;i++)r((sorte(i)*W+Math.sin(t/9+i)*4+W)%W,(sorte(i+99)*H+t*(.6+sorte(i+7)*.6))%H,i%4?1:2,i%4?1:2,'#fff')},
+ lofi(){r(0,0,W,Y,'#6b4a5e');for(let x=X%16-16;x<W;x+=16)r(x,0,1,Y,'#614255');const w=Math.min(W-24,176),x0=X-w/2;r(x0-4,10,w+8,Y-42,'#3a2433');r(x0,14,w,Y-50,'#2b3a63');
+  for(let i=0;i<9;i++){const h=18+sorte(i)*34,x=x0+i*w/9;r(x,Y-36-h,w/9-1,h,i%2?'#1e2a4c':'#243258');for(let k=0;k<6;k++)if(sorte(i*7+k)>.45)r(x+3+(k%2)*7,Y-32-h+(k>>1)*8,3,3,'#ffc66b')}
+  for(let i=0;i<46;i++){const x=x0+sorte(i)*(w-1),y=14+(sorte(i+30)*(Y-54)+t*3)%(Y-54);r(x,y,1,4,'#8ea6d8')}r(X-1,10,3,Y-42,'#3a2433');r(x0-4,Y-36,w+8,4,'#4d3044');
+  r(0,Y,W,H,'#a8693f');r(0,Y,W,3,'#c98552');for(let y=Y+12;y<H;y+=12)r(0,y,W,1,'#935a35');
+  r(X-66,Y+4,16,3,'#3a2433');r(X-59,Y-26,2,30,'#3a2433');r(X-70,Y-38,24,3,'#ffd98a');for(let j=0;j<11;j++)r(X-63-j*.7,Y-37+j,12+j*1.4,1,'#e8a04a');
+  r(X+48,Y-6,12,11,'#f3e6d0');r(X+60,Y-4,3,6,'#d8c5a8');r(X+49,Y-6,10,2,'#5b3522');for(let i=0;i<8;i++)r(X+53+Math.sin((t+i*5)/5)*2,Y-9-i*2,2,2,`rgba(255,243,220,${.55-i*.06})`)},
+ indie(){ceu(['#e8655a','#f0805c','#f69c62','#fbb86e','#ffd384']);disco(X+30,Y-30,24,'#fff0b0');morro(Y+4,38,38,2,'#b9546b');morro(Y+4,22,27,0,'#8c4163');r(0,Y,W,H,'#d9a354');r(0,Y,W,2,'#f0c273');for(let i=0;i<40;i++)r(sorte(i)*W,Y+4+sorte(i+20)*(H-Y),3,1,'#b98440');
+  const x=X-104,y=Y-28;r(x,y,54,16,'#fff3dc');r(x,y+13,56,14,'#2f9c95');r(x,y+13,56,2,'#fff3dc');for(const k of [4,20,36])r(x+k,y+3,13,8,'#5d86a8');r(x+53,y+17,3,3,'#ffe27a');for(const k of [13,43]){disco(x+k,Y-1,6,'#1d2130');disco(x+k,Y-1,2,'#cfd3dc')}
+  for(const [d,h] of [[62,30],[96,42]]){r(X+d,Y-h,7,h+3,'#2f7d5b');r(X+d,Y-h,2,h+3,'#46a077');r(X+d-8,Y-h+10,8,4,'#2f7d5b');r(X+d-8,Y-h+3,4,9,'#2f7d5b');r(X+d+7,Y-h+16,7,4,'#2f7d5b');r(X+d+11,Y-h+8,4,10,'#2f7d5b')}},
+ rock(){r(0,0,W,Y,'#2a1631');for(const [d,k,cor] of [[-70,1,'rgba(255,82,82,.32)'],[0,-1,'rgba(255,205,92,.3)'],[70,1,'rgba(120,120,255,.32)']]){const a=Math.sin(t/7*k+d)*22;c.fillStyle=cor;for(let j=6;j<Y;j+=2){const w=3+j*.24;c.fillRect(Math.round(X+d+a*j/Y-w),j,Math.round(w*2),2)}r(X+d-6,0,12,8,'#120a18')}
+  r(0,0,W,3,'#120a18');r(0,Y,W,H,'#4b2f3e');r(0,Y,W,3,'#75495a');for(const d of [-96,-60,42,78])for(const k of [0,1]){const y=Y-26-k*25;r(X+d,y,24,25,'#16121d');r(X+d+1,y+1,22,2,'#3b3346');disco(X+d+12,y+14,8,'#3b3346');disco(X+d+12,y+14,3+pulso*3,'#15101c')}
+  for(let i=0;i<W/9;i++){const y=H-7-sorte(i)*7-(pulso*5*(i%2))|0;disco(i*9+4,y,4,'#120a18');r(i*9,y+4,9,20,'#120a18');if(i%4===1)r(i*9+7,y-9,2,14,'#120a18')}},
+ medieval(){ceu(['#7fb9d6','#97c8dc','#b2d8e0','#d0e6df']);for(let i=0;i<4;i++){const x=(sorte(i)*W+t*.25)%(W+40)-30,y=14+i*11;r(x,y,28,5,'#f4faf6');r(x+6,y-4,14,4,'#f4faf6')}morro(Y+4,30,42,1,'#8fb584');
+  const p='#a9a4a0',s='#8a8583',l='#c4bfb9';for(const [d,w,h] of [[-100,30,64],[70,30,64],[-72,144,40]]){r(X+d,Y-h,w,h+2,p);r(X+d,Y-h,3,h+2,l);r(X+d+w-5,Y-h,5,h+2,s);for(let k=0;k<w;k+=10)r(X+d+k,Y-h-5,6,5,k?p:l);for(let i=0;i<w*h/110;i++)r(X+d+4+sorte(i)*(w-12),Y-h+5+sorte(i+31)*(h-9),5,1,s)}
+  for(const d of [-85,85]){r(X+d-3,Y-50,6,11,'#3b3b4a');r(X+d-1,Y-88,1,20,'#4a3a2c');const v=Math.round(Math.sin(t/4));r(X+d,Y-88,8,6,'#c8362b');r(X+d+8,Y-88+v,6,5,'#a82a22')}
+  for(const d of [-56,46]){r(X+d,Y-34,12,24,'#c8362b');r(X+d+4,Y-29,4,10,'#ffd24a');r(X+d+2,Y-26,8,3,'#ffd24a');r(X+d,Y-10,4,4,'#c8362b');r(X+d+8,Y-10,4,4,'#c8362b')}
+  r(0,Y,W,H,'#6aa35a');r(0,Y,W,2,'#8dc277');for(let i=0;i<34;i++)r(sorte(i)*W,Y+5+sorte(i+20)*(H-Y),2,2,i%3?'#5a904c':'#fff3b0')}
+};
+let pulso=0;const som=new Uint8Array(128);
+function radio(){ // o rádio fica no meio de todos os cenários
+  const x=X-38,y=Y-34+(pulso>.6?-1:0);r(X-40,Y+9,82,4,'rgba(10,12,25,.35)');
+  r(x+12,y-9,52,3,'#1d2130');r(x+12,y-9,3,10,'#1d2130');r(x+61,y-9,3,10,'#1d2130');
+  r(x-2,y-2,80,48,'#1d2130');r(x,y,76,44,'#d64a2c');r(x,y,76,3,'#f27a52');r(x,y+40,76,4,'#a83218');
+  for(const k of [15,61]){disco(x+k,y+26,13,'#1d2130');disco(x+k,y+26,11,'#4b5068');disco(x+k,y+26,Math.round(6+pulso*3),'#2a2e42');disco(x+k,y+26,2,'#d9dcea')}
+  r(x+29,y+7,18,19,'#1d2130');for(let i=0;i<5;i++){let v=0;for(let k=0;k<6;k++)v+=som[2+i*7+k]/1530;const n=Math.round(v*6);for(let j=0;j<6;j++)r(x+30.5+i*3.3,y+22-j*2.6,2,2,j<n?(j>3?'#ffd24a':'#7be0a0'):'#33384f')}
+  r(x+29,y+30,18,8,'#fff3dc');for(let i=0;i<3;i++)r(x+31+i*5,y+32,4,4,'#1d2130');
+  for(const k of [6,14,58,66])r(x+k,y+6,5,4,'#fff3dc');
+}
+function notas(){for(let i=0;i<5;i++){const p=(t+i*9)%45,x=X+(i%2?1:-1)*(44+p*.5)+Math.sin((t+i*7)/5)*3,y=Y-26-p*1.3;c.globalAlpha=Math.min(1,(45-p)/15);for(const [dx,cor] of [[1,'#1d2130'],[0,'#fff3dc']]){r(x+dx,y+dx+5,4,3,cor);r(x+dx+3,y+dx-3,1,9,cor);r(x+dx+3,y+dx-3,4,2,cor)}}c.globalAlpha=1}
+function pinta(){
+  if(!W)return;som.fill(0);if(trilha.tocando&&trilha.analise)trilha.analise.getByteFrequencyData(som);
+  const g=(som[1]+som[2]+som[3])/765;pulso=Math.max(g>.72?(g-.72)*3.6:0,pulso*.6);
+  c.clearRect(0,0,W,H);CENA[trilha.id]();radio();if(trilha.tocando){notas();if($('agora').textContent!==FRASE[trilha.id])$('agora').textContent=FRASE[trilha.id]}
+}
+const mede=()=>{const b=$('palco').getBoundingClientRect(),e=Math.max(2,Math.min(Math.round(b.height/165),Math.round(b.width/190)));W=tela.width=Math.ceil(b.width/e);H=tela.height=Math.ceil(b.height/e);X=W>>1;Y=Math.round(H*.74);pinta()};
+const ro=new ResizeObserver(mede);ro.observe($('palco'));
+const quieto=matchMedia('(prefers-reduced-motion:reduce)');
+let ult=0;const roda=a=>{if(a-ult>80){ult=a;if(!quieto.matches){t++;pinta()}}requestAnimationFrame(roda)};requestAnimationFrame(roda);
+trilha.aoMudar(pinta);
+window.trilha=trilha;
+}
+</script></body></html>
