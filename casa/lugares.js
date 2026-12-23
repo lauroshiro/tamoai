@@ -4,11 +4,11 @@
 const Lugares = (() => {
   const T = [
     [4, 'jogos', 'Sala de jogos', 'Bairro', 1], [5, 'burger', 'burgerQueen', 'Bairro', 1],
-    [39, 'natal', 'Vila de Natal', 'Passeios', 1], [11, 'praia', 'Praia', 'Passeios', 1], [13, 'parque', 'Parque de diversões', 'Passeios', 0], [14, 'zoo', 'Zoológico', 'Passeios', 1], [30, 'lago', 'Lago', 'Passeios', 1], [31, 'camping', 'Camping', 'Passeios', 1], [16, 'museu', 'Museu', 'Passeios', 1], [40, 'arvore', 'Casa na árvore', 'Passeios', 0],
+    [39, 'natal', 'Vila de Natal', 'Passeios', 1], [11, 'praia', 'Praia', 'Passeios', 1], [13, 'parque', 'Parque de diversões', 'Passeios', 1], [14, 'zoo', 'Zoológico', 'Passeios', 1], [30, 'lago', 'Lago', 'Passeios', 1], [31, 'camping', 'Camping', 'Passeios', 1], [16, 'museu', 'Museu', 'Passeios', 1], [40, 'arvore', 'Casa na árvore', 'Passeios', 1],
     [20, 'padaria', 'Padaria', 'Comer', 1], [21, 'sorveteria', 'Sorveteria', 'Comer', 1], [22, 'japones', 'Restaurante japonês', 'Comer', 1], [23, 'pizzaria', 'Pizzaria', 'Comer', 1],
-    [12, 'cinema', 'Cinema', 'Diversão', 1], [25, 'karaoke', 'Karaokê', 'Diversão', 1], [26, 'balada', 'Balada anos 80', 'Diversão', 1], [27, 'boliche', 'Boliche', 'Diversão', 1], [28, 'kart', 'Kartódromo', 'Diversão', 0], [29, 'estadio', 'Estádio', 'Diversão', 1],
-    [99, 'exemplo', 'Exemplo', 'Teste', 0], [33, 'pet', 'Pet shop', 'Serviços', 1], [34, 'roupas', 'Loja de roupas', 'Serviços', 1], [37, 'escolinha', 'Escolinha', 'Serviços', 0]
-  ].map(([n, id, nome, grupo, pronto]) => ({ n, id, nome, grupo, pronto: !!pronto }));
+    [12, 'cinema', 'Cinema', 'Diversão', 1], [25, 'karaoke', 'Karaokê', 'Diversão', 1], [26, 'balada', 'Balada anos 80', 'Diversão', 1], [27, 'boliche', 'Boliche', 'Diversão', 1], [28, 'kart', 'Kartódromo', 'Diversão', 1], [29, 'estadio', 'Estádio', 'Diversão', 1],
+    [99, 'exemplo', 'Exemplo', 'Teste', 0], [33, 'pet', 'Pet shop', 'Serviços', 1], [34, 'roupas', 'Loja de roupas', 'Serviços', 1], [37, 'escolinha', 'Escolinha', 'Serviços', 1]
+  ].map(([n, id, nome, grupo, pronto]) => ({ n, id, nome, grupo, pronto: !!pronto })), arvore = T.find(l => l.id === 'arvore'); arvore.senha = 'jujuba'; arvore.dica = 'Só entra quem sabe o nome do sapo do Téo. Ele vive na pracinha.';
   const por = Object.fromEntries(T.map(l => [l.n, l])), wait = {};
   function carregar(n) {
     if (n < 4 || Casa.PLACES[n]) return wait[n] || Promise.resolve(true); if (!por[n]) return Promise.resolve(false);

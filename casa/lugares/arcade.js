@@ -158,10 +158,10 @@
 })(typeof window === 'undefined' ? globalThis : window);
 
 /* Liga um jogo do Arcade à casa: Arcade.mesa('boliche', 'Boliche', () => criar) devolve { abrir(J), recebe(J, m), fecha(J) }.
-   O estado de cada pessoa viaja em J.divulga como { a: id do jogo, ...estado }. */
+   O estado de cada pessoa viaja em J.divulga como { ...estado, jg: id do jogo }. */
 Arcade.mesa = (id, titulo, criar, premio = () => 0) => {
   let m = null, fechaTela = null;
-  const passa = p => { if (!m) return; const d = p.dados; if (p.saiu || !d || typeof d !== 'object' || d.a !== id) m.sai(p.id); else m.chega(p.id, { nome: p.nome, look: p.look, j: d }); };
+  const passa = p => { if (!m) return; const d = p.dados; if (p.saiu || !d || typeof d !== 'object' || d.jg !== id) m.sai(p.id); else m.chega(p.id, { nome: p.nome, look: p.look, j: d }); };
   const limpa = J => { if (!m) return; const x = m; m = null; fechaTela = null; x.fechar(); J.divulga(null); };
   return {
     get aberto() { return !!m; },
@@ -169,7 +169,7 @@ Arcade.mesa = (id, titulo, criar, premio = () => 0) => {
       if (m) return; const el = document.createElement('div'); el.className = 'arc-moldura';
       fechaTela = J.quadro(titulo, el, { aoFechar: () => limpa(J), aoTeclar: (e, desceu) => !!m?.tecla(e, desceu) });
       m = Arcade.montar(el, a => criar(a, op), {
-        eu: { id: J.meuId || 'eu', nome: J.eu.name || 'Você', look: J.eu.look }, publicar: s => J.divulga(s && { a: id, ...s }), avisar: s => J.anuncia(s), audio: () => J.som,
+        eu: { id: J.meuId || 'eu', nome: J.eu.name || 'Você', look: J.eu.look }, publicar: s => J.divulga(s && { ...s, jg: id }), avisar: s => J.anuncia(s), audio: () => J.som,
         ler: (k, d) => J.lembra(k, d), guardar: (k, v) => J.guarda(k, v), resultado: r => { const n = Math.round(premio(r)); if (n > 0) J.ganha(n, r.texto + '.'); }
       });
       J.outros().forEach(p => passa({ ...p, dados: p.dados })); m.foco();

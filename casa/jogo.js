@@ -74,7 +74,7 @@
   const same = (a, b) => !!a && a.x === b.x && a.y === b.y, taken = s => npcs.some(p => same(p.seat, s)) || [...folk.values()].some(p => !p.mine && (same(p.seat, s) || same(p.sitting, s))), crowded = (x, y) => [...folk.values()].some(p => !p.mine && p.goal && p.goal[0] === x && p.goal[1] === y);
   const swings = Casa.ITEMS.filter(i => i.swing), swingOf = s => { for (const i of swings) { const k = i.seats.indexOf(s); if (k >= 0) return [i, k]; } return null; };
   const THRONES = new Set(Casa.ITEMS.filter(i => i.label === 'Vaso').flatMap(i => i.seats));
-  const VERSAO = '0.8'; // goes up with every update of the game
+  const VERSAO = '0.99'; // goes up with every update of the game
   let mark = null, climbing = false, cover = false;
   // A new order in mid step finishes the step first, so nobody slides back to the last tile
   const heading = p => p.route.length && !p.seat ? [Math.sign(p.route[0][0] - p.x), Math.sign(p.route[0][1] - p.y)] : [0, 0];
@@ -453,8 +453,13 @@
     });
   }
   // straight to a place, from wherever you are (the map and the bus)
+  // the tree house only opens for who knows the password; Téo, in the square, tells it
+  let errou = 0; function pedeSenha(L) {
+    const f = document.createElement('form'), p = document.createElement('p'), i = document.createElement('input'), b = document.createElement('button'); p.textContent = L.dica; p.setAttribute('role', 'status'); i.maxLength = 20; i.autocomplete = 'off'; i.setAttribute('aria-label', 'Senha'); i.style.cssText = 'font:inherit;padding:8px 10px;width:min(240px,100%);border:2px solid #2b2230'; b.className = 'vai'; b.textContent = 'Entrar'; b.style.marginLeft = '8px'; f.append(p, i, b);
+    f.onsubmit = e => { e.preventDefault(); if (i.value.normalize('NFD').replace(/[^a-z]/gi, '').toLowerCase() === L.senha) { store.set('senha.' + L.id, 1); fecha(); ride(L.n); } else { p.textContent = ++errou > 2 ? 'Psiu… começa com J e é um docinho de goma.' : 'Não é essa. ' + L.dica; i.select(); } }; const fecha = J.painel('Qual é a senha?', f); i.focus();
+  }
   async function ride(n) {
-    if (climbing) return; const L = Lugares.por[n]; me.route = []; me.done = null; climbing = 'porta'; held.clear(); if (!await Lugares.carregar(n)) { climbing = false; return say('Esse lugar não abriu agora. Tente de novo daqui a pouco.'); }
+    if (climbing) return; const L = Lugares.por[n]; if (L.senha && !store.get('senha.' + L.id, 0)) return pedeSenha(L); me.route = []; me.done = null; climbing = 'porta'; held.clear(); if (!await Lugares.carregar(n)) { climbing = false; return say('Esse lugar não abriu agora. Tente de novo daqui a pouco.'); }
     climbing = false; adopt(n); const e = Casa.PLACES[n].entrada; travel(e[0] + n * UP, e[1], e[2], 'Chegamos: ' + L.nome + '!', 'Bi-bi! Todos a bordo.');
   }
   function travel(x, y, dir, t, go = 'Vrum, vrum!') { say(go); leaveBy(() => appear(x, y, dir, () => say(t))); }
@@ -793,7 +798,7 @@
   const start = async d => {
     const goTo = Lugares.LISTA.find(l => l.id === new URLSearchParams(location.search).get('lugar')), far = Number.isInteger(d?.x) ? Casa.isle(d.x) : goTo ? goTo.n : 0; if (far > 3 && await Lugares.carregar(far)) { adopt(far); if (goTo) { const e = Casa.PLACES[far].entrada; d = { x: e[0] + far * UP, y: e[1] }; } }
     if (d && Number.isInteger(d.x) && Casa.free(d.x, d.y)) { me.x = me.tx = d.x; me.y = me.ty = d.y; on = { ...d.on, vitrola: false }; bakeDark(); } else { const spots = [[24, 11], [23, 12], [24, 13], [26, 11], [22, 13], [16, 11], [17, 10]]; [me.x, me.y] = [me.tx, me.ty] = pick(spots); }
-    zoom = store.get('zoom', 0) || (innerWidth < 560 ? 2 : Math.max(2, Math.min(4, Math.round(Math.min(innerWidth / 420, innerHeight / 290))))); fit(); if (d?.msg) $('msg').value = d.msg; requestAnimationFrame(loop); connect(); [0, 1, 2, 3].forEach(n => setTimeout(() => sheet(n), 600 + n * 500)); if (d && Number.isInteger(d.x)) { if (!me.name) who(); } else openCover(() => me.name ? say('Que bom te ver de novo!') : who());
+    zoom = store.get('zoom', 0) || (innerWidth < 560 ? 2 : Math.max(2, Math.min(4, Math.round(Math.min(innerWidth / 420, innerHeight / 290))))); fit(); if (d?.msg) $('msg').value = d.msg; requestAnimationFrame(loop); connect(); lugar()?.chegou?.(J); [0, 1, 2, 3].forEach(n => setTimeout(() => sheet(n), 600 + n * 500)); if (d && Number.isInteger(d.x)) { if (!me.name) who(); } else openCover(() => me.name ? say('Que bom te ver de novo!') : who());
   };
   window.claude?.hot?.snapshot?.(() => ({ x: me.tx, y: me.ty, on, msg: $('msg').value })); window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
   window.__casa = { J, adopt, ride, byId, hora: setHora, damas, me, dog, dogOptions, sendDog, folk, share, voz, listeners, npcs, npcOptions, world, on: () => on, options: id => options(byId[id]), disc, go, cam: () => cam, zoom: () => zoom, nodes };

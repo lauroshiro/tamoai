@@ -68,7 +68,7 @@ const Casa = (() => {
     }
   }
 
-  /* ---------- zones (areas printed on the plan) ---------- */
+  /* ---------- zones ---------- */
   const ZONES = {
     deck: ['Deck e churrasqueira', '', [3, 12]], cozinha: ['Cozinha', '', [8, 12]], jantar: ['Jantar', '', [15, 10]], estar: ['Estar', '', [21, 13]],
     servico: ['Área de serviço', '', [9, 4]], lavabo: ['Lavabo', '', [15, 5]], escritorio: ['Quarto/Escritório', '', [20, 6]],
