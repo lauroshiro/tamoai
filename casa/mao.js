@@ -35,7 +35,14 @@ const Mao = (() => {
     copo: r => { r(3, 3, 8, 9, K); r(4, 4, 6, 7, '#eef3f6'); r(4, 4, 6, 1, '#b9c4cf'); r(5, 5, 1, 5, '#ffffff'); }, papel: r => { r(3, 4, 8, 7, K); r(2, 5, 10, 5, K); r(4, 5, 6, 5, '#fffaf0'); r(3, 6, 8, 3, '#fffaf0'); r(5, 6, 3, 1, '#c9bda8'); r(7, 8, 3, 1, '#c9bda8'); r(4, 8, 1, 1, '#c4362f'); }, palito: r => { r(5, 2, 4, 10, K); r(6, 3, 2, 8, '#e0b878'); }, cabo: r => { r(5, 3, 3, 9, K); r(6, 4, 1, 7, '#4f8446'); r(7, 6, 3, 3, K); r(7, 7, 2, 1, '#6da159'); },
     miolo: r => { r(3, 3, 7, 3, K); r(5, 4, 3, 6, K); r(3, 8, 7, 4, K); r(4, 4, 5, 1, '#c4362f'); r(6, 4, 1, 6, '#f7e3b0'); r(4, 9, 5, 2, '#c4362f'); r(6, 1, 1, 3, '#6f4224'); }, espinha: r => { r(1, 5, 11, 3, K); [4, 6, 8].forEach(x => r(x - 1, 3, 3, 7, K)); r(1, 4, 3, 5, K); r(2, 6, 9, 1, '#fffaf0'); [4, 6, 8].forEach(x => r(x, 4, 1, 5, '#fffaf0')); r(2, 5, 1, 3, '#fffaf0'); r(10, 5, 1, 3, '#fffaf0'); }
   };
-  const feitos = new Map(), tela = (k, f) => { let c = feitos.get(k); if (!c) { c = document.createElement('canvas'); c.width = c.height = 13; const g = c.getContext('2d'); f((x, y, w, h, q) => { g.fillStyle = q; g.fillRect(x, y, w, h); }, g); if (feitos.size > 600) feitos.clear(); feitos.set(k, c); } return c; };
+  // the ink around the item turns into a deep tone of its own colors, like the contour of the people (shade, in avatar.js)
+  const amacia = g => {
+    const im = g.getImageData(0, 0, 13, 13), d = im.data, o = d.slice(), at = (x, y) => (y * 13 + x) * 4, cheio = (x, y) => x >= 0 && y >= 0 && x < 13 && y < 13 && d[at(x, y) + 3] > 0, ink = i => d[i] === 29 && d[i + 1] === 33 && d[i + 2] === 48;
+    for (let y = 0; y < 13; y++) for (let x = 0; x < 13; x++) { const i = at(x, y); if (!d[i + 3] || !ink(i)) continue; const l = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]], v = l.map(([a, b]) => [x + a, y + b]); if (v.every(q => cheio(...q))) continue;
+      const q = v.filter(q => cheio(...q)).map(q => at(...q)).filter(i => !ink(i)); [58, 31, 63].forEach((k, n) => { if (q.length) o[i + n] = Math.round(q.reduce((s, j) => s + d[j + n], 0) / q.length * .5 + k * .5); }); }
+    im.data.set(o); g.putImageData(im, 0, 0);
+  };
+  const feitos = new Map(), tela = (k, f) => { let c = feitos.get(k); if (!c) { c = document.createElement('canvas'); c.width = c.height = 13; const g = c.getContext('2d'); f((x, y, w, h, q) => { g.fillStyle = q; g.fillRect(x, y, w, h); }, g); amacia(g); if (feitos.size > 600) feitos.clear(); feitos.set(k, c); } return c; };
   // the item as it is now: fuller or emptier, whole or bitten. Bites come from the side of the mouth (left; mirrored when facing left)
   function desenho(c, q) {
     const o = COISAS[c]; if (!o) return null; if (q <= 0) return o.resto ? tela(o.resto, RESTO[o.resto]) : null; const e = Math.max(1, Math.ceil(q * 8));

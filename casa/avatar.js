@@ -25,7 +25,7 @@
    Só vale se Avatar.canCarry(look): adolescente, adulto ou velho. Não desenhe o bebê à parte enquanto isso.
    Avatar.clean(obj) valida um look vindo de fora. */
 (function (root) {
-  const W = 32, H = 52, AX = 16, AY = 46, GW = 24, GH = 40, INK = '#1d2130';
+  const W = 32, H = 52, AX = 16, AY = 46, GW = 24, GH = 40, INK = '#1d2130', LINE = '#line'; // LINE: contour, painted at the end in a deep tone of whatever it surrounds
   const SKIN = ['#ffdcc0', '#f3bd94', '#dc9c6c', '#b87346', '#87502f', '#573422', '#93cf86', '#9db0ea'];
   const HAIRC = ['#2b2230', '#5a3524', '#96592e', '#d9a04a', '#f1d78a', '#c4492e', '#b9bcc9', '#e36f9f', '#3f8fc4', '#5fae6b', '#3a2a24', '#7a5236', '#b88a55', '#cfae6e', '#3d9b93', '#eceff1'];
   const CLOTH = ['#f5efe0', '#2f3448', '#7d8496', '#cf4632', '#ea9a3e', '#f2cf56', '#4f9e5e', '#2f9c95', '#3d68b2', '#7c58ab', '#e58bab', '#80553a', '#243560', '#8e4a60', '#4c5f5a', '#e5cdae', '#35557a', '#66774a', '#23262e', '#c9616b', '#a9bfd4', '#dca24e', '#fbfcff'];
@@ -557,7 +557,7 @@
         }
         k.forEach((c, i) => { if (c !== '.') q.push([x0 + i, y + j - (facing ? 0 : tilt > 0 && i < 2 || tilt < 0 && i > k.length - 3 ? 1 : 0), far ? dk(pal[c], .16) : pal[c]]); });
       });
-      if (!far || wk) for (const [a, b] of q) if (b > y) for (const [i, j] of [[1, 0], [0, -1]]) if (out[(b + j) * W + a + i] && !q.some(p => p[0] === a + i && p[1] === b + j) && b + j > y) put(a + i, b + j, INK);
+      if (!far || wk) for (const [a, b] of q) if (b > y) for (const [i, j] of [[1, 0], [0, -1]]) if (out[(b + j) * W + a + i] && !q.some(p => p[0] === a + i && p[1] === b + j) && b + j > y) put(a + i, b + j, LINE);
       for (const [a, b, c] of q) put(a, b, c);
     };
     // Legs drawn at their final size, one row at a time from the hip through the knee to the ankle, so a planted foot stays exactly on the same spot of the floor
@@ -608,7 +608,7 @@
       for (let j = 0; j + 1 < pts.length; j++) { const [a, b] = pts[j], [c, d] = pts[j + 1], n = Math.max(1, Math.abs(c - a), Math.abs(d - b)); for (let t = j ? 1 : 0; t <= n; t++) line.push([Math.round(a + (c - a) * t / n), Math.round(b + (d - b) * t / n)]); }
       line.forEach(([a, b], t) => { const c = t >= line.length - 2 || bare || !long && t > 2 ? S : dk(shirt, .1); for (const [v, w] of [[0, 0], [1, 0], [0, 1], [1, 1]]) q.set((a + v) + ',' + (b + w), v && w ? dk(c, .12) : c); });
       const cells = [...q].map(([z, c]) => [...z.split(',').map(Number), c]);
-      for (const [a, b] of cells) for (const [i, j] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (!q.has((a + i) + ',' + (b + j)) && !(b >= y0 + 1 && b < y0 + 3 && a + i < sx)) put(a + i, b + j, INK);
+      for (const [a, b] of cells) for (const [i, j] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (!q.has((a + i) + ',' + (b + j)) && !(b >= y0 + 1 && b < y0 + 3 && a + i < sx)) put(a + i, b + j, LINE);
       for (const [a, b, c] of cells) put(a, b, c);
       const far = Math.max(...pts.map(p => p[0])), at = pts.find(p => p[0] === far); hand = [far + 2 - AX, at[1] + 1 - AY];
     }
@@ -629,7 +629,7 @@
         if (!front) for (let j = 1; j < h - 1; j++) one(gx - 1, gy + j, '#fffaf0');
       }
       const cells = [...q].map(([z, c]) => [...z.split(',').map(Number), c]);
-      for (const [a, b] of cells) for (const [i, j] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (!q.has((a + i) + ',' + (b + j)) && !(b >= y0 + 1 && b < y0 + 3 && a + i < sx)) put(a + i, b + j, INK);
+      for (const [a, b] of cells) for (const [i, j] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (!q.has((a + i) + ',' + (b + j)) && !(b >= y0 + 1 && b < y0 + 3 && a + i < sx)) put(a + i, b + j, LINE);
       for (const [a, b, c] of cells) put(a, b, c);
     }
 
@@ -643,12 +643,12 @@
       if (baby) return phone(mx, CHIN - 2);
       seg(sx, y0 + 1, ex, ey, near); if (!back) { seg(ex, ey, mx + 1, my + 1, low); dot(mx + 1, my, S); if ((sign === 'duas' || cel) && !side) { const fx = AX - u.indexOf(12) + colOf(u, side ? 10 : 7); if (cel) { const bx = Math.min(fx, mx - 4), by = my + (kid ? 0 : 1); seg(bx, y0 + 1, bx, by, near); seg(bx + 1, by, mx - 3, by, low); } else { seg(fx, y0 + 2, mx - 2, my + 2, low); dot(mx - 2, my + 1, S); } } if (sign === 'canta') for (const [a, b, c] of [[0, -2, '#8391a8'], [1, -2, '#565b66'], [0, -1, '#565b66'], [1, -1, INK]]) q.set((mx + a) + ',' + (my + b), c); }
       const cells = [...q].map(([z, c]) => [...z.split(',').map(Number), c]);
-      for (const [a, b] of cells) for (const [i, j] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (!q.has((a + i) + ',' + (b + j)) && !(b >= y0 + 1 && b < y0 + 3 && a + i < sx)) put(a + i, b + j, INK);
+      for (const [a, b] of cells) for (const [i, j] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (!q.has((a + i) + ',' + (b + j)) && !(b >= y0 + 1 && b < y0 + 3 && a + i < sx)) put(a + i, b + j, LINE);
       for (const [a, b, c] of cells) put(a, b, c); if (cel && !back) phone(mx, my);
     }
     // the phone in front of the chest, a thumb on each side; the second drawing taps
     function phone(mx, my) {
-      if (back) return; const l = PHONES[L.phone], tap = sign === 'cel2' ? 1 : 0, x0 = mx - (side ? 0 : 2), y1 = my - 5, pal = { C: L.phoneColor, D: dk(L.phoneColor, .3), S: '#bfe6dc', W: lt(L.phoneColor, .6), K: INK, R: L.phoneColor === CLOTH[3] ? CR : CLOTH[3] };
+      if (back) return; const l = PHONES[L.phone], tap = sign === 'cel2' ? 1 : 0, x0 = mx - (side ? 0 : 2), y1 = my - 5, pal = { C: L.phoneColor, D: dk(L.phoneColor, .3), S: '#bfe6dc', W: lt(L.phoneColor, .6), K: dk(L.phoneColor, .6), R: L.phoneColor === CLOTH[3] ? CR : CLOTH[3] };
       l.forEach((r, j) => [...r].forEach((c, i) => { if (c === '.' || side && (i === 2 || i === 3)) return; put(x0 + (side && i > 3 ? i - 2 : i), y1 + j, pal[c]); }));
       const e = x0 + (side ? 3 : 5); put(x0, y1 + 5 - tap, S); put(x0, y1 + 6 - tap, S); put(e, y1 + 4 + tap, S); put(e, y1 + 5 + tap, S);
     }
@@ -663,7 +663,7 @@
         line.forEach(([a, b], t) => { const c = t >= line.length - 2 || bare || !long && t > 2 ? S : dk(shirt, .1); for (const [v, w] of [[0, 0], [1, 0], [0, 1], [1, 1]]) q.set((a + v) + ',' + (b + w), v && w ? dk(c, .12) : c); });
         tops.push([[...q].map(([z, c]) => [...z.split(',').map(Number), c]), q]);
       });
-      for (const [cells, q] of tops) { for (const [a, b] of cells) for (const [i, j] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (!q.has((a + i) + ',' + (b + j)) && b > y0 - 20 && !(a + i > ends[0] && a + i < ends[1] && b + j > y0 && b + j < y0 + 3)) put(a + i, b + j, INK); for (const [a, b, c] of cells) put(a, b, c); }
+      for (const [cells, q] of tops) { for (const [a, b] of cells) for (const [i, j] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (!q.has((a + i) + ',' + (b + j)) && b > y0 - 20 && !(a + i > ends[0] && a + i < ends[1] && b + j > y0 && b + j < y0 + 3)) put(a + i, b + j, LINE); for (const [a, b, c] of cells) put(a, b, c); }
     }
 
     // Leading arm raised in front of the body, drawn last so hair and hats never hide the hand
@@ -680,7 +680,7 @@
         p(4, -8, 4, 3, S); p(4, -10, 1, 2, S); p(6, -10, 1, 2, S); p(5, -9, 1, 1, S); p(7, -9, 1, 1, S); p(5, -6, 3, 1, Sd);
       }
       const cells = [...q].map(([k, c]) => [...k.split(',').map(Number), c]);
-      for (const [a, b] of cells) for (const [i, j] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (!q.has((a + i) + ',' + (b + j)) && !(b >= y0 + 1 && a + i < x)) put(a + i, b + j, INK);
+      for (const [a, b] of cells) for (const [i, j] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (!q.has((a + i) + ',' + (b + j)) && !(b >= y0 + 1 && a + i < x)) put(a + i, b + j, LINE);
       for (const [a, b, c] of cells) put(a, b, c);
       hand = sign === 'joia' ? [x + 4 - AX, y0 + 2 - AY] : [x + 6 - AX, y0 - 7 - AY];
     }
@@ -699,14 +699,14 @@
         p(9, 3, 1, 2, INK); p(12, 3, 1, 1, INK); p(12, 4, 1, 1, INK); p(10, 5, 2, 1, '#8fd0ea');
       }
       const has = (x, y) => q.has(x + ',' + y), cells = [...q].map(([a, c]) => [...a.split(',').map(Number), c]);
-      for (const [x, y] of cells) for (const [i, j] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (!has(x + i, y + j)) put(ox + x + i, y0 + y + j, INK);
+      for (const [x, y] of cells) for (const [i, j] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (!has(x + i, y + j)) put(ox + x + i, y0 + y + j, LINE);
       for (const [x, y, c] of cells) put(ox + x, y0 + y, c);
       if (back) return;
       // Forearm under the baby, starting at the near arm whatever the body width
       const sl = L.top === 'regata' || !LONG.includes(L.top) ? S : dk(L.topColor, .12), u = nUpper ? upper : cols, from = AX - u.indexOf(12) + u.indexOf(6);
-      for (let x = from; x < ox + 16; x++) { put(x, y0 + 7, INK); put(x, y0 + 8, x > ox + 13 ? S : sl); put(x, y0 + 9, x > ox + 13 ? Sd : dk(sl, .15)); put(x, y0 + 10, INK); }
+      for (let x = from; x < ox + 16; x++) { put(x, y0 + 7, LINE); put(x, y0 + 8, x > ox + 13 ? S : sl); put(x, y0 + 9, x > ox + 13 ? Sd : dk(sl, .15)); put(x, y0 + 10, LINE); }
       for (const j of [5, 6, 7]) { put(from, y0 + j, sl); put(from + 1, y0 + j, sl); }
-      put(ox + 16, y0 + 8, INK); put(ox + 16, y0 + 9, INK);
+      put(ox + 16, y0 + 8, LINE); put(ox + 16, y0 + 9, LINE);
     }
 
     if (pose === 'lie') return out;
@@ -717,7 +717,7 @@
   function outline(g, W, H) {
     const o = g.slice();
     for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) if (!g[j * W + i] &&
-      ((i && g[j * W + i - 1]) || (i < W - 1 && g[j * W + i + 1]) || (j && g[(j - 1) * W + i]) || (j < H - 1 && g[(j + 1) * W + i]))) o[j * W + i] = INK;
+      ((i && g[j * W + i - 1]) || (i < W - 1 && g[j * W + i + 1]) || (j && g[(j - 1) * W + i]) || (j < H - 1 && g[(j + 1) * W + i]))) o[j * W + i] = LINE;
     return o;
   }
 
@@ -739,7 +739,7 @@
       const n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)), q = new Map();
       for (let k = 0; k <= n; k++) { const x = Math.round(x0 + (x1 - x0) * k / n), y = Math.round(y0 + (y1 - y0) * k / n), c = k > n - 2 || bare || !long && k > 2 ? l.skin : shirt; if (only && k < n - 2) continue; q.set(x + ',' + y, c); q.set(x + ',' + (y + 1), dk(c, .14)); }
       const cells = [...q].map(([a, c]) => [...a.split(',').map(Number), c]);
-      for (const [a, b] of cells) for (const [i, j] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (!q.has((a + i) + ',' + (b + j)) && (only || Math.abs(a + i - x0) > 1)) put(a + i, b + j, INK);
+      for (const [a, b] of cells) for (const [i, j] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (!q.has((a + i) + ',' + (b + j)) && (only || Math.abs(a + i - x0) > 1)) put(a + i, b + j, LINE);
       for (const [a, b, c] of cells) put(a, b, c);
     };
     if (L.length === 3) {
@@ -804,7 +804,7 @@
     }
     // Ink around the person only; the blanket gets a line in its own color
     const o = outline(out, LW, LH); if (!cover) return o;
-    for (let y = 0; y < LH; y++) for (let x = 0; x < LW; x++) if (o[y * LW + x] === INK && !out[y * LW + x]) {
+    for (let y = 0; y < LH; y++) for (let x = 0; x < LW; x++) if (o[y * LW + x] === LINE && !out[y * LW + x]) {
       const near = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([a, b]) => [x + a, y + b]).filter(([a, b]) => a >= 0 && b >= 0 && a < LW && b < LH && out[b * LW + a]);
       if (near.every(([a, b]) => quilt.has(b * LW + a))) o[y * LW + x] = dk(cover, .3);
     }
@@ -836,7 +836,20 @@
     c = paint(g, W, H, flip); keep(k, c); return c;
   }
   const keep = (k, c) => { if (cache.size > 1500) cache.clear(); cache.set(k, c); };
+  // The contour takes the color of its neighbours, darkened: no black ring around the person
+  const soft = new Map();
+  function shade(g, W, H) {
+    const o = g.slice();
+    for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) if (g[j * W + i] === LINE) {
+      let near = [[1, 0], [-1, 0], [0, 1], [0, -1]], q = [];
+      for (const w of [near, [[1, 1], [-1, 1], [1, -1], [-1, -1]]]) { if (!q.length) q = w.map(([a, b]) => i + a >= 0 && i + a < W && j + b >= 0 && j + b < H ? g[(j + b) * W + i + a] : null).filter(c => c && c !== LINE); }
+      const k = q.join(); if (!soft.has(k)) { let c = q[0] || INK; for (let n = 1; n < q.length; n++) c = mix(c, q[n], 1 / (n + 1)); soft.set(k, mix(c, '#3a1f3f', .44)); }
+      o[j * W + i] = soft.get(k);
+    }
+    return o;
+  }
   function paint(g, W, H, flip) {
+    g = shade(g, W, H);
     const c = document.createElement('canvas'); c.width = W; c.height = H;
     const q = c.getContext('2d');
     for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const v = g[j * W + i]; if (v) { q.fillStyle = v; q.fillRect(flip ? W - 1 - i : i, j, 1, 1); } }
