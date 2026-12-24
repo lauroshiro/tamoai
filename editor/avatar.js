@@ -46,8 +46,15 @@
     head: [['nada', 'Nada'], ['bone', 'Boné'], ['gorro', 'Gorro'], ['fones', 'Fones'], ['coroa', 'Coroa'], ['gato', 'Orelhas de gato'], ['sapo', 'Capuz de sapo'], ['oculos', 'Óculos na cabeça'], ['laco', 'Laço'], ['flor', 'Flor no cabelo'], ['palha', 'Chapéu de palha'], ['natal', 'Gorro de Natal'], ['cartola', 'Cartola'], ['coelho', 'Orelhas de coelho'], ['chef', 'Chapéu de chef'], ['capivara', 'Capuz de capivara'], ['marinheiro', 'Quepe de capitão']]
   };
   PARTS.eyes = [['padrao', 'Padrão'], ['asiatico', 'Asiático']];
-  const COLORS = { skin: SKIN, hairColor: HAIRC, topColor: CLOTH, bottomColor: CLOTH, shoes: CLOTH, headColor: CLOTH, glassesColor: FRAME, eyeColor: EYES, beardColor: ['igual', ...HAIRC] }; // 'igual' follows the hair color
-  const BASE = { v: 1, name: '', genero: 'nada', age: 'adulto', height: 'M', weight: 'M', build: 'regular', skin: SKIN[1], hair: 'curto', hairColor: HAIRC[1], top: 'camiseta', topColor: CLOTH[7], bottom: 'calca', bottomColor: CLOTH[1], shoes: CLOTH[0], face: 'nada', glassesColor: FRAME[0], eyeColor: INK, eyes: 'padrao', beard: 'nada', beardColor: 'igual', shoe: 'classico', head: 'nada', headColor: CLOTH[3] };
+  PARTS.phone = [['liso', 'Liso'], ['camera', 'Duas câmeras'], ['coracao', 'Capinha de coração'], ['coelho', 'Capinha de coelho'], ['dobravel', 'De dobrar'], ['antena', 'Tijolão']];
+  // the phone from behind, as the others see it. C case, D its shadow, S screen, W light, K outline, R heart
+  const PHONES = {
+    liso: ['.KKKK.', 'KCCCCK', 'KCCCCK', 'KCWWCK', 'KCWWCK', 'KCCCCK', 'KDDDDK', '.KKKK.'], camera: ['.KKKK.', 'KKKCCK', 'KWKCCK', 'KKKCCK', 'KWKCCK', 'KKKCCK', 'KDDDDK', '.KKKK.'],
+    coracao: ['.KKKK.', 'KCCCCK', 'KRCCRK', 'KRRRRK', 'KCRRCK', 'KCCCCK', 'KDDDDK', '.KKKK.'], coelho: ['KK..KK', 'KCKKCK', 'KCCCCK', 'KKCCKK', 'KCWWCK', 'KCCCCK', 'KDDDDK', '.KKKK.'],
+    dobravel: ['.KKKK.', 'KCCCCK', 'KCWWCK', 'KCCCCK', 'KKKKKK', 'KDDDDK', 'KCCCCK', '.KKKK.'], antena: ['....K.', '....K.', 'KKKKKK', 'KCSSCK', 'KCCCCK', 'KDWDWK', 'KWDWDK', 'KKKKKK']
+  };
+  const COLORS = { phoneColor: CLOTH, skin: SKIN, hairColor: HAIRC, topColor: CLOTH, bottomColor: CLOTH, shoes: CLOTH, headColor: CLOTH, glassesColor: FRAME, eyeColor: EYES, beardColor: ['igual', ...HAIRC] }; // 'igual' follows the hair color
+  const BASE = { v: 1, name: '', genero: 'nada', age: 'adulto', height: 'M', weight: 'M', build: 'regular', skin: SKIN[1], hair: 'curto', hairColor: HAIRC[1], top: 'camiseta', topColor: CLOTH[7], bottom: 'calca', bottomColor: CLOTH[1], shoes: CLOTH[0], face: 'nada', glassesColor: FRAME[0], eyeColor: INK, eyes: 'padrao', beard: 'nada', beardColor: 'igual', shoe: 'classico', head: 'nada', headColor: CLOTH[3], phone: 'liso', phoneColor: CLOTH[6] };
 
   // the newest pieces, shown first at the clothes shop
   const NOVAS = { top: ['coracao', 'estrela', 'capivara', 'florida', 'flanela', 'blazer', 'natal'], bottom: ['cargo', 'pijama'], shoe: ['luzinha', 'patins', 'galocha', 'pantufa', 'sapatilha'], face: ['coracao', 'gatinho'], head: ['natal', 'cartola', 'coelho', 'chef', 'capivara', 'marinheiro'] };
@@ -515,8 +522,8 @@
     if (sit && !baby) rows = rows.filter(i => i < 25);
     // Breathing: the shoulders go up first, then the head follows. Hips and feet stay
     if (breath) rows.splice(rows.indexOf(baby ? 30 : 21 + d) < 0 ? 2 : rows.indexOf(baby ? 30 : 21 + d), 0, baby ? 30 : 21 + d);
-    const yl = bottom - legs.length + 1, y0 = yl - rows.length + (baby ? 0 : drop);
-    const hx = AX - 12 + (old ? 1 : 0) + (baby ? wk ? 4 : 0 : lean * 3) + (sign === 'viraE' ? -2 : sign === 'viraD' ? 2 : 0), hy = y0 - 18 + (sign === 'baixo' ? 2 : 0) + (breath === 1 ? 1 : 0) + (old ? 1 : 0) + (baby ? wk ? 4 : 1 : 0);
+    const cel = sign === 'cel' || sign === 'cel2'; const yl = bottom - legs.length + 1, y0 = yl - rows.length + (baby ? 0 : drop);
+    const hx = AX - 12 + (old ? 1 : 0) + (baby ? wk ? 4 : 0 : lean * 3) + (sign === 'viraE' ? -2 : sign === 'viraD' ? 2 : 0), hy = y0 - 18 + (sign === 'baixo' || cel ? 2 : 0) + (breath === 1 ? 1 : 0) + (old ? 1 : 0) + (baby ? wk ? 4 : 1 : 0);
     const put = (x, y, c) => { if (c && x >= 0 && y >= 0 && x < W && y < H) out[y * W + x] = c; };
     CHIN = 17 + hy; // last row of the head
     const headLayer = q => { for (let j = 0; j < GH; j++) for (let i = 0; i < GW; i++) put(i + hx, j + hy, q[j * GW + i]); };
@@ -585,7 +592,7 @@
     BODY = { y0, chin: CHIN, back: AX - cols.indexOf(12) + cols.indexOf(9), chest: AX - cols.indexOf(12) + cols.lastIndexOf(14), low: y0 + rows.length };
     if ((sign === 'joia' || sign === 'highfive') && !baby) gesture();
     if (ARMS[sign] && !baby) danceArms();
-    if (['canta', 'bebe', 'duas', 'vira'].includes(sign) && !baby) singArm();
+    if (['canta', 'bebe', 'duas', 'vira'].includes(sign) && !baby || cel) singArm();
     if (['bebe', 'vira'].includes(sign)) { const m = baby ? front ? 12 : 16 : side ? 19 : front ? 13 : 15; hand = [hx + m - AX, CHIN + (baby ? -1 : sign === 'vira' ? -2 : 0) - AY]; } // where the mouth is
     if (['continencia', 'soco', 'guarda'].includes(sign) && !baby) bravoArm();
     if (REACH[sign] && !baby) reachArm();
@@ -626,14 +633,21 @@
 
     // Singing: the raised hand holds a microphone near the mouth. From behind only the elbow shows
     function singArm() {
-      const u = nUpper ? upper : cols, sx = AX - u.indexOf(12) + colOf(u, side ? 13 : 16), mx = hx + (side ? 19 : front ? 13 : 15), my = CHIN + 1, q = new Map();
+      const u = nUpper ? upper : cols, sx = AX - u.indexOf(12) + colOf(u, side ? 13 : 16), mx = hx + (side ? 19 : front ? 13 : 15) + (cel && side ? 2 : 0), my = CHIN + (cel ? 6 : 1), q = new Map();
       const shirt = ['macacao', 'babado'].includes(L.top) ? CR : L.topColor, long = LONG.includes(L.top), bare = ['regata', 'babado'].includes(L.top), near = bare ? S : dk(shirt, .1), low = long ? near : S;
       const dot = (x, y, c) => { for (const [v, w] of [[0, 0], [1, 0], [0, 1], [1, 1]]) q.set((x + v) + ',' + (y + w), v && w ? dk(c, .12) : c); };
       const ex = Math.max(sx + 2, mx + 1), ey = y0 + 4, seg = (a, b, c, d, k) => { const n = Math.max(1, Math.abs(c - a), Math.abs(d - b)); for (let t = 0; t <= n; t++) dot(Math.round(a + (c - a) * t / n), Math.round(b + (d - b) * t / n), k); };
-      seg(sx, y0 + 1, ex, ey, near); if (!back) { seg(ex, ey, mx + 1, my + 1, low); dot(mx + 1, my, S); if (sign === 'duas') { const fx = AX - u.indexOf(12) + colOf(u, side ? 10 : 7); seg(fx, y0 + 2, mx - 2, my + 2, low); dot(mx - 2, my + 1, S); } if (sign === 'canta') for (const [a, b, c] of [[0, -2, '#8391a8'], [1, -2, '#565b66'], [0, -1, '#565b66'], [1, -1, INK]]) q.set((mx + a) + ',' + (my + b), c); }
+      if (baby) return phone(mx, CHIN - 2);
+      seg(sx, y0 + 1, ex, ey, near); if (!back) { seg(ex, ey, mx + 1, my + 1, low); dot(mx + 1, my, S); if (sign === 'duas' || cel) { const fx = AX - u.indexOf(12) + colOf(u, side ? 10 : 7); seg(fx, y0 + 2, mx - 2, my + 2, low); dot(mx - 2, my + 1, S); } if (sign === 'canta') for (const [a, b, c] of [[0, -2, '#8391a8'], [1, -2, '#565b66'], [0, -1, '#565b66'], [1, -1, INK]]) q.set((mx + a) + ',' + (my + b), c); }
       const cells = [...q].map(([z, c]) => [...z.split(',').map(Number), c]);
       for (const [a, b] of cells) for (const [i, j] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (!q.has((a + i) + ',' + (b + j)) && !(b >= y0 + 1 && b < y0 + 3 && a + i < sx)) put(a + i, b + j, INK);
-      for (const [a, b, c] of cells) put(a, b, c);
+      for (const [a, b, c] of cells) put(a, b, c); if (cel && !back) phone(mx, my);
+    }
+    // the phone in front of the chest, a thumb on each side; the second drawing taps
+    function phone(mx, my) {
+      if (back) return; const l = PHONES[L.phone], tap = sign === 'cel2' ? 1 : 0, x0 = mx - (side ? 0 : 2), y1 = my - 5, pal = { C: L.phoneColor, D: dk(L.phoneColor, .3), S: '#bfe6dc', W: lt(L.phoneColor, .6), K: INK, R: L.phoneColor === CLOTH[3] ? CR : CLOTH[3] };
+      l.forEach((r, j) => [...r].forEach((c, i) => { if (c === '.' || side && (i === 2 || i === 3)) return; put(x0 + (side && i > 3 ? i - 2 : i), y1 + j, pal[c]); }));
+      const e = x0 + (side ? 3 : 5); put(x0, y1 + 5 - tap, S); put(x0, y1 + 6 - tap, S); put(e, y1 + 4 + tap, S); put(e, y1 + 5 + tap, S);
     }
 
     // Dancing, seen from the front or the back: each arm is a line through a few points, measured outward and down from the shoulder
@@ -795,7 +809,7 @@
   }
 
   // The straight directions fall back to a diagonal drawing where the body is not standing: sitting, and babies
-  const DIAG = { e: 'se', w: 'sw', s: 'se', n: 'ne' }, SIGNS = ['joia', 'highfive', 'canta', 'continencia', 'soco', 'guarda', 'baixo', 'viraE', 'viraD', 'maoA', 'maoF', 'maoB', 'cotovelo', 'cobre', 'dorme', 'bebe', 'duas', 'vira', ...Object.keys(ARMS)];
+  const DIAG = { e: 'se', w: 'sw', s: 'se', n: 'ne' }, SIGNS = ['joia', 'highfive', 'canta', 'continencia', 'soco', 'guarda', 'baixo', 'viraE', 'viraD', 'maoA', 'maoF', 'maoB', 'cotovelo', 'cobre', 'dorme', 'bebe', 'duas', 'vira', 'cel', 'cel2', ...Object.keys(ARMS)];
   function sprite(look, dir, pose, carry, gesture, breath, cover) {
     const L = clean(look);
     if (pose === 'lie') {
@@ -807,7 +821,7 @@
     dir = DIRS.includes(dir) ? dir : 'se';
     breath = breath === 1 || breath === 2 ? breath : 0;
     if (SIGNS.includes(pose)) { gesture = pose; pose = 'stand'; }
-    if (!SIGNS.includes(gesture) || L.age === 'bebe' && gesture !== 'dorme' || ARMS[gesture] && (!['s', 'n'].includes(dir) || pose === 'sit')) gesture = '';
+    if (!SIGNS.includes(gesture) || L.age === 'bebe' && !['dorme', 'cel', 'cel2'].includes(gesture) || ARMS[gesture] && (!['s', 'n'].includes(dir) || pose === 'sit')) gesture = '';
     pose = { walk1: 'w0', walk2: 'w4' }[pose] || pose;
     if (/^w[0-7]$/.test(pose)) pose = 'p' + pose[1] * FRAMES / 8;
     if (L.age === 'bebe') { if (/^d[0-3]$/.test(pose)) pose = 'p' + pose[1] * FRAMES / 4; if (pose[0] === 'p') pose = 'p' + Math.floor(pose.slice(1) * 8 / FRAMES) * FRAMES / 8; }
@@ -860,5 +874,6 @@
     const flip = dir.includes('w'); build(L, flip ? dir.replace('w', 'e') : dir, body, null, pose, breath);
     return { x: flip ? W - 1 - 2 * AX - hand[0] : hand[0], y: hand[1] };
   }
-  root.Avatar = { NOVAS, GESTURES: SIGNS, dance, DANCES: Object.keys(DANCES), together, GROUP: GR, hand: handAt, walkPose, stride, breathe, canCarry, STRIDE, LIE: { W: LW, H: LH, AX: LX, AY: LY }, W, H, AX, AY, INK, YOUNG, PARTS, COLORS, BASE, clean, sprite, draw, dirs: DIRS };
+  function phoneArt(g, model, color, x, y, z = 1) { const pal = { C: color, D: dk(color, .3), S: '#bfe6dc', W: lt(color, .6), K: INK, R: color === CLOTH[3] ? CLOTH[0] : CLOTH[3] }; (PHONES[model] || PHONES.liso).forEach((r, j) => [...r].forEach((c, i) => { if (c !== '.') { g.fillStyle = pal[c]; g.fillRect(x + i * z, y + j * z, z, z); } })); }
+  root.Avatar = { NOVAS, phoneArt, GESTURES: SIGNS, dance, DANCES: Object.keys(DANCES), together, GROUP: GR, hand: handAt, walkPose, stride, breathe, canCarry, STRIDE, LIE: { W: LW, H: LH, AX: LX, AY: LY }, W, H, AX, AY, INK, YOUNG, PARTS, COLORS, BASE, clean, sprite, draw, dirs: DIRS };
 })(typeof window !== 'undefined' ? window : globalThis);

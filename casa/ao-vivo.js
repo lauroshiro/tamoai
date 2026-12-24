@@ -20,15 +20,19 @@
   }
   const outro = (d, a, p) => faz({ peer: d, sameTab: false, isMe: false, kind: 'viewer', guest: false, by: a || null, presence: p });
   const limpa = p => Object.fromEntries(Object.entries(p).filter(([, v]) => v !== null));
+  // WhatsUp: as conversas privadas são da conta. A aba se liga a ela a cada conexão, e o servidor só entrega a quem é do grupo
+  const zapOuve = new Set(); let zapLigada = '';
+  async function zapLiga() { zapLigada = ''; if (!sessao || parou || !ligado) return; const s = sessao; try { zapLigada = (await pede({ k: 'zc', s })).v || ''; } catch { return; } zapOuve.forEach(f => f('liga')); }
+  const zap = { get nome() { return zapLigada; }, ouve(f) { zapOuve.add(f); if (zapLigada) queueMicrotask(() => f('liga')); }, async pede(f, o = {}) { try { return await pede({ k: 'z', ...o, f }); } catch (e) { return { erro: e.code || 'unavailable', quem: e.quem }; } } };
   const CHEGA = {
     ola(m) {
       eu = m.eu; tenta = 0; const antes = new Map(outros); outros.clear(); m.g.forEach(([d, a, p]) => outros.set(d, outro(d, a, p))); liga(true); canais.forEach((_, c) => manda({ k: 'j', c })); envia(true);
-      avisa({ joined: [...outros.values()].filter(o => !antes.has(o.peer)), left: [...antes.values()].filter(o => !outros.has(o.peer)) }); colecoes.forEach(c => c.busca()); pronto(true);
+      avisa({ joined: [...outros.values()].filter(o => !antes.has(o.peer)), left: [...antes.values()].filter(o => !outros.has(o.peer)) }); colecoes.forEach(c => c.busca()); pronto(true); zapLiga();
     },
     p(m) { const v = outros.get(m.d), o = outro(m.d, m.a || v?.by, limpa(m.t || !v ? m.p : { ...v.presence, ...m.p })); outros.set(m.d, o); avisa(v ? { updated: [o] } : { joined: [o] }); },
     sai(m) { const v = outros.get(m.d); if (v) { outros.delete(m.d); avisa({ left: [v] }); } },
     e(m) { canais.get(m.c)?.forEach(c => c.f.get(m.t)?.({ peer: m.d, sameTab: false, topic: m.t, data: m.v })); },
-    r(m) { const p = pedidos.get(m.n); pedidos.delete(m.n); if (p) m.erro ? p[1](erro(m.erro)) : p[0](m); }, bd(m) { colecoes.get(m.c)?.muda(m.d, m.v); }, rep() { envia(true); }
+    r(m) { const p = pedidos.get(m.n); pedidos.delete(m.n); if (p) m.erro ? p[1](Object.assign(erro(m.erro), { quem: m.quem })) : p[0](m); }, bd(m) { colecoes.get(m.c)?.muda(m.d, m.v); }, rep() { envia(true); }, zm(m) { zapOuve.forEach(f => f('recado', m)); }, zg() { zapOuve.forEach(f => f('grupos')); }
   };
   function abre() {
     const w = ws = new WebSocket(location.origin.replace(/^http/, 'ws') + '/ao-vivo/sala', ['tamo', guarda.get('passe') || 'x']); let ouvi = performance.now();
@@ -94,7 +98,7 @@
   setInterval(() => salva(), 5000); addEventListener('pagehide', () => salva(true)); document.addEventListener('visibilitychange', () => { if (document.hidden) salva(true); });
   // ao abrir a página: o que está na conta vale mais, a não ser que só este aparelho tenha mudado
   async function retoma() {
-    if (!sessao) { if (!guarda.get('visita')) folhaConta('escolha'); return; } const r = await conta('ler', { s: sessao }); if (r.erro === 'sessao') return caiu(); if (r.trocar) return folhaConta('novo'); if (!r.versao) return; alfa = !!r.alfa; dispatchEvent(new Event('tamo-conta')); // sem rede: segue com a cópia deste aparelho
+    if (!sessao) { if (!guarda.get('visita')) folhaConta('escolha'); return; } const r = await conta('ler', { s: sessao }); if (r.erro === 'sessao') return caiu(); if (r.trocar) return folhaConta('novo'); if (!r.versao) return; alfa = !!r.alfa; dispatchEvent(new Event('tamo-conta')); zapLigada || zapLiga(); // sem rede: segue com a cópia deste aparelho
     nomeConta = r.nome; const d = itens(); if (iguais(r.dados, d)) { versao = r.versao; guarda.set('versao', String(versao)); salvo = JSON.stringify(d); return; } if (r.versao === versao) return salva(); troca(r.dados); guarda.set('versao', String(r.versao)); parou = true; location.reload();
   }
 
@@ -134,7 +138,7 @@
       envia(() => ['entrar', { u: val('contau'), pin: val('contap') }], r => { if (!r.trocar) return volta(r); const p = val('contap'); provisoria = { s: r.s, pin: p }; ir('novo'); });
     } else if (tela === 'criar') {
       abreFolha('Criar uma conta', `<p>O que você já tem neste aparelho vai junto. Não use o PIN do banco nem o do celular.</p><form>${campoU()}${campoPin('contap', 'PIN, de 6 a 12 números', 1)}${campoPin('contaq', 'Repita o PIN', 1)}<div class="b"><button class="forte">Criar</button><button id="cvolta" type="button">Voltar</button></div></form>`, true); liga('cvolta', () => ir('escolha'));
-      envia(() => val('contap') !== val('contaq') ? 'Os dois PINs estão diferentes.' : ['criar', { u: val('contau'), pin: val('contap'), dados: itens() }], r => { recebe(r, true); salvo = ''; fecha(); });
+      envia(() => val('contap') !== val('contaq') ? 'Os dois PINs estão diferentes.' : ['criar', { u: val('contau'), pin: val('contap'), dados: itens() }], r => { recebe(r, true); salvo = ''; fecha(); zapLiga(); });
     } else if (tela === 'novo' || tela === 'trocar') {
       const pede = tela === 'trocar' || !provisoria; if (tela === 'novo') aviso ||= '';
       abreFolha(tela === 'novo' ? 'Escolha um PIN novo' : 'Trocar o PIN', `${tela === 'novo' ? '<p>Você entrou com um PIN provisório. Agora escolha um que só você saiba.</p>' : ''}<form>${pede ? campoPin('contaa', tela === 'novo' ? 'PIN provisório' : 'PIN atual') : ''}${campoPin('contap', 'PIN novo, de 6 a 12 números', 1)}${campoPin('contaq', 'Repita o PIN novo', 1)}<div class="b"><button class="forte">Trocar</button>${tela === 'trocar' ? '<button id="cvolta" type="button">Voltar</button>' : ''}</div></form>`, tela === 'novo'); liga('cvolta', () => ir('menu'));
@@ -161,5 +165,5 @@
   }
   versaoNova(); setInterval(versaoNova, 3e5); document.addEventListener('visibilitychange', versaoNova);
 
-  window.claude = { site: true, conta: { get nome() { return sessao ? nomeConta : ''; }, get parou() { return parou; }, get alfa() { return alfa; }, abre: () => folhaConta(sessao ? 'menu' : 'escolha') }, async use(q) { if (q !== 'room' && q !== 'db' || !await site) return null; await primeira; return q === 'room' ? room : { collection: colecao }; } };
+  window.claude = { site: true, conta: { get nome() { return sessao ? nomeConta : ''; }, get parou() { return parou; }, get alfa() { return alfa; }, zap, abre: () => folhaConta(sessao ? 'menu' : 'escolha') }, async use(q) { if (q !== 'room' && q !== 'db' || !await site) return null; await primeira; return q === 'room' ? room : { collection: colecao }; } };
 })();

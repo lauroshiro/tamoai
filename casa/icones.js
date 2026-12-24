@@ -21,6 +21,7 @@ const Icone = (() => {
     saudar: '.............|..###...###..|.#rrr#.#rrr#.|#rwrrr#rrrrr#|#wrrrrrrrrrr#|#rrrrrrrrrrr#|#rrrrrrrrrrr#|.#rrrrrrrrr#.|..#rrrrrrr#..|...#rrrrr#...|....#rrr#....|.....#r#.....|......#......',
     gestos: '...##.##.....|..#yy#yy###..|..#yy#yy#yy#.|..#yy#yy#yy#.|..#yy#yy#yy#.|#.#yyyyyyyy#.|y##yyyyyyyy#.|#yyyyyyyyyy#.|.#yyyyyyyyy#.|..#yyyyyyy#..|..#yyyyyyy#..|...#yyyyy#...|....#####....',
     dash: '.............|.............|##....##.....|###...###....|.###...###...|..###...###..|...###...###.|..###...###..|.###...###...|###...###....|##....##.....|.............|.............',
+    zap: '...#######...|...#ggggg#...|...#gwwwg#...|...#gwwwg#...|...#gwwwg#...|...#gwwwg#...|...#ggggg#...|...#gwgwg#...|...#ggggg#...|...#gwgwg#...|...#ggggg#...|...#######...|.............',
     dados: '.............|.........###.|.........#r#.|.........#r#.|.....###.#r#.|.....#y#.#r#.|.....#y#.#r#.|.###.#y#.#r#.|.#g#.#y#.#r#.|.#g#.#y#.#r#.|.#g#.#y#.#r#.|#############|.............',
     trono: '......##.....|.....#m#.....|.....#mm#....|....#mmmm#...|...#mmmmm#...|...#nnnnm##..|..#mmmmmmm#..|.#mw#mmw#mm#.|.#mw#mmw#mm#.|.#mmmmmmmmm#.|#mmm####mmmm#|#mmmmmmmmmmm#|.###########.',
     relogio: '....#####....|..##wwwww##..|.#wwww#wwww#.|.#wwww#wwww#.|#wwwww#wwwww#|#wwwww#wwwww#|#wwwww####ww#|#wwwwwwwwwww#|#wwwwwwwwwww#|.#wwwwwwwww#.|.#wwwwwwwww#.|..##wwwww##..|....#####....',

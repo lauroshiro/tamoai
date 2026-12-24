@@ -32,7 +32,7 @@ const Editor = (() => {
     [EY, ['Preto', 'Castanho', 'Mel', 'Verde', 'Azul', 'Cinza', 'Violeta']]]);
   const colorName = (k, v) => { for (const [list, names] of NAMES) if ((k === 'glassesColor') === (list === FR) && (k === 'eyeColor') === (list === EY) && list.includes(v)) return names[list.indexOf(v)]; return v; };
   // [title, shape key, color key, jump label, layout]
-  const GROUPS = [['Idade', 'age', null, 'Corpo', 'age'], ['Gênero', 'genero', null, , 'seg'], ['Altura', 'height', null, , 'seg'], ['Peso', 'weight', null, , 'seg'], ['Porte', 'build', null, , 'seg'], ['Pele', null, 'skin'], ['Cabelo', 'hair', 'hairColor', 'Cabelo'], ['Olhos', 'eyes', 'eyeColor', 'Rosto'], ['Óculos', 'face', 'glassesColor'], ['Barba e bigode', 'beard', 'beardColor'], ['Parte de cima', 'top', 'topColor', 'Roupa'], ['Parte de baixo', 'bottom', 'bottomColor'], ['Tênis e calçados', 'shoe', 'shoes'], ['Cabeça', 'head', 'headColor', 'Cabeça']];
+  const GROUPS = [['Idade', 'age', null, 'Corpo', 'age'], ['Gênero', 'genero', null, , 'seg'], ['Altura', 'height', null, , 'seg'], ['Peso', 'weight', null, , 'seg'], ['Porte', 'build', null, , 'seg'], ['Pele', null, 'skin'], ['Cabelo', 'hair', 'hairColor', 'Cabelo'], ['Olhos', 'eyes', 'eyeColor', 'Rosto'], ['Óculos', 'face', 'glassesColor'], ['Barba e bigode', 'beard', 'beardColor'], ['Parte de cima', 'top', 'topColor', 'Roupa'], ['Parte de baixo', 'bottom', 'bottomColor'], ['Tênis e calçados', 'shoe', 'shoes'], ['Cabeça', 'head', 'headColor', 'Cabeça'], ['Celular', 'phone', 'phoneColor', 'Celular']];
   // Crops of the 32x48 sprite of an average adult: x, y, w, h
   const CROP = { eyes: [4, 17, 24, 18], hair: [4, 14, 24, 20], face: [4, 17, 24, 18], beard: [4, 18, 24, 19], head: [4, 14, 24, 20], top: [4, 31, 24, 17], bottom: [4, 36, 24, 12], shoe: [9, 34, 14, 14] };
   const ONE = ['macacao', 'vestido', 'babado'], VIEWS = [['se', 'frente direita'], ['s', 'frente'], ['sw', 'frente esquerda'], ['w', 'esquerda'], ['nw', 'costas esquerda'], ['n', 'costas'], ['ne', 'costas direita'], ['e', 'direita']];
@@ -97,6 +97,7 @@ const Editor = (() => {
         b.setAttribute('aria-pressed', look[k] === v); if (!c) return;
         const q = c.getContext('2d'); q.clearRect(0, 0, c.width, c.height);
         if (k === 'age') return q.drawImage(A.sprite(ageLook(look, v), 'se', 'stand'), 0, 0);
+        if (k === 'phone') return A.phoneArt(q, v, look.phoneColor, 3, 0, 3);
         const r = CROP[k], t = { ...look, [k]: v, age: 'adulto', height: 'M', weight: 'M', build: 'regular' }, z = k === 'shoe' ? 2 : 1;
         if (k === 'hair' || k === 'beard' || k === 'eyes') t.head = 'nada'; if (k === 'beard' || k === 'eyes') t.face = 'nada'; if (k === 'bottom' && ONE.includes(t.top)) t.top = 'camiseta';
         q.imageSmoothingEnabled = false; q.drawImage(A.sprite(t, 'se', 'stand'), ...r, 0, z === 2 ? 0 : 24 - r[3] - (k === 'bottom' ? 4 : 0), r[2] * z, r[3] * z);

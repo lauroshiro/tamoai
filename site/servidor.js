@@ -9,7 +9,9 @@
 
    Mensagens (JSON). Da página: oi {s: segredo da aba, a: segredo do aparelho}, p {p: o que mudou na presença, t: 1 se é inteira},
    j/l {c: canal}, e {c, t, v: pacote}, bl {n, c: coleção}, bs {n, c, d, v}, ba {n, c, d}.
-   Do servidor: ola {eu, g: [[peer, aparelho, presença]]}, p {d, a?, p, t}, sai {d}, e {d, c, t, v}, r {n, v | erro}, bd {c, d, v}, rep.
+   zc {n, s: sessão da conta} liga esta aba a uma conta; z {n, f: lista | gente | cria | poe | abre | manda | lida | sai, ...} são as conversas privadas (WhatsUp).
+   Conversa privada: a Sala só responde e só entrega a quem está no grupo, conferindo a sessão a cada pedido. Ela não é cifrada: quem cuida do servidor consegue ler.
+   Do servidor: zm {g, m}, zg {} (os grupos mudaram), ola {eu, g: [[peer, aparelho, presença]]}, p {d, a?, p, t}, sai {d}, e {d, c, t, v}, r {n, v | erro}, bd {c, d, v}, rep.
    O PIN nunca é guardado: fica só o resumo dele (PBKDF2, com sal próprio). Cinco erros seguidos travam a conta por um tempo.
    A Sala dorme quando ninguém manda nada; ao acordar, pede a presença de todos de novo (rep). */
 import { DurableObject } from 'cloudflare:workers';
@@ -31,6 +33,8 @@ const facil = p => /^(\d)\1+$/.test(p) || '01234567890123456789'.includes(p) || 
 // o que a página pode guardar na conta: textos curtos com nomes conhecidos
 const dadosDe = v => { if (!objeto(v)) return null; const l = Object.entries(v); if (l.length > 200 || !l.every(([k, x]) => ITEM.test(k) && typeof x === 'string')) return null; const s = JSON.stringify(v); return s.length > DADOS ? null : s; };
 
+const GRUPO = 10, GRUPOS = 40, RECADOS = 300, ZAP = { lista: 1, gente: 1, cria: 1, poe: 1, abre: 1, manda: 1, lida: 1, sai: 1 }, LIMPA = /[\u0000-\u001f\u007f-\u009f\u061c\u200b\u200e\u200f\u2028-\u202e\u2060-\u206f\ufeff]/g;
+
 export default {
   async fetch(req, env) {
     const u = new URL(req.url); if (!u.pathname.startsWith('/ao-vivo/')) return env.ASSETS.fetch(req);
@@ -45,6 +49,8 @@ export class Sala extends DurableObject {
     this.sql.exec('CREATE TABLE IF NOT EXISTS docs (c TEXT, d TEXT, t INTEGER, v TEXT, PRIMARY KEY (c, d))'); this.sql.exec('CREATE INDEX IF NOT EXISTS docs_t ON docs (c, t)');
     this.sql.exec('CREATE TABLE IF NOT EXISTS contas (u TEXT PRIMARY KEY, nome TEXT, sal TEXT, pin TEXT, prov INTEGER, criada INTEGER, vista INTEGER, erros INTEGER, trava INTEGER, versao INTEGER, dados TEXT)'); this.sql.exec('CREATE TABLE IF NOT EXISTS sessoes (s TEXT PRIMARY KEY, u TEXT, t INTEGER)');
     if (!this.sql.exec('PRAGMA table_info(contas)').toArray().some(c => c.name === 'alfa')) this.sql.exec('ALTER TABLE contas ADD COLUMN alfa INTEGER DEFAULT 0');
+    this.sql.exec('CREATE TABLE IF NOT EXISTS grupos (g TEXT PRIMARY KEY, nome TEXT, t INTEGER)'); this.sql.exec('CREATE TABLE IF NOT EXISTS membros (g TEXT, u TEXT, desde INTEGER, lida INTEGER, PRIMARY KEY (g, u))'); this.sql.exec('CREATE INDEX IF NOT EXISTS membros_u ON membros (u)');
+    this.sql.exec('CREATE TABLE IF NOT EXISTS recados (i INTEGER PRIMARY KEY AUTOINCREMENT, g TEXT, u TEXT, t INTEGER, s TEXT)'); this.sql.exec('CREATE INDEX IF NOT EXISTS recados_g ON recados (g, i)');
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong')); const l = ctx.getWebSockets(); if (l.length) l.forEach(w => this.manda(w, { k: 'rep' }));
   }
   manda(w, o) { try { w.send(typeof o === 'string' ? o : JSON.stringify(o)); } catch { /* já fechou */ } }
@@ -131,7 +137,52 @@ export class Sala extends DurableObject {
     if (m.k === 'p') { if (!objeto(m.p)) return; const v = this.vivos.get(f.peer), t = m.t || !v; if (!m.t && !v) return this.manda(w, { k: 'rep' }); const p = t ? m.p : { ...v, ...m.p }; for (const k in p) if (p[k] === null) delete p[k]; if (JSON.stringify(p).length > TEXTO) return; this.vivos.set(f.peer, p); return this.todos({ k: 'p', d: f.peer, ...(v ? {} : { a: f.ap }), p: m.p, t: t ? 1 : 0 }, w); }
     if (m.k === 'j' || m.k === 'l') { if (!CANAL.test(m.c)) return; const c = f.c.filter(x => x !== m.c); if (m.k === 'j') c.push(m.c); return w.serializeAttachment({ ...f, c: c.slice(-6) }); }
     if (m.k === 'e') { if (f.c.includes(m.c) && CANAL.test(m.t)) this.todos({ k: 'e', d: f.peer, c: m.c, t: m.t, v: m.v }, w, o => o.c?.includes(m.c)); return; }
+    if (m.k === 'zc') { const c = await this.dona(m.s); if (!c || c.prov) return this.manda(w, { k: 'r', n: m.n, erro: 'sessao' }); w.serializeAttachment({ ...this.ficha(w), u: c.u, sh: await resumo(m.s) }); return this.manda(w, { k: 'r', n: m.n, v: c.nome }); }
+    if (m.k === 'z') return this.manda(w, { k: 'r', n: m.n, ...(!this.daConta(f) ? { erro: 'sessao' } : Object.hasOwn(ZAP, m.f) ? this['zap_' + m.f](f.u, m, f) : { erro: 'pedido' }) });
     if (['bl', 'bs', 'ba'].includes(m.k)) { const r = this.banco(w, m); this.manda(w, { k: 'r', n: m.n, ...r }); }
+  }
+  /* ---------- WhatsUp: conversas privadas ---------- */
+  // a aba ainda é da conta? Sair ou trocar o PIN apaga a sessão, e a partir daí ela não lê nem recebe mais nada
+  daConta(f) { return !!f.u && this.sql.exec('SELECT 1 FROM sessoes WHERE s = ? AND u = ? AND t > ?', f.sh, f.u, Date.now() - VALE).toArray().length > 0; }
+  membro(g, u) { return typeof g === 'string' && g.length < 40 ? this.sql.exec('SELECT * FROM membros WHERE g = ? AND u = ?', g, u).toArray()[0] : undefined; }
+  nomes(g) { return this.sql.exec('SELECT c.nome FROM membros m JOIN contas c ON c.u = m.u WHERE m.g = ? ORDER BY m.rowid', g).toArray().map(o => o.nome); }
+  avisaGrupo(g, o, mais = []) { const l = new Set([...this.sql.exec('SELECT u FROM membros WHERE g = ?', g).toArray().map(m => m.u), ...mais]); this.todos(o, null, f => l.has(f.u) && this.daConta(f)); }
+  // de: conta que escreveu, ou '' para as linhas do próprio jogo ("Ana saiu")
+  recado(g, de, s) {
+    const t = Date.now(), { i } = this.sql.exec('INSERT INTO recados (g, u, t, s) VALUES (?, ?, ?, ?) RETURNING i', g, de, t, s).one(); this.sql.exec('UPDATE grupos SET t = ? WHERE g = ?', t, g);
+    this.sql.exec('DELETE FROM recados WHERE g = ? AND i <= (SELECT i FROM recados WHERE g = ? ORDER BY i DESC LIMIT 1 OFFSET ?)', g, g, RECADOS); const m = { i, de: de && this.conta(de)?.nome || '', t, s }; this.avisaGrupo(g, { k: 'zm', g, m }); return m;
+  }
+  entra(g, u) { const i = this.sql.exec('SELECT MAX(i) AS i FROM recados').one().i || 0; this.sql.exec('INSERT OR IGNORE INTO membros (g, u, desde, lida) VALUES (?, ?, ?, ?)', g, u, i, i); }
+  cheia(u) { return this.sql.exec('SELECT COUNT(*) AS n FROM membros WHERE u = ?', u).one().n >= GRUPOS; }
+  zap_lista(u) {
+    return { v: this.sql.exec('SELECT g.g, g.nome, g.t, m.desde, m.lida FROM membros m JOIN grupos g ON g.g = m.g WHERE m.u = ? ORDER BY g.t DESC', u).toArray().map(o => {
+      const m = this.sql.exec('SELECT i, u, t, s FROM recados WHERE g = ? AND i > ? ORDER BY i DESC LIMIT 1', o.g, o.desde).toArray()[0];
+      return { g: o.g, nome: o.nome, t: o.t, gente: this.nomes(o.g), novas: this.sql.exec("SELECT COUNT(*) AS n FROM recados WHERE g = ? AND i > ? AND u <> ? AND u <> ''", o.g, Math.max(o.desde, o.lida), u).one().n, fim: m ? { de: m.u && this.conta(m.u)?.nome || '', s: m.s } : null };
+    }) };
+  }
+  // quem está jogando agora com conta: o jogo mostra o apelido e o boneco pela aba (peer)
+  zap_gente(u) { const l = new Map(); for (const w of this.ctx.getWebSockets()) { const f = this.ficha(w); if (f.peer && f.u && f.u !== u && !l.has(f.u) && this.daConta(f)) l.set(f.u, { peer: f.peer, nome: this.conta(f.u)?.nome || '' }); } return { v: [...l.values()] }; }
+  zap_cria(u, { gente, nome }) {
+    if (!Array.isArray(gente) || !gente.length || gente.length > GRUPO - 1) return { erro: 'cheio' }; const l = new Map(); for (const x of gente) { const c = this.conta(x); if (!c) return { erro: 'nao-existe', quem: String(x).slice(0, 20) }; if (c.u !== u) l.set(c.u, c.nome); } if (!l.size) return { erro: 'so-voce' };
+    nome = typeof nome === 'string' ? nome.replace(LIMPA, ' ').trim().slice(0, 24) : '';
+    if (l.size === 1 && !nome) { const [o] = l.keys(), a = this.sql.exec("SELECT a.g FROM membros a JOIN membros b ON b.g = a.g AND b.u = ? JOIN grupos g ON g.g = a.g WHERE a.u = ? AND g.nome = '' AND (SELECT COUNT(*) FROM membros c WHERE c.g = a.g) = 2", o, u).toArray()[0]; if (a) return { v: a.g }; }
+    if (this.cheia(u)) return { erro: 'muitos' }; for (const [k, n] of l) if (this.cheia(k)) return { erro: 'muitos', quem: n };
+    const g = sorteio(12); this.sql.exec('INSERT INTO grupos (g, nome, t) VALUES (?, ?, ?)', g, nome, Date.now()); this.entra(g, u); for (const k of l.keys()) this.entra(g, k); this.avisaGrupo(g, { k: 'zg' }); return { v: g };
+  }
+  // quem entra depois só lê o que for escrito dali em diante
+  zap_poe(u, { g, u: x }) {
+    if (!this.membro(g, u)) return { erro: 'fora' }; const c = this.conta(x); if (!c) return { erro: 'nao-existe', quem: String(x).slice(0, 20) }; if (this.membro(g, c.u)) return { erro: 'ja-esta', quem: c.nome }; if (this.nomes(g).length >= GRUPO) return { erro: 'cheio' }; if (this.cheia(c.u)) return { erro: 'muitos', quem: c.nome };
+    this.entra(g, c.u); this.recado(g, '', this.conta(u).nome + ' colocou ' + c.nome + ' no grupo'); this.avisaGrupo(g, { k: 'zg' }); return { v: 1 };
+  }
+  zap_abre(u, { g }) { const m = this.membro(g, u); if (!m) return { erro: 'fora' }; const l = this.sql.exec('SELECT r.i, r.t, r.s, c.nome AS de FROM recados r LEFT JOIN contas c ON c.u = r.u WHERE r.g = ? AND r.i > ? ORDER BY r.i DESC LIMIT ?', g, m.desde, RECADOS).toArray().reverse(); this.zap_lida(u, { g }); return { v: l.map(o => ({ ...o, de: o.de || '' })), gente: this.nomes(g) }; }
+  zap_lida(u, { g }) { if (!this.membro(g, u)) return { erro: 'fora' }; this.sql.exec('UPDATE membros SET lida = (SELECT COALESCE(MAX(i), 0) FROM recados WHERE g = ?) WHERE g = ? AND u = ?', g, g, u); return { v: 1 }; }
+  zap_manda(u, { g, s }) {
+    if (!this.membro(g, u)) return { erro: 'fora' }; s = typeof s === 'string' ? Array.from(s.replace(LIMPA, ' ').trim()).slice(0, 300).join('') : ''; if (!s) return { erro: 'pedido' };
+    const k = 'zap ' + u, t = Date.now(), l = (this.erros.get(k) || []).filter(x => t - x < 1e4); if (l.length >= 12) return { erro: 'espere' }; this.erros.set(k, [...l, t]); const m = this.recado(g, u, s); this.zap_lida(u, { g }); return { v: m };
+  }
+  zap_sai(u, { g }) {
+    if (!this.membro(g, u)) return { erro: 'fora' }; this.sql.exec('DELETE FROM membros WHERE g = ? AND u = ?', g, u);
+    if (!this.nomes(g).length) { this.sql.exec('DELETE FROM recados WHERE g = ?', g); this.sql.exec('DELETE FROM grupos WHERE g = ?', g); } else this.recado(g, '', this.conta(u).nome + ' saiu'); this.avisaGrupo(g, { k: 'zg' }, [u]); return { v: 1 };
   }
   // o que fica guardado: a conversa, que só cresce e perde as mais antigas, e as coisas dos lugares
   banco(w, { k, c, d, v }) {
