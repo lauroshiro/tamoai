@@ -5,6 +5,7 @@
    Novidades.tem(vista) -> há algo mais novo que ela? */
 const Novidades = (() => {
   const LISTA = [
+    ['2.6.1', '24/12', 'Braços no lugar', ['De lado, o braço agora leva o copo e o celular direitinho até o rosto.', 'Ninguém mais anda com um braço sobrando.'], true],
     ['2.6', '24/12', 'WhatsUp', ['No site, o celular verde no alto da tela abre as conversas privadas, em grupos de até 10 pessoas. Precisa de conta.', 'Quem está no WhatsUp aparece mexendo no celular.', 'Escolha o modelo e a cor do seu celular na tela do personagem.']],
     ['2.5.1', '24/12', 'Tela de início mais simples', ['Um botão só para começar a jogar.'], true],
     ['2.5', '24/12', 'Registro de novidades', ['Este registro! Toque no número da versão, na tela de início ou em Opções, para ver o que mudou.', 'Quando o jogo ganha versão nova, aparece um aviso depois que você entra.']],

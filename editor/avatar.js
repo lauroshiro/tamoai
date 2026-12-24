@@ -204,6 +204,8 @@
       // Torso and arms
       const y = 18 + d, shirt = over || frill ? CR : T, sh = dk(shirt, .22), sm = dk(shirt, .1), light = lt(shirt, .22);
       const long = LONG.includes(L.top), bare = L.top === 'regata' || frill;
+      // both: the two hands hold the thing, so neither arm swings. busy: in profile the only arm in sight is the one holding
+      const both = ['duas', 'cel', 'cel2'].includes(sign), busy = both || ['bebe', 'vira', 'canta'].includes(sign);
       const arm = (x, st, far) => {
         // Arms swing against the legs. Seen from the front or the back they get shorter instead of moving sideways
         const f = K ? 0 : -st.f, sw = side ? f * (kid ? 3 : 4) * (dash ? 1.2 : 1) : front || rear ? 0 : f * (kid ? 1.4 : 2.4) * (dash ? 1.3 : 1);
@@ -214,7 +216,7 @@
         }
         if (L.top === 'estampada') px(x + (far ? 0 : 1), y + 1, CR);
       };
-      if (side) { if (wk) arm(12, far0, true); } else if (!sign) arm(16, far0, true);
+      if (side) { if (wk && !busy) arm(12, far0, true); } else if (!sign) arm(16, far0, true);
       if (side) sideTorso(); else {
       box(8, y, 8, 7, shirt); box(15, y + 1, 1, 6, sh); R(y + 6, 8, 15, sh);
       px(7, y, bare ? S : sm); px(16, y, bare ? Sd : sh);
@@ -243,7 +245,7 @@
       else if (dress) { R(y + 4, 8, 15, Td); if (!back) { px(12, y + 2, Tl); } R(y + 6, 8, 15, T); }
       if (L.top === 'bolsa') for (let i = 0; i < 7; i++) px(back ? 8 + i : 15 - i, y + i, '#5e3b26');
       }
-      if (!side) { if (!ARMS[sign]) arm(6, near, false); } else if (!sign) arm(11, near, false);
+      if (!side) { if (!ARMS[sign] && (!both || back)) arm(6, near, false); } else if (!sign) arm(11, near, false);
       if (L.top === 'bolsa' && side) { blob(8, y + 5, 6, 5, '#80553a'); R(y + 6, 9, 12, '#b07f55'); px(11, y + 7, '#f2cf56'); }
       else if (L.top === 'bolsa' && !back) { blob(5, y + 5, 6, 5, '#80553a'); R(y + 6, 6, 9, '#b07f55'); px(8, y + 7, '#f2cf56'); }
       if (L.top === 'cachecol' && !side) { const k = ['#cf4632', '#ea9a3e', '#8e4a60', '#e58bab'].includes(T) ? CR : '#cf4632'; R(y, 7, 16, k); R(y + 1, 8, 15, dk(k)); if (!back) { box(9, y + 1, 3, 4, k); box(11, y + 1, 1, 4, dk(k)); R(y + 5, 9, 11, lt(k, .6)); } }
@@ -633,12 +635,13 @@
 
     // Singing: the raised hand holds a microphone near the mouth. From behind only the elbow shows
     function singArm() {
-      const u = nUpper ? upper : cols, sx = AX - u.indexOf(12) + colOf(u, side ? 13 : 16), mx = hx + (side ? 19 : front ? 13 : 15) + (cel && side ? 2 : 0), my = CHIN + (cel ? 6 : 1), q = new Map();
+      const u = nUpper ? upper : cols, sx = AX - u.indexOf(12) + colOf(u, side ? 13 : 16), mx = hx + (side ? cel ? 17 : 19 : front ? 13 : 15), my = CHIN + (cel ? kid ? 4 : 5 : 1), q = new Map();
       const shirt = ['macacao', 'babado'].includes(L.top) ? CR : L.topColor, long = LONG.includes(L.top), bare = ['regata', 'babado'].includes(L.top), near = bare ? S : dk(shirt, .1), low = long ? near : S;
       const dot = (x, y, c) => { for (const [v, w] of [[0, 0], [1, 0], [0, 1], [1, 1]]) q.set((x + v) + ',' + (y + w), v && w ? dk(c, .12) : c); };
-      const ex = Math.max(sx + 2, mx + 1), ey = y0 + 4, seg = (a, b, c, d, k) => { const n = Math.max(1, Math.abs(c - a), Math.abs(d - b)); for (let t = 0; t <= n; t++) dot(Math.round(a + (c - a) * t / n), Math.round(b + (d - b) * t / n), k); };
+      // in profile the elbow hangs close to the body and the forearm goes up to the hand
+      const ex = side ? sx + (cel ? 1 : 2) : Math.max(sx + 2, mx + 1), ey = y0 + (side ? 6 : 4) - (side && kid ? 1 : 0), seg = (a, b, c, d, k) => { const n = Math.max(1, Math.abs(c - a), Math.abs(d - b)); for (let t = 0; t <= n; t++) dot(Math.round(a + (c - a) * t / n), Math.round(b + (d - b) * t / n), k); };
       if (baby) return phone(mx, CHIN - 2);
-      seg(sx, y0 + 1, ex, ey, near); if (!back) { seg(ex, ey, mx + 1, my + 1, low); dot(mx + 1, my, S); if (sign === 'duas' || cel) { const fx = AX - u.indexOf(12) + colOf(u, side ? 10 : 7); seg(fx, y0 + 2, mx - 2, my + 2, low); dot(mx - 2, my + 1, S); } if (sign === 'canta') for (const [a, b, c] of [[0, -2, '#8391a8'], [1, -2, '#565b66'], [0, -1, '#565b66'], [1, -1, INK]]) q.set((mx + a) + ',' + (my + b), c); }
+      seg(sx, y0 + 1, ex, ey, near); if (!back) { seg(ex, ey, mx + 1, my + 1, low); dot(mx + 1, my, S); if ((sign === 'duas' || cel) && !side) { const fx = AX - u.indexOf(12) + colOf(u, side ? 10 : 7); if (cel) { const bx = Math.min(fx, mx - 4), by = my + (kid ? 0 : 1); seg(bx, y0 + 1, bx, by, near); seg(bx + 1, by, mx - 3, by, low); } else { seg(fx, y0 + 2, mx - 2, my + 2, low); dot(mx - 2, my + 1, S); } } if (sign === 'canta') for (const [a, b, c] of [[0, -2, '#8391a8'], [1, -2, '#565b66'], [0, -1, '#565b66'], [1, -1, INK]]) q.set((mx + a) + ',' + (my + b), c); }
       const cells = [...q].map(([z, c]) => [...z.split(',').map(Number), c]);
       for (const [a, b] of cells) for (const [i, j] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (!q.has((a + i) + ',' + (b + j)) && !(b >= y0 + 1 && b < y0 + 3 && a + i < sx)) put(a + i, b + j, INK);
       for (const [a, b, c] of cells) put(a, b, c); if (cel && !back) phone(mx, my);
