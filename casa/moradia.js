@@ -28,10 +28,14 @@ const Moradia = (() => {
   }
   const lote = n => lotes[n] || vazio(), meuN = () => eu ? LOTES.find(l => lote(l.numero).u === eu)?.numero || 0 : 0;
 
+  // The lots below the street face it, with their back to the camera. What is saved always has the front at +y; on the map of these lots y is mirrored
+  const vira = n => LOTES[n - 1].frente === 'ny', noMapa = (n, y, d = 1) => vira(n) ? 11 - y - d : y, giroNoMapa = (n, id, g) => vira(n) && Moveis.CAT[id].giros === 4 && g % 2 === 0 ? 2 - g : g;
+
   /* ---------- the house outside ---------- */
   const TIJOLO = '#c98260';
   const tijolos = (r, w, h) => { r(0, 0, w, h, TIJOLO); for (let y = 0; y < h; y += 5) { r(0, y, w, 1, '#a8644a'); for (let x = (y % 2) * 6; x < w; x += 12) r(x, y, 1, 5, '#a8644a'); } };
-  const faceFora = (v, k, pronta) => { const [, n, h] = Fachada.FACES[k], f = fach(v); return art(n * 16, h, r => { if (pronta) return void Fachada.pinta[k](r, f, v.cor.p); tijolos(r, n * 16, h); Fachada.pinta.buracos(r, f, k); }); };
+  const espelho = c => { const o = Casa.cv(c.width, c.height), g = o.getContext('2d'); g.translate(c.width, 0); g.scale(-1, 1); g.drawImage(c, 0, 0); return o; };
+  const faceFora = (v, k, pronta, V) => { const [, n, h] = Fachada.FACES[k], f = fach(v), q = V && k === 'frente' ? 'fundos' : k, c = art(n * 16, h, r => { if (pronta) return void Fachada.pinta[q](r, f, v.cor.p); tijolos(r, n * 16, h); Fachada.pinta.buracos(r, f, q); }); return V && /^lado/.test(k) ? espelho(c) : c; };
   // roof over x0..x1, from z up: tiles on two slopes with the ridge along x, or a flat one with a low wall around
   const telhado = (p, x0, x1, z, tipo, cor, prof = D) => {
     if (!tipo) { p.box(x0 - .1, -.1, z, x1 - x0 + .2, prof + .2, 7, '#e4dccb', '#fffaf0'); p.flat(x0 + .2, .2, x1 - x0 - .4, prof - .4, z + 7, '#a9a59b'); p.box(x0 + .7, 1, z + 7, .9, .9, 7, '#c9d0d8'); return; }
@@ -42,30 +46,30 @@ const Moradia = (() => {
     const N = 9; for (let i = 0; i < N; i++) { const y1 = m + (e - m) * i / N, y2 = m + (e - m) * (i + 1) / N, z1 = z + h - (h + 2) * i / N, z2 = z + h - (h + 2) * (i + 1) / N; p.quad([...q(y1, z1), ...q(y2, z2).reverse()], i % 2 ? cor : lit(cor, .1)); p.quad([[a, y2 - .07, z2 + .7], [b, y2 - .07, z2 + .7], [b, y2, z2], [a, y2, z2]], dim(cor, .3)); } p.quad([[a, m, z + h], [b, m, z + h], [b, m + .2, z + h - 1], [a, m + .2, z + h - 1]], lit(cor, .35));
   };
   const chamine = (p, x, z, tipo) => { const y = D / 2 + .5, b = tipo ? z + 15 : z + 7, h = tipo ? 25 : 22; p.box(x, y, b, .8, .8, h, '#b5654a'); for (let i = 4; i < h; i += 5) { p.quad([[x, y + .8, b + i], [x + .8, y + .8, b + i], [x + .8, y + .8, b + i + 1], [x, y + .8, b + i + 1]], '#8a4632'); p.quad([[x + .8, y, b + i], [x + .8, y + .8, b + i], [x + .8, y + .8, b + i + 1], [x + .8, y, b + i + 1]], '#7a3c2a'); } p.box(x - .1, y - .1, b + h, 1, 1, 3, '#d9d2c4', '#3a3f4a'); };
-  const paredes = (k, z, w, h, v, cima) => { // the four walls, one by one: back, left, right, front
-    const l = [], t = .28; if (k > 0) l.push(P([0, 0, z, w, t, h], p => { p.box(0, 0, z, w, t, h, TIJOLO, '#e0a585'); p.decal([0, t, z + h], 'y', art(w * 16, h, r => tijolos(r, w * 16, h))); })); if (k > 1) l.push(P([0, t, z, t, D - 2 * t, h], p => { p.box(0, t, z, t, D - 2 * t, h, TIJOLO, '#e0a585'); }));
+  const paredes = (k, z, w, h, v, cima, V) => { // the four walls, one by one: back, left, right, front
+    const l = [], t = .28, yF = V ? D - t : 0, yN = V ? 0 : D - t; if (k > 0) l.push(P([0, yF, z, w, t, h], p => { p.box(0, yF, z, w, t, h, TIJOLO, '#e0a585'); p.decal([0, yF + t, z + h], 'y', art(w * 16, h, r => tijolos(r, w * 16, h))); })); if (k > 1) l.push(P([0, t, z, t, D - 2 * t, h], p => { p.box(0, t, z, t, D - 2 * t, h, TIJOLO, '#e0a585'); }));
     const corta = (img, x, y, a, b) => { const c = Casa.cv(a, b); c.getContext('2d').drawImage(img, -x, -y); return c; }, H0 = cima ? H2 : H;
-    if (k > 2) l.push(P([w - t, t, z, t, D - 2 * t, h], p => { p.box(w - t, t, z, t, D - 2 * t, h, TIJOLO, '#e0a585'); p.decal([w, t, z + h], 'x', corta(faceFora(v, cima ? 'ladoCima' : 'lado', false), 4, H0 - h, Math.round((D - 2 * t) * 16), h)); }));
-    if (k > 3) l.push(P([0, D - t, z, w, t, h], p => { p.box(0, D - t, z, w, t, h, TIJOLO, '#e0a585'); p.decal([0, D, z + h], 'y', corta(faceFora(v, cima ? 'cima' : 'frente', false), 0, H0 - h, w * 16, h)); })); return l; };
-  const casaFora = (id, x, y, v) => {
+    if (k > 2) l.push(P([w - t, t, z, t, D - 2 * t, h], p => { p.box(w - t, t, z, t, D - 2 * t, h, TIJOLO, '#e0a585'); p.decal([w, t, z + h], 'x', corta(faceFora(v, cima ? 'ladoCima' : 'lado', false, V), 4, H0 - h, Math.round((D - 2 * t) * 16), h)); }));
+    if (k > 3) l.push(P([0, yN, z, w, t, h], p => { p.box(0, yN, z, w, t, h, TIJOLO, '#e0a585'); p.decal([0, yN + t, z + h], 'y', corta(faceFora(v, cima ? 'cima' : 'frente', false), 0, H0 - h, w * 16, h)); })); return l; };
+  const casaFora = (id, x, y, v, V, mais) => {
     const cor = v.cor, pronta = v.c > 6, topo2 = v.s > 5, f = fach(v), fuma = pronta && f.h;
     return I(id, x, y, W, D, () => { const l = [];
-      if (v.c < 6) { l.push(P([0, 0, 0, W, D, 4], p => { p.box(0, 0, 0, W, D, 4, '#8f8b84', '#b9b4aa'); for (let i = 1; i < W; i++) p.flat(i, .1, .03, D - .2, 4, '#a39e94'); for (let i = 1; i < D; i++) p.flat(.1, i, W - .2, .03, 4, '#a39e94'); if (v.c < 2) [[.2, .2], [W - .3, .2], [.2, D - .3], [W - .3, D - .3]].forEach(([a, b]) => { const [X, Y] = p.pt(a, b, 4); p.px(X, Y - 12, 1, 12, '#6b4a33'); p.px(X + 2, Y - 10, 1, 10, '#6b4a33'); }); })); l.push(...paredes(v.c - 1, 4, W, H - 4, v)); return l; }
+      if (v.c < 6) { l.push(P([0, 0, 0, W, D, 4], p => { p.box(0, 0, 0, W, D, 4, '#8f8b84', '#b9b4aa'); for (let i = 1; i < W; i++) p.flat(i, .1, .03, D - .2, 4, '#a39e94'); for (let i = 1; i < D; i++) p.flat(.1, i, W - .2, .03, 4, '#a39e94'); if (v.c < 2) [[.2, .2], [W - .3, .2], [.2, D - .3], [W - .3, D - .3]].forEach(([a, b]) => { const [X, Y] = p.pt(a, b, 4); p.px(X, Y - 12, 1, 12, '#6b4a33'); p.px(X + 2, Y - 10, 1, 10, '#6b4a33'); }); })); l.push(...paredes(v.c - 1, 4, W, H - 4, v, false, V)); return l; }
       l.push(P([0, 0, 0, W, D, H], p => { p.box(0, 0, 0, W, D, H, pronta ? cor.p : TIJOLO);
-        p.decal([0, D, H], 'y', faceFora(v, 'frente', pronta)); p.decal([W, 0, H], 'x', faceFora(v, 'lado', pronta)); })); if (pronta) Fachada.entrada(f, D, cor.t).forEach(q => l.push(P(...q)));
+        p.decal([0, D, H], 'y', faceFora(v, 'frente', pronta, V)); p.decal([W, 0, H], 'x', faceFora(v, 'lado', pronta, V)); })); if (pronta) Fachada.entrada(f, D, cor.t).map(V ? Fachada.viraPeca(D) : q => q).forEach(q => l.push(P(...q)));
       if (!v.s) l.push(P([-.3, -.3, H, W + .6, D + .65, 44], p => { v.r === 3 ? Fachada.telhado(p, 0, W, H, D) : telhado(p, 0, W, H, v.r, cor.t); if (fuma) chamine(p, 1.6, v.r === 3 ? H + 5 : H, v.r % 3); }));
       else {
         l.push(P([0, -.1, H, SX, D + .2, 4], p => { p.box(-.1, -.1, H, SX + .1, D + .2, 4, '#b9b4aa', '#c9c4ba'); })); l.push(P([SX, -.3, H, W - SX + .3, D + .65, 30], p => { if (v.r === 3) Fachada.telhado(p, SX, W, H, D, true); else if (v.r) telhado(p, SX + .3, W, H, v.r, cor.t); else { p.box(SX, -.1, H, W - SX + .1, D + .2, 4, '#e4dccb', '#b98a5f'); [[SX, D - .05, W - SX, .1], [W - .05, 0, .1, D]].forEach(([a, b, c, d]) => { p.box(a, b, H + 14, c, d, 2, '#fffaf0'); }); for (let i = 0; i <= 6; i++) p.box(SX + i * .48, D - .05, H + 4, .08, .08, 10, '#fffaf0'); for (let i = 0; i < 12; i++) p.box(W - .05, i * .5, H + 4, .08, .08, 10, '#fffaf0'); } }));
-        const z = H + 4; if (!topo2) l.push(...paredes(v.s - 1, z, SX, H2, v, true)); else {
-          l.push(P([0, 0, z, SX, D, H2], p => { p.box(0, 0, z, SX, D, H2, v.s > 6 ? cor.p : TIJOLO); p.decal([0, D, z + H2], 'y', faceFora(v, 'cima', v.s > 6)); p.decal([SX, 0, z + H2], 'x', faceFora(v, 'ladoCima', v.s > 6)); }));
+        const z = H + 4; if (!topo2) l.push(...paredes(v.s - 1, z, SX, H2, v, true, V)); else {
+          l.push(P([0, 0, z, SX, D, H2], p => { p.box(0, 0, z, SX, D, H2, v.s > 6 ? cor.p : TIJOLO); p.decal([0, D, z + H2], 'y', faceFora(v, 'cima', v.s > 6)); p.decal([SX, 0, z + H2], 'x', faceFora(v, 'ladoCima', v.s > 6, V)); }));
           l.push(P([-.3, -.3, z + H2, SX + .6, D + .65, 44], p => { v.r === 3 ? Fachada.telhado(p, 0, SX, z + H2, D) : telhado(p, 0, SX, z + H2, v.r, cor.t); if (fuma) chamine(p, 1.2, z + H2 + (v.r === 3 ? 5 : 0), v.r % 3); }));
         }
-      } return l; }, { predio: true, label: 'Casa de ' + v.n });
+      } return l; }, { predio: true, label: 'Casa de ' + v.n, ...mais });
   };
-  const piscina = (id, x, y, v) => I(id, x, y, 5, 4, (on, f) => [P([.05, .05, -4, 4.9, 3.9, 6], p => {
+  const piscina = (id, x, y, v, V) => I(id, x, y, 5, 4, (on, f) => [P([.05, .05, -4, 4.9, 3.9, 6], p => {
     if (v.p < 2) { p.flat(.1, .1, 4.8, 3.8, 0, '#a07a4e'); p.quad([[.4, .4, 0], [4.6, .4, 0], [4.6, .8, -6], [.4, .8, -6]], '#6d4f30'); p.flat(.4, .8, 4.2, 2.8, -4, '#7f5d3a'); [[.5, 3.7], [4.4, .3], [2.6, 3.8]].forEach(q => { const [a, b] = p.pt(...q); p.oval(a, b - 3, 8, 5, '#b98f5f'); p.oval(a - 2, b - 5, 4, 2, '#d0aa7c'); }); return; }
     p.box(.05, .05, -1, 4.9, 3.9, 2, '#d9d2c4', '#f3eee2'); p.flat(.4, .4, 4.2, 3.2, 1, '#4aa3bd'); p.quad([[.4, .4, 1], [4.6, .4, 1], [4.6, .62, 1], [.4, .62, 1]], '#2f7f9a'); p.quad([[.4, .4, 1], [.62, .4, 1], [.62, 3.6, 1], [.4, 3.6, 1]], '#3a8dab'); for (let i = 0; i < 9; i++) { const [a, b] = p.pt(.9 + (i * 1.37 + f * .12) % 3.4, .9 + (i * .83) % 2.5, 1); p.px(a - 5, b, 7 + i % 3 * 3, 1, i % 2 ? '#8fd8e6' : '#6cc0d0'); } const [a, b] = p.pt(3.5, 2.6, 1); p.oval(a, b, 9, 5, '#e2759f'); p.oval(a, b, 5, 2, '#4aa3bd'); p.px(a - 8, b - 1, 4, 2, '#fffaf0'); p.px(a + 4, b - 1, 4, 2, '#fffaf0'); const [c, d] = p.pt(.42, 1.1, 1); [0, 8].forEach(e => { p.px(c + e, d - 11 + e / 2, 2, 11, '#c9d0d8'); });
-  })], v.p < 2 ? { label: 'Buraco da piscina', verb: 'Olhar', noShadow: true, brinca: ['Fundo, hein? Falta o azulejo.'], use: [[x + 1, y - 1, 'py'], [x + 2, y - 1, 'py']] } : { label: 'Piscina', verb: 'Molhar os pés', noShadow: true, always: true, anim: 4, seats: [1, 2, 3].map(i => Casa.kit.seat(x + i, y, 'py', 4, .5, .3)) });
+  })], v.p < 2 ? { label: 'Buraco da piscina', verb: 'Olhar', noShadow: true, brinca: ['Fundo, hein? Falta o azulejo.'], use: [1, 2].map(i => V ? [x + i, y + 4, 'ny'] : [x + i, y - 1, 'py']) } : { label: 'Piscina', verb: 'Molhar os pés', noShadow: true, always: true, anim: 4, seats: [1, 2, 3].map(i => V ? Casa.kit.seat(x + i, y + 3, 'ny', 4, .5, .7) : Casa.kit.seat(x + i, y, 'py', 4, .5, .3)) });
 
   /* ---------- cars: a side profile stretched across the width; the nose points to +y ---------- */
   // [profile from the tail to the nose (y, z), glass from-to on the profile, roof line, wheels]
@@ -93,16 +97,17 @@ const Moradia = (() => {
   const itemCarro = (id, x, y, [tipo, cor], o = {}) => I(id, x, y, 2, 4, () => [P([.1, .1, 0, 1.8, 3.85, 32], p => carro(p, tipo, cor))], { label: CARROS[tipo], noShadow: true, use: [1, 2, 0, 3].map(i => [x + 2, y + i, 'nx']), ...o });
 
   /* ---------- everything on a lot, in tiles of its island ---------- */
-  const temGar = v => v.c > 6 && fach(v).e === 4, GAR = [0, 7, 3, 4], garagemFora = (id, x, y, solto) => { const [chao, pilar, teto] = Fachada.garagem(), mais = { noSolid: true, noShadow: true }; return [I(id + 'chao', x, y, 3, 5, () => [P(...chao)], mais), I(id + 'teto', x, y, 3, 5, () => [P(...teto)], mais), I(id + 'pilar', x + 2, y + 4, 1, 1, () => [P(pilar[0].map((q, i) => q - (i === 0 ? 2 : i === 1 ? 4 : 0)), p => p.box(.45, .35, 0, .45, .5, 58, '#e3c98c', '#d9ccb4'))], { noShadow: true })]; };
+  const temGar = v => v.c > 6 && fach(v).e === 4, GAR = [0, 7, 3, 4], garagemFora = (id, x, y, V) => { const [chao, pilar, teto] = V ? Fachada.garagem().map(Fachada.viraPeca(5)) : Fachada.garagem(), yP = V ? 0 : 4, bP = V ? .15 : .35, mais = { noSolid: true, noShadow: true }; return [I(id + 'chao', x, y, 3, 5, () => [P(...chao)], mais), I(id + 'teto', x, y, 3, 5, () => [P(...teto)], mais), I(id + 'pilar', x + 2, y + yP, 1, 1, () => [P(pilar[0].map((q, i) => q - (i === 0 ? 2 : i === 1 ? yP : 0)), p => p.box(.45, bP, 0, .45, .5, 58, '#e3c98c', '#d9ccb4'))], { noShadow: true })]; };
   const placaObra = (id, x, y, v, n) => I(id, x, y, 1, 1, () => [P([.2, .3, 0, .6, .4, 34], p => { const [a, b] = p.pt(.5, .5), f = v.c > 6; p.oval(a, b, 5, 2, '#4f8446'); p.px(a - 1, b - 18, 3, 18, '#8a5a3a'); p.px(a - 13, b - 33, 27, 17, INK); p.px(a - 12, b - 32, 25, 15, f ? '#fffaf0' : '#f2b13c'); if (f) { p.px(a - 5, b - 25, 11, 7, v.cor.p); for (let i = 0; i < 5; i++) p.px(a - 1 - i, b - 30 + i, 3 + i * 2, 1, v.cor.t); p.px(a - 1, b - 22, 3, 4, v.cor.d); } else for (let i = 0; i < 25; i += 6) for (let j = 0; j < 4; j++) p.px(a - 12 + i + j, b - 32 + j, 3, 1, INK); if (!f) { p.px(a - 7, b - 25, 14, 2, INK); p.px(a - 5, b - 21, 10, 1, INK); } })], { label: v.c > 6 ? 'Casa de ' + v.n : 'Obra de ' + v.n, verb: 'Ver', acoes: () => opcoes(n), use: [[x, y - 1, 'py'], [x - 1, y, 'px'], [x + 1, y, 'nx'], [x, y + 1, 'ny']] });
   const material = (id, x, y) => I(id, x, y, 2, 2, () => [P([.1, .1, 0, 1.8, .8, 14], p => { for (let k = 0; k < 3; k++) p.box(.1, .1, k * 4, 1.6 - k * .4, .7, 3.4, TIJOLO, '#e0a585'); }), P([.3, 1, 0, 1.4, .9, 12], p => { const [a, b] = p.pt(1, 1.5); p.oval(a, b - 1, 14, 6, '#c9a970'); p.oval(a - 1, b - 5, 8, 4, '#e0c48c'); p.px(a + 6, b - 17, 2, 14, '#8a5a3a'); p.px(a + 4, b - 6, 6, 5, '#8d93a0'); })], { label: 'Tijolos e areia', verb: 'Olhar', brinca: ['Tijolo por tijolo…', 'Areia, cimento e muita paciência.'], use: [[x, y + 2, 'ny'], [x + 1, y + 2, 'ny']] });
   const chave = n => 'L' + n + '_';
   function coisasDoLote(l) {
-    const v = lote(l.numero), n = l.numero, K = chave(n), X = l.x, Y = l.y, out = []; if (!v.u) return out; if (v.c) out.push(casaFora(K + 'casa', X + HX, Y, v)); if (v.c < 7) out.push(material(K + 'mat', X + 4, Y + 8)); out.push(placaObra(K + 'placa', X + 9, Y + 10, v, n));
-    if (v.c > 6) { const f = fach(v), x = X + HX + f.d; out.push(porta('porta_' + K, x, Y + D, 'y', 2, Fachada.pinta.porta(f, v.cor.d), { label: 'Casa de ' + v.n, use: [[x, Y + D, 'ny'], [x + 1, Y + D, 'ny']] })); }
-    if (v.p) out.push(piscina(K + 'pisc', X + 4, Y + 7, v)); if (v.k) out.push(itemCarro(K + 'carro', X, Y + 7, v.k, { verb: 'Passear', acoes: J => dono(n) ? [['Passear pela cidade', () => { J.diz('Vrum, vrum! Para onde?'); G.mapa(); }], ['Buzinar', buzina]] : [['Admirar', () => J.diz('Um ' + CARROS[v.k[0]] + ' novinho, de ' + v.n + '!')]] }));
-    if (temGar(v)) out.push(...garagemFora(K + 'gar', X, Y + 6));
-    v.j.forEach(([id, x, y, g], i) => out.push(Moveis.cria(id, K + 'j' + i, X + x, Y + y, g))); return out;
+    const v = lote(l.numero), n = l.numero, K = chave(n), V = vira(n), X = l.x, Y = l.y, out = []; if (!v.u) return out; const f = fach(v), xp = X + HX + f.d, usa = V ? [[xp, Y + 4, 'py'], [xp + 1, Y + 4, 'py']] : [[xp, Y + D, 'ny'], [xp + 1, Y + D, 'ny']], T = (y, d) => Y + noMapa(n, y, d);
+    if (v.c) out.push(casaFora(K + 'casa', X + HX, T(0, D), v, V, V && v.c > 6 ? { verb: 'Entrar', portal: true, use: usa } : null)); if (v.c < 7) out.push(material(K + 'mat', X + 4, T(8, 2))); out.push(placaObra(K + 'placa', X + 9, T(10, 1), v, n));
+    if (v.c > 6) { const folha = Fachada.pinta.porta(f, v.cor.d), o = { label: 'Casa de ' + v.n, use: usa }; out.push(V ? I('porta_' + K, xp, Y + 4, 2, 1, () => [P([0, .95, 0, 2, .04, 54], p => p.decal([0, .99, 54], 'y', art(32, 54, r => folha(r, 32, 54))))], { noSolid: true, noShadow: true, verb: 'Entrar', portal: true, ...o }) : porta('porta_' + K, xp, Y + D, 'y', 2, folha, o)); }
+    if (v.p) out.push(piscina(K + 'pisc', X + 4, T(7, 4), v, V)); if (v.k) out.push(itemCarro(K + 'carro', X, T(7, 4), v.k, { verb: 'Passear', acoes: J => dono(n) ? [['Passear pela cidade', () => { J.diz('Vrum, vrum! Para onde?'); G.mapa(); }], ['Buzinar', buzina]] : [['Admirar', () => J.diz('Um ' + CARROS[v.k[0]] + ' novinho, de ' + v.n + '!')]] }));
+    if (temGar(v)) out.push(...garagemFora(K + 'gar', X, T(6, 5), V));
+    v.j.forEach(([id, x, y, g], i) => out.push(Moveis.cria(id, K + 'j' + i, X + x, T(y, Moveis.medidas(id, g)[1]), giroNoMapa(n, id, g)))); return out;
   }
   const buzina = () => { J.bip(392, .16, 'square', .06); J.bip(494, .2, 'square', .06, .2); J.anuncia('Bi-biii!'); };
 
@@ -129,8 +134,8 @@ const Moradia = (() => {
     const l = LOTES[n - 1], v = lote(n), K = chave(n), R = l.n * UP, novos = ponha(l.n, coisasDoLote(l)); l.gramado = v.c > 6;
     Casa.tira(l.n, i => i.id.startsWith(K) || i.id === 'porta_' + K); const placa = placas[n]; placa.fora = !!v.u; Casa.ITEMS.includes(placa) && Casa.tira(l.n, i => i === placa); if (!v.u) novos.push(placa); Casa.juntar({ n: 0, zones: {}, walls: [], items: novos });
     const mudou = [l.n], por = (N, a) => { if (Casa.PLACES[N]) Casa.tira(N, () => true, true); Casa.juntar(ilhaDe(n, a)); mudou.push(N); };
-    if (v.c > 6) { por(100 + n, 0); portaDe['porta_' + K] = [100 + n, [(100 + n) * UP + 4, 10], 'ne', true]; portaDe[K + 'd_sai'] = [l.n, [R + l.x + HX + fach(v).d, l.y + D], 'sw', true]; } if (v.s > 6) { por(110 + n, 1); portaDe[K + 'd_esc'] = [110 + n, [(110 + n) * UP, 4], 's', true]; portaDe[K + 'c_esc'] = [100 + n, [(100 + n) * UP, 4], 's', true]; }
-    G?.renova(mudou); if (G && !v.u && [100 + n, 110 + n].includes(J.ilha)) G.sai(l.n * UP + l.x + 5, l.y + 6);
+    if (v.c > 6) { por(100 + n, 0); portaDe['porta_' + K] = [100 + n, [(100 + n) * UP + 4, 10], 'ne', true]; if (vira(n)) portaDe[K + 'casa'] = portaDe['porta_' + K]; portaDe[K + 'd_sai'] = [l.n, [R + l.x + HX + fach(v).d, l.y + noMapa(n, D)], vira(n) ? 'ne' : 'sw', true]; } if (v.s > 6) { por(110 + n, 1); portaDe[K + 'd_esc'] = [110 + n, [(110 + n) * UP, 4], 's', true]; portaDe[K + 'c_esc'] = [100 + n, [(100 + n) * UP, 4], 's', true]; }
+    G?.renova(mudou); if (G && !v.u && [100 + n, 110 + n].includes(J.ilha)) G.sai(l.n * UP + l.x + 5, l.y + noMapa(n, 6));
   }
   const placas = {}; LOTES.forEach(l => { const i = Casa.ITEMS.find(q => q.id === 'lote' + l.numero); placas[l.numero] = i; const c = { acoes: () => opcoes(l.numero) }; delete i.brinca; Object.assign(i, c); const m = Casa.ITEMS.find(q => q.id === 'correio' + l.numero); delete m.brinca; m.acoes = J => lote(l.numero).u ? opcoes(l.numero) : [['Olhar', () => J.diz(J.sorteia(['Vazia. Ainda não mora ninguém aqui.', 'Um folheto de pizza. Eles são rápidos.']))]]; });
   let antes = {}; function chega(n, v) { const o = confere(v), s = JSON.stringify(o); if (antes[n] === s) return; antes[n] = s; lotes[n] = o; if (modo?.n === n) modo.sel ? modo.tarde = true : 0; monta(n); botao(); }
@@ -200,7 +205,7 @@ const Moradia = (() => {
     pinta();
   }
   const bate = (a, x, y, w, d) => { const [p, q] = Moveis.medidas(a[0], a[3]); return a[1] < x + w && x < a[1] + p && a[2] < y + d && y < a[2] + q; };
-  const vai = n => { const l = LOTES[n - 1]; G.vai(l.n * UP + l.x + HX + fach(lote(n)).d, l.y + D); }, noLote = n => { const l = LOTES[n - 1]; if (Math.floor(Math.round(J.eu.x) / UP) !== l.n) return false; const x = J.eu.x % UP - l.x, y = J.eu.y - l.y; return x > -3 && x < 13 && y > -3 && y < 14; };
+  const vai = n => { const l = LOTES[n - 1]; G.vai(l.n * UP + l.x + HX + fach(lote(n)).d, l.y + noMapa(n, D), vira(n) ? 'sw' : 'ne'); }, noLote = n => { const l = LOTES[n - 1]; if (Math.floor(Math.round(J.eu.x) / UP) !== l.n) return false; const x = J.eu.x % UP - l.x, y = J.eu.y - l.y; return x > -3 && x < 13 && y > -3 && y < 14; };
 
   /* ---------- arranging: pick a piece, touch the floor, put it there ---------- */
   let barra = null, bcasa = null;
@@ -208,6 +213,7 @@ const Moradia = (() => {
     if (!dono(n)) return; const i = Math.floor(Math.round(J.eu.x) / UP), dentro = i === 100 + n ? 0 : i === 110 + n ? 1 : -1; if (dentro < 0 && !noLote(n)) return vai(n); modo = { n, andar: dentro, sel: null, ilha: i }; desenhaBarra(); botao();
   }
   const sai = () => { modo = null; barra?.remove(); barra = null; document.body.classList.remove('arrumando'); botao(); };
+  const espelha = () => modo.andar < 0 && vira(modo.n), naTela = s => { const [bx, by] = base(), d = Moveis.medidas(s.id, s.g)[1]; return espelha() ? [bx + s.x, by + 11 - s.y - d, giroNoMapa(modo.n, s.id, s.g)] : [bx + s.x, by + s.y, s.g]; }, yLote = y => { const q = y - base()[1]; return espelha() ? 10 - q : q; };
   const base = () => modo.andar < 0 ? [LOTES[modo.n - 1].x, LOTES[modo.n - 1].y] : [0, 0], lista = v => modo.andar < 0 ? v.j : v.m.filter(q => q[4] === modo.andar), camada = id => Moveis.CAT[id].baixo ? 1 : Moveis.CAT[id].parede ? 2 : 0, soltos = id => /^cad/.test(id);
   // may the piece s = { id, x, y, g } stand inside, among the pieces L? Says why not
   function porqueDentro(v, andar, s, L) {
@@ -228,7 +234,7 @@ const Moradia = (() => {
   function porque(s = modo.sel) {
     const v = lote(modo.n), [w, d] = Moveis.medidas(s.id, s.g), fora = modo.andar < 0, T = [], k = camada(s.id), L = lista(v).filter(q => q !== s.ref), dentroDe = (x, y, a, b, e, f) => x >= a && x < a + e && y >= b && y < b + f; if (!fora) { const t = porqueDentro(v, modo.andar, s, L); if (t) return t; } for (let a = 0; a < w; a++) for (let b = 0; b < d; b++) T.push([s.x + a, s.y + b]);
     if (fora) { if (s.x < 0 || s.y < 0 || s.x + w > 10 || s.y + d > 11) return 'Fora do terreno.'; if (L.some(q => camada(q[0]) === k && bate(q, s.x, s.y, w, d))) return 'Já tem uma coisa aí.'; if (T.some(([x, y]) => v.c && dentroDe(x, y, HX, 0, W, D) || v.p && dentroDe(x, y, 4, 7, 5, 4) || v.k && dentroDe(x, y, 0, 7, 2, 4) || temGar(v) && dentroDe(x, y, ...GAR) || v.c < 7 && dentroDe(x, y, 4, 8, 2, 2) || x === 9 && y === 10)) return 'Esse canto já tem dono.'; if (k !== 1 && T.some(([x, y]) => y === 6 || x === 9 && y === 9)) return 'Deixe livre a passagem até a porta.'; }
-    if (k !== 1 && k !== 2) { const [bx, by] = base(), g = [[J.eu.x % UP, J.eu.y], ...J.outros().map(p => [p.x, p.y])]; if (g.some(([x, y]) => T.some(([a, b]) => Math.round(x) - bx === a && Math.round(y) - by === b))) return 'Tem gente aí. Dê um passo para o lado.'; }
+    if (k !== 1 && k !== 2) { const [bx] = base(), g = [[J.eu.x % UP, J.eu.y], ...J.outros().map(p => [p.x, p.y])]; if (g.some(([x, y]) => T.some(([a, b]) => Math.round(x) - bx === a && yLote(Math.round(y)) === b))) return 'Tem gente aí. Dê um passo para o lado.'; }
     return '';
   }
 
@@ -247,14 +253,14 @@ const Moradia = (() => {
   /* ---------- the outside: fachada.js draws, here it is paid and saved ---------- */
   function fora() {
     let sobra = []; const n = meuN(); if (!n) return; const v = lote(n), atual = { f: fach(v), r: v.r, cor: v.cor }, casa = el('div', '', 'display:grid;gap:12px'), k = n + '_f', com = d => ({ ...v, c: 7, s: v.s > 0 ? 7 : 0, r: d.r, cor: d.cor, f: Fachada.fecha(d.f) }), topo = el('div', '', 'display:flex;flex-wrap:wrap;gap:8px'), junta = (o, d) => { sobra = []; if (d.f.e === 4) { sobra = o.j.filter(q => bate(q, ...GAR)); o.j = o.j.filter(q => !sobra.includes(q)); } o.f = Fachada.fecha(d.f); o.r = d.r; ['p', 't', 'd'].forEach(c => { o.cor[c] = d.cor[c]; }); };
-    topo.append(bt('Voltar para Minha casa', painel)); casa.append(topo); if (v.c < 7 || v.s > 0 && v.s < 7) casa.append(el('p', 'A imagem mostra a casa pronta. Dá para escolher a fachada desde já.', 'margin:0')); const r = rascunhos()[k], temR = Array.isArray(r) && r.length === 5;
+    topo.append(bt('Voltar para Minha casa', painel)); casa.append(topo); if (vira(n)) casa.append(el('p', 'Neste lado da rua a frente fica virada para a rua. No mapa aparecem os fundos e a lateral; chegando perto da porta, a casa fica transparente.', 'margin:0')); if (v.c < 7 || v.s > 0 && v.s < 7) casa.append(el('p', 'A imagem mostra a casa pronta. Dá para escolher a fachada desde já.', 'margin:0')); const r = rascunhos()[k], temR = Array.isArray(r) && r.length === 5;
     casa.append(Fachada.editor({ atual, CORES, din, moedas: () => J.moedas, temCima: v.s > 0, retrato: d => retrato(com(d)), rascunho: temR ? { f: Fachada.abre(r[0]), r: [0, 1, 2, 3].includes(r[1]) ? r[1] : 1, cor: { ...v.cor, ...Object.fromEntries(['p', 't', 'd'].map((c, i) => [c, CORES[c].includes(r[i + 2]) ? r[i + 2] : v.cor[c]])) } } : null,
       guarda: d => { const o = rascunhos(); if (d) o[k] = [Fachada.fecha(d.f), d.r, d.cor.p, d.cor.t, d.cor.d]; else delete o[k]; J.guarda('planta', o); },
       aplica: async (d, c) => { if (JSON.stringify(fach(lote(n))) !== JSON.stringify(atual.f)) { J.diz('A fachada mudou em outro aparelho. Abra de novo.'); return false; } const muda = () => grava(n, o => junta(o, d)), ok = c.total ? await cobra(c.total, muda) : await muda(); if (!ok) return false; const o = rascunhos(); delete o[k]; J.guarda('planta', o); martelo(); if (c.total) J.conta('fachadas'); sobra.forEach(q => poe(q[0], 1)); J.diz('Fachada nova no lugar!' + (sobra.length ? ' O que estava no lugar da garagem voltou para a sua lista.' : '')); if (casa.isConnected) fora(); return true; } }));
     J.painel('Fachada da casa, lote ' + n, casa, { largo: true });
   }
-  function pega(id, g, ref) { const [w, d] = Moveis.medidas(id, g), [bx, by] = base(), s = modo.sel = { id, g, ref, x: 0, y: 0 }; if (ref) [s.x, s.y] = [ref[1], ref[2]]; else { // the first free spot near the person
-      const px = Math.round(J.eu.x % UP) - bx, py = Math.round(J.eu.y) - by; let m = null; for (let x = 0; x <= (modo.andar < 0 ? 10 : LARG) - w; x++) for (let y = 0; y <= (modo.andar < 0 ? 11 : FUNDO) - d; y++) { s.x = x; s.y = y; const e = Math.hypot(x + w / 2 - px, y + d / 2 - py); if ((!m || e < m[0]) && !porque(s)) m = [e, x, y]; } [s.x, s.y] = m ? m.slice(1) : [Math.max(0, px), Math.max(0, py)]; } desenhaBarra(); }
+  function pega(id, g, ref) { const [w, d] = Moveis.medidas(id, g), [bx] = base(), s = modo.sel = { id, g, ref, x: 0, y: 0 }; if (ref) [s.x, s.y] = [ref[1], ref[2]]; else { // the first free spot near the person
+      const px = Math.round(J.eu.x % UP) - bx, py = yLote(Math.round(J.eu.y)); let m = null; for (let x = 0; x <= (modo.andar < 0 ? 10 : LARG) - w; x++) for (let y = 0; y <= (modo.andar < 0 ? 11 : FUNDO) - d; y++) { s.x = x; s.y = y; const e = Math.hypot(x + w / 2 - px, y + d / 2 - py); if ((!m || e < m[0]) && !porque(s)) m = [e, x, y]; } [s.x, s.y] = m ? m.slice(1) : [Math.max(0, px), Math.max(0, py)]; } desenhaBarra(); }
   async function solta(guarda) {
     const m = modo, s = m.sel; if (!s || m.ocupado) return; const p = !guarda && porque(); if (p) return J.diz(p); m.ocupado = true; const campo = m.andar < 0 ? 'j' : 'm', novo = m.andar < 0 ? [s.id, s.x, s.y, s.g] : [s.id, s.x, s.y, s.g, m.andar], de = s.ref && JSON.stringify(s.ref);
     if (guarda && !s.ref) { m.sel = null; m.ocupado = false; return desenhaBarra(); }
@@ -270,12 +276,12 @@ const Moradia = (() => {
   }
   // a touch on the scene while arranging; true when it was used here
   function toque(it, x, y) {
-    if (!modo) return false; const [bx, by] = base(), X = x % UP - bx, Y = y - by; if (Math.floor(x / UP) !== modo.ilha) return true; if (modo.sel) { const [w, d] = Moveis.medidas(modo.sel.id, modo.sel.g), [LW, LD] = modo.andar < 0 ? [10, 11] : [LARG, FUNDO]; modo.sel.x = Math.max(0, Math.min(LW - w, X - (w >> 1))); modo.sel.y = Moveis.CAT[modo.sel.id].parede ? 0 : Math.max(0, Math.min(LD - d, Y - (d >> 1))); return true; }
-    const K = chave(modo.n), l = lista(lote(modo.n)); let q = null; if (it?.movel && it.id?.startsWith(K)) q = l.find(a => a[0] === it.movel && a[1] === it.x % UP - bx && a[2] === it.y - by); q ||= l.filter(a => bate(a, X, Y, 1, 1)).sort((a, b) => (camada(a[0]) === 1) - (camada(b[0]) === 1))[0]; if (!q) return false; pega(q[0], q[3], q); return true;
+    if (!modo) return false; const [bx] = base(), X = x % UP - bx, Y = yLote(y); if (Math.floor(x / UP) !== modo.ilha) return true; if (modo.sel) { const [w, d] = Moveis.medidas(modo.sel.id, modo.sel.g), [LW, LD] = modo.andar < 0 ? [10, 11] : [LARG, FUNDO]; modo.sel.x = Math.max(0, Math.min(LW - w, X - (w >> 1))); modo.sel.y = Moveis.CAT[modo.sel.id].parede ? 0 : Math.max(0, Math.min(LD - d, Y - (d >> 1))); return true; }
+    const K = chave(modo.n), l = lista(lote(modo.n)); let q = null; if (it?.movel && it.id?.startsWith(K)) q = l.find(a => a[0] === it.movel && a[1] === it.x % UP - bx && a[2] === (espelha() ? yLote(it.y) - it.d + 1 : yLote(it.y))); q ||= l.filter(a => bate(a, X, Y, 1, 1)).sort((a, b) => (camada(a[0]) === 1) - (camada(b[0]) === 1))[0]; if (!q) return false; pega(q[0], q[3], q); return true;
   }
   function sobre(g) {
-    if (!modo) return; if (Math.floor(Math.round(J.eu.x) / UP) !== modo.ilha || modo.andar < 0 && !noLote(modo.n)) return sai(); const s = modo.sel; if (!s) return; const [bx, by] = base(), [w, d] = Moveis.medidas(s.id, s.g), ok = !porque(); g.globalAlpha = .55; g.fillStyle = ok ? '#7fd08a' : '#e0563c'; for (let a = 0; a < w; a++) for (let b = 0; b < d; b++) { const [X, Y] = J.tela(bx + s.x + a, by + s.y + b); g.beginPath(); g.moveTo(X, Y); g.lineTo(X + 15, Y + 8); g.lineTo(X, Y + 15); g.lineTo(X - 15, Y + 8); g.fill(); }
-    g.globalAlpha = ok ? .92 : .6; const it = Moveis.CAT[s.id].faz('fantasma_' + s.id + s.g, 0, 0, s.g), [X, Y] = J.tela(bx + s.x, by + s.y); Casa.itemSprites(it, false, 0).forEach(q => g.drawImage(q.img, X + q.dx, Y + q.dy)); g.globalAlpha = 1;
+    if (!modo) return; if (Math.floor(Math.round(J.eu.x) / UP) !== modo.ilha || modo.andar < 0 && !noLote(modo.n)) return sai(); const s = modo.sel; if (!s) return; const [mx, my, mg] = naTela(s), [w, d] = Moveis.medidas(s.id, s.g), ok = !porque(); g.globalAlpha = .55; g.fillStyle = ok ? '#7fd08a' : '#e0563c'; for (let a = 0; a < w; a++) for (let b = 0; b < d; b++) { const [X, Y] = J.tela(mx + a, my + b); g.beginPath(); g.moveTo(X, Y); g.lineTo(X + 15, Y + 8); g.lineTo(X, Y + 15); g.lineTo(X - 15, Y + 8); g.fill(); }
+    g.globalAlpha = ok ? .92 : .6; const it = Moveis.CAT[s.id].faz('fantasma_' + s.id + mg, 0, 0, mg), [X, Y] = J.tela(mx, my); Casa.itemSprites(it, false, 0).forEach(q => g.drawImage(q.img, X + q.dx, Y + q.dy)); g.globalAlpha = 1;
   }
   // the little button that opens the panel, only at home
   function botao() {
@@ -301,5 +307,5 @@ const Moradia = (() => {
   }
   function liga(j, g) { J = j; G = g; quem(); addEventListener('tamo-conta', async () => { await quem(); botao(); }); let falta = LOTES.length; LOTES.forEach(l => J.nuvem.aoMudar('lote-' + l.numero, v => chega(l.numero, v))); setTimeout(prontos, 2500); setInterval(botao, 500); }
   const itemLoja = (id, x, y, tipo, cor) => itemCarro(id, x, y, [tipo, cor], { label: CARROS[tipo] + ', ' + din(PRECOS.carros[tipo]), verb: 'Ver', acoes: () => [['Ver de perto', () => compraCarro(tipo)]] });
-  return { liga, portaDe, lote, meuN, toque, sobre, loja, mostruario, itemLoja, CARROS, TINTAS, PRECOS, painel, projeto, fora, arruma, espera, get arrumando() { return !!modo; }, get eu() { return eu; }, chega, sairDoModo: sai, din, _: { porque, pega, solta, modo: () => modo, itens, grava } };
+  return { liga, vira, noMapa, portaDe, lote, meuN, toque, sobre, loja, mostruario, itemLoja, CARROS, TINTAS, PRECOS, painel, projeto, fora, arruma, espera, get arrumando() { return !!modo; }, get eu() { return eu; }, chega, sairDoModo: sai, din, _: { porque, pega, solta, modo: () => modo, itens, grava } };
 })();

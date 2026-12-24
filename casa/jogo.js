@@ -58,6 +58,8 @@
       if (!MUNDO[n]) { adopted.add(n); const l = Math.floor(n / 10) % 10, d = n % 10; FROM[n] = l ? 100 + d : Terras.LOTES[d - 1].n; delete porIlha[n]; delete sheets[n]; delete darks[n]; addNodes(Casa.buildWalls(Casa.WALLS.filter(w => Casa.wallIsle(w) === n)).map(Casa.place), its); }
       else if (!feitas.has(n)) { obras.delete(n); delete sheets[n]; delete porIlha[n]; }
       else { const w = porIlha[n].filter(o => o.wall).map(o => o.get()); delete porIlha[n]; addNodes(w, its); const f = Casa.bakeSteps(n); repinta.set(n, f); const vai = () => { if (repinta.get(n) !== f) return; const t = performance.now(); do { const r = f.next(); if (r.done) { if (feitas.has(n)) sheets[n] = r.value; repinta.delete(n); return; } } while (performance.now() - t < 5); setTimeout(vai, 16); }; vai(); }
+      // whoever stood where a house has just gone up steps out to the closest open floor
+      if (isle(me) === n && !me.seat && !climbing) { const [x, y] = tileOf(); if (!Casa.free(x, y) && !Casa.beside(x, y).some(q => Casa.free(...q))) { let l = null; for (let r = 2; r < 12 && !l; r++) for (let a = -r; a <= r; a++) for (let b = -r; b <= r; b++) if (Math.max(Math.abs(a), Math.abs(b)) === r && Casa.free(x + a, y + b) && (!l || Math.hypot(a, b) < Math.hypot(l[0] - x, l[1] - y))) l = [x + a, y + b]; if (l) appear(...l, 's'); } }
       folk.forEach(p => { if (!p.mine && p.last && Casa.isle(p.last.x) === n && isle(p) !== n) { p.goal = null; follow(p, p.last.x, p.last.y, p.last.s === 1 || p.last.s === 2 ? p.last.s : 0); } });
     });
   }
@@ -116,7 +118,7 @@
   const same = (a, b) => !!a && a.x === b.x && a.y === b.y, taken = s => npcs.some(p => same(p.seat, s)) || [...folk.values()].some(p => !p.mine && (same(p.seat, s) || same(p.sitting, s))), crowded = (x, y) => [...folk.values()].some(p => !p.mine && p.goal && p.goal[0] === x && p.goal[1] === y);
   const swings = Casa.ITEMS.filter(i => i.swing), swingOf = s => { for (const i of swings) { const k = i.seats.indexOf(s); if (k >= 0) return [i, k]; } return null; };
   const THRONES = new Set(Casa.ITEMS.filter(i => i.label === 'Vaso').flatMap(i => i.seats));
-  const VERSAO = '3.1.4'; // goes up with every update of the game
+  const VERSAO = '3.1.5'; // goes up with every update of the game
   let mark = null, climbing = false, cover = false;
   // A new order in mid step finishes the step first, so nobody slides back to the last tile
   const heading = p => p.route.length && !p.seat ? [Math.sign(p.route[0][0] - p.x), Math.sign(p.route[0][1] - p.y)] : [0, 0];
@@ -378,7 +380,7 @@
     ch.peers.forEach(o => { try { // one page sending nonsense must not stop the others from arriving
       if (o.sameTab || o.kind !== 'viewer') return; let p = folk.get(o.peer); if (p && p.raw === o.presence) return;
       const q = Segura.dados(o.presence); if (q && [1, 2, 3].includes(q.lb)) { if (p) leave(o.peer); if (entrada.has(o.peer) || entrada.size < 30) entrada.set(o.peer, { fase: q.lb, name: typeof q.n === 'string' && q.n.trim() ? nameFor(q.n) : '', look: Avatar.clean(q.l) }); return; } entrada.delete(o.peer);
-      if (!q || typeof q.n !== 'string' || !Number.isInteger(q.x) || !Number.isInteger(q.y) || Math.abs(q.x) > 1e4 || Math.abs(q.y) > 200) return;
+      if (!q || typeof q.n !== 'string' || !Number.isInteger(q.x) || !Number.isInteger(q.y) || Math.abs(q.x) > 12e3 || Math.abs(q.y) > 200) return;
       const name = nameFor(q.n, p);
       if (!p) { if (folk.size >= 60) return; p = person({ id: o.peer, name }); tag(p); folk.set(o.peer, p); talkLog.aviso(name + ' entrou'); }
       p.raw = o.presence; p.last = q; p.name = name; p.nm.textContent = name; p.nm.hidden = false; p.nm.classList.toggle('mic', q.v === 1); p.look = Avatar.clean(q.l); p.cup = CUPS[q.c] || null; mao.nivel(p, p.cup, q.mq); p.endDir = DIRS[q.d] || 'se'; p.pose = text(q.z, 24); p.afk = q.af === 1; p.zap = q.zp === 1; afkTag(p); { const t = q.u?.t; if (Array.isArray(t) && Number.isFinite(t[1]) && t[1] > (p.newsT || 0) && Math.abs(Date.now() - t[1]) < 8000) { p.newsT = t[1]; if (isle(p) === isle(me)) !p.mudo && bubble(p, Segura.texto(text(t[0], 80), talkLog.filtro), 4500); } const aqui = !!q.u && q.u.i === isle(me), parou = p.jogava && !aqui; p.jogava = aqui; /* closed the game or left: the others must know */ if (aqui || parou) queueMicrotask(() => { try { lugar()?.recebe?.(J, { id: p.id, nome: p.name, look: p.look, dados: aqui ? q.u.d ?? null : null }); } catch (e) { console.warn('dados recusados', e); } }); }
@@ -1119,7 +1121,7 @@
       if (it.seats) l.push(['Sentar', () => sit(nearest([...it.seats].sort((a, b) => taken(a) - taken(b)).filter((s, i) => !i || !taken(s)), p || me))]); return l;
     }
   };
-  Moradia.liga(J, { renova, mapa: () => { planOf = 'mundo'; panel('plan'); }, vai: (x, y) => teleporta(x, y, 'ne', 'Lar, doce lar!'), sai: (x, y) => leaveBy(() => appear(x, y, 's', () => say('Esta casa foi desmontada.'))) });
+  Moradia.liga(J, { renova, mapa: () => { planOf = 'mundo'; panel('plan'); }, vai: (x, y, d = 'ne') => teleporta(x, y, d, 'Lar, doce lar!'), sai: (x, y) => leaveBy(() => appear(x, y, 's', () => say('Esta casa foi desmontada.'))) });
   missoes = Missoes.criar({ lembra: (k, d) => store.get(k, d), guarda: (k, v) => store.set(k, v), ganha: (n, t) => J.ganha(n, t), diz: t => say(t, 6000), toca: (f, d, em) => J.bip(f, d, 'triangle', .06, em), fala: (p, t) => { talkTo(p, t, 8000); say(p.name + ': ' + t, 8000); marcas(); }, calmo: calm }); const marcas = () => npcs.forEach(p => { const s = missoes.sinal(p.npc.id); if (s) p.nm.dataset.sinal = s; else delete p.nm.dataset.sinal; }); marcas(); setInterval(marcas, 1000);
   purseLine(); $('quadro').addEventListener('pointerdown', () => { if (me.afk) afk(false); }); $('qfechar').onclick = () => J.fechaQuadro();
 

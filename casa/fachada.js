@@ -47,13 +47,16 @@ const Fachada = (() => {
   const arco = i => [9, 6, 4, 3, 2, 1, 1][i] || 0;
   const vao = (r, f, cor) => { const x = f.d * 16 - 1; if (f.m === 3) { for (let i = 0; i < 50; i++) { const q = arco(i); r(x + q, H - 50 + i, 34 - q * 2, 1, cor); } for (let i = 3; i < 50; i++) { const q = arco(i - 3); r(x + 3 + q, H - 50 + i, 28 - q * 2, 1, '#2b2230'); } } else { r(x, H - 50, 34, 50, cor); r(x + 3, H - 47, 28, 47, '#2b2230'); } };
   const ripado = f => { const x = Math.max(0, Math.min(64, f.d * 16 - 16)); return [x, x + 64]; }; // four places wide, always holding the door
+  const semPorta = f => { const j = [...f.j]; j[f.d] = j[f.d + 1] = 1; return { ...f, j, x: 0 }; };
   const pinta = {
     frente(r, f, cor) { acaba(r, 128, H, cor, f.a[0], ripado(f)); vao(r, f, CAIXILHO); janelas(r, f, 'frente', i => i === f.d || i === f.d + 1); const x = f.d * 16; r(x > 12 ? x - 8 : x + 37, H - 34, 4, 7, INK); r(x > 12 ? x - 7 : x + 38, H - 33, 2, 5, '#ffe08a'); },
+    // the back of the ground floor: the windows of the front, and one more where the door would be
+    fundos(r, f, cor) { acaba(r, 128, H, cor, f.a[0]); janelas(r, semPorta(f), 'frente', () => false); },
     lado(r, f, cor) { acaba(r, 96, H, cor, f.a[0]); janelas(r, f, 'lado', () => false); },
     cima(r, f, cor) { acaba(r, 80, H2, cor, f.a[1], ripado(f)); janelas(r, f, 'cima', () => false); },
     ladoCima(r, f, cor) { acaba(r, 96, H2, cor, f.a[1]); r(52, 8, 22, H2 - 8, INK); r(54, 10, 18, H2 - 10, VIDRO); r(62, 10, 2, H2, INK); janelas(r, f, 'ladoCima', i => i === 3 || i === 4); },
     // the same openings while the walls are still bricks
-    buracos(r, f, face) { const [de, n, h] = FACES[face]; if (face === 'frente') vao(r, f, '#5a3524'); for (let i = 0; i < n; i++) if (f.j[de + i]) { r(i * 16 - 2, h * .3, 20, 21, '#5a3524'); r(i * 16, h * .3 + 2, 16, 17, '#2b2230'); } },
+    buracos(r, f, face) { if (face === 'fundos') { f = semPorta(f); } const [de, n, h] = FACES[face] || FACES.frente; if (face === 'frente') vao(r, f, '#5a3524'); for (let i = 0; i < n; i++) if (f.j[de + i]) { r(i * 16 - 2, h * .3, 20, 21, '#5a3524'); r(i * 16, h * .3 + 2, 16, 17, '#2b2230'); } },
     // the leaf, 32 x 54, standing in front of the opening
     porta: (f, cor) => (r, w, h) => {
       const x = 2, y = h - 46, L = 28, A = 46; if (f.m === 1) { r(x, y, L, A, INK); [x + 1, x + 15].forEach(a => { r(a, y + 1, 12, A - 2, cor); r(a + 2, y + 3, 8, A - 8, '#bfe3ea'); r(a + 3, y + 4, 2, 14, '#ffffff'); }); r(x + 12, y + 20, 1, 8, '#ffe3a3'); r(x + 15, y + 20, 1, 8, '#ffe3a3'); return; }
@@ -62,8 +65,11 @@ const Fachada = (() => {
       r(x, y, L, A, cor); r(x, y, L, 1, lit(cor, .3)); r(x + 13, y, 1, A, dim(cor, .4)); [x + 3, x + 16].forEach(a => { r(a, y + 4, 8, 15, dim(cor, .3)); r(a + 1, y + 5, 6, 13, '#ffe3a3'); r(a, y + 24, 8, 17, dim(cor, .18)); r(a + 1, y + 25, 6, 15, lit(cor, .1)); }); r(x + 11, y + 21, 1, 5, '#ffe08a'); r(x + 15, y + 21, 1, 5, '#ffe08a');
     }
   };
+  // for a house that turns its back to the camera: a pen and a piece [box, draw] with y mirrored inside 0..T
+  const virado = (p, T) => ({ vira: p, T, pt: (x, y, z) => p.pt(x, T - y, z), px: (...a) => p.px(...a), oval: (...a) => p.oval(...a), fill: (...a) => p.fill(...a), quad: (q, c) => p.quad(q.map(([x, y, z]) => [x, T - y, z]), c), flat: (x, y, w, d, z, c) => p.flat(x, T - y - d, w, d, z, c), box: (x, y, z, w, d, h, ...c) => p.box(x, T - y - d, z, w, d, h, ...c) });
+  const viraPeca = T => ([[x, y, z, w, d, h], f]) => [[x, T - y - d, z, w, d, h], p => f(virado(p, T))];
   // a black slab with a line of light under its edge
-  const laje = (p, x, y, z, w, d, h) => { p.box(x, y, z, w, d, h, LAJE, NOITE); p.quad([[x, y + d + .01, z], [x + w, y + d + .01, z], [x + w, y + d + .01, z + 2], [x, y + d + .01, z + 2]], LUZ); p.quad([[x + w + .01, y, z], [x + w + .01, y + d, z], [x + w + .01, y + d, z + 2], [x + w + .01, y, z + 2]], LUZ); };
+  const laje = (p, x, y, z, w, d, h) => { if (p.vira) return laje(p.vira, x, p.T - y - d, z, w, d, h); p.box(x, y, z, w, d, h, LAJE, NOITE); p.quad([[x, y + d + .01, z], [x + w, y + d + .01, z], [x + w, y + d + .01, z + 2], [x, y + d + .01, z + 2]], LUZ); p.quad([[x + w + .01, y, z], [x + w + .01, y + d, z], [x + w + .01, y + d, z + 2], [x + w + .01, y, z + 2]], LUZ); };
   // the roof of the luxury house over x0..x1; jardim = planted, under a pergola
   function telhado(p, x0, x1, z, D, jardim) {
     const w = x1 - x0; if (!jardim) { laje(p, x0 - .35, -.3, z, w + .7, D + .65, 12); p.flat(x0 - .1, 0, w + .2, D + .1, z + 12, '#2f343c'); for (let i = 0, n = Math.floor(w / 1.7); i < n; i++) p.box(x0 + .7 + i * 1.6, 1.4, z + 12, .9, 2.8, 1, '#3f4b58', '#4d6272'); return; }
@@ -132,5 +138,5 @@ const Fachada = (() => {
     MODELOS.forEach(([nome, g0, r, [p, t, dd]]) => { const m = () => { const f = abre(g0); if (!o.temCima) { f.a[1] = o.atual.f.a[1]; for (let i = 14; i < 25; i++) f.j[i] = o.atual.f.j[i]; } return { f, r, cor: { ...o.atual.cor, p, t, d: dd } }; }, q = custo(o.atual.f, m().f, o.temCima, o.atual.r, r).total, b = bt('', () => { lembra(); d = m(); tudo(nome + ' na prancheta. Mude o que quiser antes de construir.'); }, 'padding:4px;display:grid;gap:2px;text-align:left;align-content:start'), i = o.retrato(m()); i.style.border = 0; b.append(i, el('strong', nome), el('small', q ? o.din(q) : 'De graça')); modelos.append(b); });
     tudo(o.rascunho ? 'Seu desenho estava guardado. Continue de onde parou.' : ''); return raiz;
   }
-  return { telhado, garagem, PRECOS, MODELOS, PADRAO, FACES, abre, fecha, custo, pinta, entrada, editor };
+  return { telhado, garagem, viraPeca, PRECOS, MODELOS, PADRAO, FACES, abre, fecha, custo, pinta, entrada, editor };
 })();
