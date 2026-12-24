@@ -25,7 +25,7 @@
   let recent = []; const sheet = n => sheets[n] || keep(n), keep = n => { if (MUNDO[n] || n < 4) return sheets[n] = paint(n); recent = [n, ...recent.filter(q => q !== n)]; recent.slice(3).forEach(q => { delete sheets[q]; delete darks[q]; Casa.forget(q); recent = recent.filter(o => o !== q); }); return sheets[n] = paint(n); };
   const paint = n => n > 1 ? Casa.bakePlace(n) : n ? Casa.bakeUpper(sheet(0), wallSprites) : Casa.bakeFloor();
   // the swings move only under somebody, and faster than the other animations
-  let quick = 0; const stateOf = it => it.swing ? it.seats.map(s => +[...folk.values()].some(p => p.seat === s)).join('') : it.mostra ? it.mostra(J) : on[it.like || it.id], frameOf = it => it.swing ? quick : frame;
+  let quick = 0; const stateOf = it => it.swing ? it.seats.map(s => +[...folk.values()].some(p => p.seat === s)).join('') : it.mostra ? it.mostra(J) : on[it.like || it.id], frameOf = it => it.swing || it.rapido ? quick : frame;
   /* The streets are one piece of land. Each keeps its own island on the grid, and MUNDO says where it lies, in tiles, seen from the square.
      vizinhas(n): the streets around n from back to front; salto(n): what to add to the camera to draw n from where I stand;
      real(x, y): tile of the grid under a point beyond the edge of my street; daqui(x, y): the way back */
@@ -167,7 +167,7 @@
   /* ---------- Lani Catarina: one page at a time decides where she wanders; everyone sees the same dog ---------- */
   // world.lani = [[x, y, mood on arrival, busy until, run], time]; run 1 = chasing the ball at x, y; 2 = bringing it back
   const MOODS = ['', 'sit', 'lie', 'happy']; let dogNext = 0, tagUntil = 0, tagT = 0;
-  const boss = () => { if (!live) return true; const ids = live.peers().filter(o => o.kind === 'viewer').map(o => o.peer).sort(); return !ids.length || ids[0] === myPeer; };
+  const boss = () => { if (!live) return true; const ids = live.peers().filter(o => o.kind === 'viewer' && (o.sameTab || o.presence?.n && !o.presence.lb)).map(o => o.peer).sort(); return !ids.length || ids[0] === myPeer; };
   function sendDog(x, y, mood = '', busy = 0, run = 0) { world.lani = [[x, y, mood, Date.now() + busy, run], Math.max(Date.now(), (world.lani?.[1] || 0) + 1)]; moveDog(); share(); }
   function moveDog(jump) {
     if (!Casa.free(...world.lani[0])) return Lugares.carregar(Casa.isle(world.lani[0][0])).then(ok => { if (ok) { adopt(Casa.isle(world.lani[0][0])); if (Casa.free(...world.lani[0])) moveDog(jump); } }); // she is in a place this page has not opened yet
@@ -239,14 +239,14 @@
   const gap = p => isle(p) > 3 && isle(p) === isle(me) && lugar()?.palco?.(p.x % UP, p.y, p) ? 1 : space(p) === space(me) ? Math.hypot(p.x - me.x, p.y - me.y) : Infinity;
   const listeners = () => [...folk.values()].filter(p => !p.mine && (gap(p) < Voz.ALCANCE || isle(me) > 3 && isle(p) === isle(me) && lugar()?.palco?.(me.x % UP, me.y, me))).length;
   const voz = Voz.criar({
-    ouvintes: listeners,
+    ouvintes: listeners, reserva: () => !!live && (live.sala ? [...folk.values()].some(p => !p.mine && !p.mudo && gap(p) < Voz.ALCANCE && live.naPonte(p.id)) : listeners() > 0), lote: a => live?.manda(a),
     fonte: id => { const p = folk.get(id); return p && !p.mine && !p.mudo ? { ganho: Voz.volume(gap(p)), lado: ((p.x - p.y) - (me.x - me.y)) / 8 } : null; },
     aviso: c => {
       if (c === 'sem-acesso') say('Seu acesso a este artefato só permite ouvir. Para falar, peça acesso de Colaborador.', 7000);
       if (c === 'canal' && voz.ligado) say('A voz deste cômodo não conectou. O resto continua funcionando.', 6000);
       micPaint(); share();
     },
-    falando: id => { const p = id === null ? me : folk.get(id); if (!p || p.mudo) return; p.talkT = performance.now() + 450; if (id !== null && gap(p) < Voz.ALCANCE) heardAt = performance.now(); }
+    falando: id => { const p = id === null ? me : folk.get(id); if (!p || p.mudo) return; p.talkT = performance.now() + 700; if (id !== null && gap(p) < Voz.ALCANCE) heardAt = performance.now(); }
   });
   const wake = () => voz.acordar();
   // browsers only release sound after a gesture; any one will do
@@ -257,11 +257,22 @@
   async function toggleMic() {
     if (asking) return; if (voz.ligado) { voz.desligar(); return say('Microfone desligado.'); }
     asking = true;
-    try { await voz.ligar(); say(live ? 'Microfone ligado. Só quem está perto, no mesmo ambiente, ouve você.' : 'Microfone ligado, mas você ainda está sem conexão com outras pessoas.', 6000); }
-    catch (e) { say(e?.name === 'NotFoundError' ? 'Nenhum microfone foi encontrado neste aparelho.' : 'O microfone não foi liberado. No celular, abra pelo navegador, porque o aplicativo do Claude não libera.', 8000); }
+    try { await voz.ligar(); store.set('mic', -1); say(live ? 'Microfone ligado. Só quem está perto, no mesmo ambiente, ouve você.' : 'Microfone ligado, mas você ainda está sem conexão com outras pessoas.', 6000); }
+    catch (e) { if (toque && e?.name !== 'NotFoundError') { const q = document.createElement('p'); q.textContent = PELO_NAVEGADOR + ' Se já estiver no navegador, confira se o microfone está permitido para claude.ai.'; J.painel('Microfone bloqueado', q); } else say(e?.name === 'NotFoundError' ? 'Nenhum microfone foi encontrado neste aparelho.' : 'O microfone não foi liberado. Confira a permissão de microfone do navegador para claude.ai e tente de novo.', 9000); }
     asking = false; micPaint(); share();
   }
-  function voice() { const c = space(me); if (live?.sala && c !== channel) { channel = c; voz.sala(live.sala, c); } voz.atualizar(); if (voz.ligado) micPaint(); folk.forEach(p => { const v = (p.talkT || 0) > performance.now(); if (v !== p.talking) { p.talking = v; p.nm.classList.toggle('fala', v); } }); }
+  // asks for the microphone on the way in and lets it go at once: it only opens for real with the button.
+  // The first yes, the one Claude asks for, reloads the page and still counts as a refusal here; the browser asks on the next try.
+  // casa.mic = refusals in a row, -1 once it worked; after two, only the button asks
+  const toque = matchMedia('(pointer:coarse)').matches, PELO_NAVEGADOR = 'O aplicativo do Claude no celular não libera o microfone. Para falar, abra o link do jogo no navegador, como Chrome ou Safari.';
+  const podeMic = () => !!navigator.mediaDevices?.getUserMedia && store.get('mic', 0) < 2;
+  async function pedeMic() { // 'sim', 'nao' or 'bloqueado' (refused before anybody could have answered)
+    if (asking || voz.ligado || !podeMic()) return ''; asking = true; const t = performance.now(), n = Math.max(0, store.get('mic', 0)); store.set('mic.pediu', Date.now());
+    try { (await navigator.mediaDevices.getUserMedia({ audio: true })).getTracks().forEach(q => q.stop()); store.set('mic', -1); return 'sim'; }
+    catch (e) { if (e?.name === 'NotAllowedError') store.set('mic', n + 1); const ja = performance.now() - t < 350; if (ja) store.set('mic.pediu', 0); return ja ? 'bloqueado' : 'nao'; }
+    finally { asking = false; }
+  }
+  function voice() { const c = space(me); if (live?.sala && c !== channel) { channel = c; voz.sala(live.sala, c); } voz.atualizar(); if (voz.ligado) micPaint(); folk.forEach(p => { const v = (p.talkT || 0) > performance.now(); if (v !== p.talking) { p.talking = v; p.nm.classList.toggle('fala', v); p.vz.hidden = !v; } }); }
   const disc = Caixa.criar({ som: () => voz.som, faixas: DISCS, erro: () => say('Essa música não tocou neste navegador.') }); disc.volume = store.get('disco', .8);
   const discLight = () => { on.vitrola = disc.estado.on ? disc.estado.m : false; };
   function playDisc(id) {
@@ -278,10 +289,10 @@
 
   /* ---------- text over the scene ---------- */
   function tag(p) {
-    p.el = document.createElement('div'); p.st = document.createElement('div'); p.nm = document.createElement('div'); p.el.className = p.mine ? 'quem eu' : 'quem'; p.st.className = 'pilha'; p.nm.className = 'nome'; p.nm.textContent = p.name; p.nm.hidden = !p.name; p.st.append(p.nm); p.el.append(p.st); $('nomes').append(p.el);
+    p.el = document.createElement('div'); p.st = document.createElement('div'); p.nm = document.createElement('div'); p.el.className = p.mine ? 'quem eu' : 'quem'; p.st.className = 'pilha'; p.nm.className = 'nome'; p.nm.textContent = p.name; p.nm.hidden = !p.name; p.vz = document.createElement('div'); p.vz.className = 'ondas'; p.vz.hidden = true; p.vz.setAttribute('role', 'img'); p.vz.setAttribute('aria-label', 'falando no microfone'); for (let i = 0; i < 5; i++) p.vz.append(document.createElement('i')); p.st.append(p.vz, p.nm); p.el.append(p.st); $('nomes').append(p.el);
   }
   const npcTag = p => { tag(p); p.el.classList.add('morador'); p.el.hidden = true; }; tag(me); npcs.forEach(npcTag);
-  function bubble(p, t, ms, cls = '') { const b = document.createElement('div'); b.className = 'balao ' + cls; b.textContent = t; if (cls === 'nota') p.st.querySelector('.nota')?.remove(); p.st.insertBefore(b, p.nm); while (p.st.querySelectorAll('.balao').length > 3) p.st.firstChild.remove(); setTimeout(() => b.remove(), ms); }
+  function bubble(p, t, ms, cls = '') { const b = document.createElement('div'); b.className = 'balao ' + cls; b.textContent = t; if (cls === 'nota') p.st.querySelector('.nota')?.remove(); p.st.insertBefore(b, p.vz); while (p.st.querySelectorAll('.balao').length > 3) p.st.firstChild.remove(); setTimeout(() => b.remove(), ms); }
   // notes about objects are only for the person playing; chat goes to everyone
   const say = (t, ms = 3600) => bubble(me, t, ms, 'nota');
 
@@ -293,8 +304,8 @@
   const seatAt = (x, y, lie) => { for (const i of Casa.ITEMS) for (const s of (lie ? i.lie : i.seats) || []) if (s.x === x && s.y === y) return s; return null; };
   let missoes = { opcoes: () => [], lani: () => [], coisas: () => [], passo() {}, sinal: () => '' }, news = null, match = null, myAct = ['', '', 0], live = null, state = 'wait', msgs = [], msgId = 0, dest = null;
   function share(to) {
-    if (to) dest = [Math.round(to[0]), Math.round(to[1])]; if (!live || !me.name || cover) return; const [x, y] = dest || tileOf(), e = { ...disc.estado };
-    live.presence({ n: me.name, l: { ...me.look, name: '' }, x, y, d: DIRS.indexOf(me.dir), s: me.seat ? me.seat.lie ? 2 : 1 : 0, c: CUPS.indexOf(me.cup), m: msgs, z: me.pose || undefined, u: J.vivo(), o: Object.fromEntries(Object.entries(world).filter(([q]) => q === 'lani' || !HOME[q] || HOME[q] === isle(me))), k: e, w: talkLog.podeGravar ? 1 : 0, v: voz.ligado ? 1 : 0, a: myAct, j: match }).catch(() => {});
+    if (to) dest = [Math.round(to[0]), Math.round(to[1])]; if (!live) return; if (fase()) return naEntrada(); const [x, y] = dest || tileOf(), e = { ...disc.estado };
+    live.presence({ lb: 0, n: me.name, l: { ...me.look, name: '' }, x, y, d: DIRS.indexOf(me.dir), s: me.seat ? me.seat.lie ? 2 : 1 : 0, c: CUPS.indexOf(me.cup), m: msgs, z: me.pose || undefined, u: J.vivo(), o: Object.fromEntries(Object.entries(world).filter(([q]) => q === 'lani' || !HOME[q] || HOME[q] === isle(me))), k: e, w: talkLog.podeGravar ? 1 : 0, v: voz.ligado ? 1 : 0, a: myAct, j: match }).catch(() => {});
   }
   function hearWorld(q) {
     let changed = false; const o = q.o && typeof q.o === 'object' ? q.o : {};
@@ -328,20 +339,26 @@
     const n = text(v, 40).replace(/\(.*?\)|[:<>]/g, '').replace(/\s+/g, ' ').trim(), base = Array.from(Segura.texto(n, talkLog.filtro)).slice(0, 16).join('') || 'Visitante', key = s => Chamado.limpar(s).replace(/ /g, ''), used = new Set([...folk.values()].filter(o => o !== p).map(o => key(o.name)).concat(npcs.map(o => key(o.name)), 'claude', 'sistema', 'tamoai')); used.delete('');
     if (!used.has(key(base))) return base; const all = new Set([...folk.values()].filter(o => o !== p).map(o => o.name)); if (p?.name?.startsWith(base + ' (') && !all.has(p.name)) return p.name; let i = 2; while (all.has(`${base} (${i})`)) i++; return `${base} (${i})`;
   }
+  // the entrance: people still on the cover (1), making their character (2) or trying the alpha (3). They have no place in the house yet
+  const entrada = new Map(), NA_ENTRADA = ['', 'na tela de início', 'montando o personagem', 'no alpha, passeando']; let entradaK = '';
+  const fase = () => window.Alfa?.aberto ? 3 : cover ? 1 : me.name ? 0 : 2;
+  function naEntrada() { const l = Avatar.clean(dlg.open && !$('p-eu').hidden ? ed.look() : me.look), o = { lb: fase(), n: me.name || '', l: { ...l, name: '' } }, k = JSON.stringify(o); entradaK = k; live.presence(o).catch(() => {}); }
+  setInterval(() => { if (!live || !fase() || document.hidden) return; const l = Avatar.clean(dlg.open && !$('p-eu').hidden ? ed.look() : me.look); if (JSON.stringify({ lb: fase(), n: me.name || '', l: { ...l, name: '' } }) !== entradaK) naEntrada(); }, 2000);
   function onPeople(ch) {
-    ch.left.forEach(o => { const p = folk.get(o.peer); if (p) { talkLog.aviso(p.name + ' saiu'); leave(o.peer); } });
+    ch.left.forEach(o => { entrada.delete(o.peer);  const p = folk.get(o.peer); if (p) { talkLog.aviso(p.name + ' saiu'); leave(o.peer); } });
     const mine = ch.peers.find(o => o.sameTab); if (mine) myPeer = mine.peer;
     ch.peers.forEach(o => { try { // one page sending nonsense must not stop the others from arriving
       if (o.sameTab || o.kind !== 'viewer') return; let p = folk.get(o.peer); if (p && p.raw === o.presence) return;
-      const q = Segura.dados(o.presence); if (!q || typeof q.n !== 'string' || !Number.isInteger(q.x) || !Number.isInteger(q.y) || Math.abs(q.x) > 1e4 || Math.abs(q.y) > 200) return;
+      const q = Segura.dados(o.presence); if (q && [1, 2, 3].includes(q.lb)) { if (p) leave(o.peer); if (entrada.has(o.peer) || entrada.size < 30) entrada.set(o.peer, { fase: q.lb, name: typeof q.n === 'string' && q.n.trim() ? nameFor(q.n) : '', look: Avatar.clean(q.l) }); return; } entrada.delete(o.peer);
+      if (!q || typeof q.n !== 'string' || !Number.isInteger(q.x) || !Number.isInteger(q.y) || Math.abs(q.x) > 1e4 || Math.abs(q.y) > 200) return;
       const name = nameFor(q.n, p);
       if (!p) { if (folk.size >= 60) return; p = person({ id: o.peer, name }); tag(p); folk.set(o.peer, p); talkLog.aviso(name + ' entrou'); }
-      p.raw = o.presence; p.last = q; p.name = name; p.nm.textContent = name; p.nm.hidden = false; p.nm.classList.toggle('mic', q.v === 1); p.look = Avatar.clean(q.l); p.cup = CUPS[q.c] || null; p.endDir = DIRS[q.d] || 'se'; p.pose = text(q.z, 24); { const t = q.u?.t; if (Array.isArray(t) && Number.isFinite(t[1]) && t[1] > (p.newsT || 0) && Math.abs(Date.now() - t[1]) < 8000) { p.newsT = t[1]; if (isle(p) === isle(me)) !p.mudo && bubble(p, Segura.texto(text(t[0], 80), talkLog.filtro), 4500); } if (q.u && q.u.i === isle(me)) queueMicrotask(() => { try { lugar()?.recebe?.(J, { id: p.id, nome: p.name, look: p.look, dados: q.u.d ?? null }); } catch (e) { console.warn('dados recusados', e); } }); }
+      p.raw = o.presence; p.last = q; p.name = name; p.nm.textContent = name; p.nm.hidden = false; p.nm.classList.toggle('mic', q.v === 1); p.look = Avatar.clean(q.l); p.cup = CUPS[q.c] || null; p.endDir = DIRS[q.d] || 'se'; p.pose = text(q.z, 24); { const t = q.u?.t; if (Array.isArray(t) && Number.isFinite(t[1]) && t[1] > (p.newsT || 0) && Math.abs(Date.now() - t[1]) < 8000) { p.newsT = t[1]; if (isle(p) === isle(me)) !p.mudo && bubble(p, Segura.texto(text(t[0], 80), talkLog.filtro), 4500); } const aqui = !!q.u && q.u.i === isle(me), parou = p.jogava && !aqui; p.jogava = aqui; /* closed the game or left: the others must know */ if (aqui || parou) queueMicrotask(() => { try { lugar()?.recebe?.(J, { id: p.id, nome: p.name, look: p.look, dados: aqui ? q.u.d ?? null : null }); } catch (e) { console.warn('dados recusados', e); } }); }
       if (!p.mudo && (p.gestos ||= Segura.ritmo(20, 1e4))()) hearAct(p, q.a); follow(p, q.x, q.y, q.s === 1 || q.s === 2 ? q.s : 0); if (!p.route.length && !p.seat) p.dir = p.endDir; hearChat(p, q.m); if (!p.mudo && (p.mexe ||= Segura.ritmo(60, 1e4))()) hearWorld(q);
     } catch (e) { console.warn('presença recusada', e); } });
     count();
   }
-  function count() { const n = folk.size; whoIsIn(); $('gente').className = state; $('gtxt').textContent = state === 'wait' ? 'Conectando…' : state === 'off' ? 'Sem conexão ao vivo' : state === 'down' ? 'Reconectando…' : n === 1 ? '1 pessoa online' : n + ' pessoas online'; if (dlg.open && !$('p-online').hidden) peopleList(); }
+  function count() { const n = folk.size; whoIsIn(); $('gente').className = state; $('gtxt').textContent = state === 'wait' ? 'Conectando…' : state === 'off' ? 'Sem conexão ao vivo' : state === 'down' ? 'Reconectando…' : (n === 1 ? '1 pessoa online' : n + ' pessoas online') + (entrada.size ? ', ' + entrada.size + ' na entrada' : ''); if (dlg.open && !$('p-online').hidden) peopleList(); }
   const talkLog = Conversa.criar({ lista: $('linhas'), nota: $('notaconversa'), limpar: $('limpar') }); talkLog.aoMudar = () => share(); talkLog.calado = id => !!folk.get(id)?.mudo;
   const EMOJI = /^(?:\p{Extended_Pictographic}|\p{Emoji_Modifier}|\u200d|\ufe0f|\s){1,12}$/u;
   function talk(p, t, i, save) { if (p.mudo) return; bubble(p, Segura.texto(t, talkLog.filtro), 8000, EMOJI.test(t) ? 'grande' : ''); talkLog.nova({ id: (p.mine ? myPeer : p.id) + '-' + i, nome: p.name, texto: t, minha: p.mine, gravo: save }); if (!p.mine && damas.aberto && p.id === rivalId) damas.fala(Segura.texto(t, talkLog.filtro)); }
@@ -355,9 +372,9 @@
     const usa = n => Promise.resolve(window.claude?.use?.(n)).catch(() => null), sala = usa('room'), banco = usa('db'); let r = await Promise.race([sala, new Promise(ok => setTimeout(ok, 9000, 0))]), t = 0;
     const db = await Promise.race([banco, new Promise(ok => setTimeout(ok, r ? 1500 : 9000, null))]), p = Ponte.criar({ banco: db });
     if (!r && !db) { state = 'off'; count(); porque('sem-sala'); r = await sala; if (!r) return; } // the answer can take more than a minute
-    const fail = e => { if (!live) return; porque(e?.code || 'desconhecido'); state = 'off'; live = null; voz.sala(null); [...folk.keys()].forEach(leave); count(); };
+    const fail = e => { if (!live) return; porque(e?.code || 'desconhecido'); state = 'off'; live = null; voz.sala(null); [...folk.keys()].forEach(leave); entrada.clear(); count(); };
     if (r) p.entra(r); else { porque('sem-sala'); sala.then(q => { if (q && live === p) { channel = null; p.entra(q); } }); } live = p;
-    p.onPeers(onPeople, fail); p.onConnection(ok => { clearTimeout(t); if (ok) { state = 'on'; count(); share(); } else if (state === 'on') t = setTimeout(() => { state = 'down'; count(); }, 2000); }); share();
+    p.onVoz((id, a) => { const q = folk.get(id); if (q && !q.mudo) voz.receber(id, a); }); p.onPeers(onPeople, fail); p.onConnection(ok => { clearTimeout(t); if (ok) { state = 'on'; count(); share(); } else if (state === 'on') t = setTimeout(() => { state = 'down'; count(); }, 2000); }); share();
     setTimeout(() => { if (live === p && state === 'wait') { state = 'off'; count(); } }, 15000);
   }
   const here = () => climbing === true && !isle(me) ? 'estar' : Casa.zone(Math.round(me.x), Math.round(me.y)); // the stairs belong to the living room
@@ -373,14 +390,16 @@
   const eRua = n => !!Casa.PLACES[n]?.rua, whereIs = p => { const n = isle(p); if (n > 3 && !eRua(n)) return Lugares.por[n]?.nome || 'Rua'; const z = Casa.ZONES[Casa.zone(...tileOf(p))]; return (n < 2 ? 'Casa, ' : '') + (z ? n < 2 ? z[0].toLowerCase().replace('da criança', 'Família 3').replace('fam2 e fam1', 'Principal') : z[0] : 'rua'); };
   let listed = '';
   function peopleList(force = true) {
-    const l = [...folk.values()].sort((a, b) => b.mine - a.mine), k = l.map(p => p.id + p.name + whereIs(p) + p.last?.v + p.mudo).join('|'); if (!force && k === listed) return; listed = k; const ul = document.createElement('ul'), note = document.createElement('p');
+    const l = [...folk.values()].sort((a, b) => b.mine - a.mine), k = l.map(p => p.id + p.name + whereIs(p) + p.last?.v + p.mudo).join('|') + [...entrada.values()].map(p => p.name + p.fase + JSON.stringify(p.look)).join('|'); if (!force && k === listed) return; listed = k; const ul = document.createElement('ul'), note = document.createElement('p');
     l.forEach(p => { const li = document.createElement('li'), c = document.createElement('canvas'), d = document.createElement('div'), b = document.createElement('b'), s = document.createElement('span'); c.width = c.height = 44; Avatar.draw(c.getContext('2d'), p.look, { x: 22, y: 45, dir: 's', pose: 'stand' }); b.textContent = (p.name || 'Sem apelido') + (p.mine ? ' (você)' : ''); s.textContent = whereIs(p) + ((p.mine ? voz.ligado : p.last?.v === 1) ? ', microfone ligado' : '') + (p.mudo ? ', silenciado por você' : ''); d.append(b, s); li.append(c, d);
       if (!p.mine) { const go2 = document.createElement('button'); go2.type = 'button'; go2.textContent = 'Ir até lá'; go2.onclick = () => { dlg.close(); goTo(p); }; const mute = document.createElement('button'); mute.type = 'button'; mute.textContent = p.mudo ? 'Ouvir de novo' : 'Silenciar'; mute.setAttribute('aria-pressed', !!p.mudo); mute.onclick = () => { p.mudo = !p.mudo; p.el.classList.toggle('mudo', p.mudo); if (p.mudo) p.st.querySelectorAll('.balao').forEach(b => b.remove()); peopleList(); }; li.append(go2, mute); } ul.append(li); });
-    note.textContent = state === 'on' ? (l.length < 2 ? 'Só você por enquanto.' : '') + (live && !live.sala ? ' Você entrou pelo caminho reserva: dá para conversar e brincar junto, com um segundinho de atraso e sem microfone.' : '') : 'Sem conexão ao vivo agora: a lista mostra só você. ' + motivo; $('p-online').replaceChildren(ul, note);
+    const vem = document.createElement('ul'), tit = document.createElement('h3'); tit.textContent = 'Na entrada'; tit.hidden = vem.hidden = !entrada.size;
+    entrada.forEach(p => { const li = document.createElement('li'), c = document.createElement('canvas'), d = document.createElement('div'), b = document.createElement('b'), s = document.createElement('span'); c.width = c.height = 44; Avatar.draw(c.getContext('2d'), p.look, { x: 22, y: 45, dir: 's', pose: 'stand' }); b.textContent = p.name || 'Alguém sem apelido ainda'; s.textContent = NA_ENTRADA[p.fase]; d.append(b, s); li.append(c, d); vem.append(li); });
+    note.textContent = state === 'on' ? (l.length < 2 ? entrada.size ? 'Dentro do jogo, só você por enquanto.' : 'Só você por enquanto.' : '') + (live && !live.sala ? ' Você entrou pelo caminho reserva: dá para conversar e brincar junto, com um segundinho de atraso. A voz também passa, uns dois segundos depois.' : '') : 'Sem conexão ao vivo agora: a lista mostra só você. ' + motivo; $('p-online').replaceChildren(ul, tit, vem, note);
   }
   function goTo(p) { if (!folk.has(p.id)) return say(p.name + ' já saiu.'); const [x, y] = tileOf(p), l = () => { const s = [[x + 1, y], [x, y + 1], [x - 1, y], [x, y - 1]].filter(([a, b]) => Casa.free(a, b)); return s.length ? s : Casa.beside(x, y); }; if (isle(p) === isle(me)) return go(l()); prontifica(isle(p)).then(ok => { const q = ok && l()[0]; if (q) teleporta(...q, 'se', 'Você chegou perto de ' + p.name + '!'); else say('Não dá para chegar lá agora.'); }); }
   $('placa').onclick = () => { if (me.name && !cover) panel('online'); }; setInterval(() => { if (dlg.open && !$('p-online').hidden) peopleList(false); }, 1000);
-  dlg.addEventListener('close', () => { if (dlg.open) return; on.mesaE = false; ed.fechar(); J.fechou(); }); dlg.addEventListener('click', e => { if (e.target === dlg) dlg.close(); });
+  dlg.addEventListener('close', () => { if (dlg.open) return; semNome(); on.mesaE = false; ed.fechar(); J.fechou(); }); dlg.addEventListener('click', e => { if (e.target === dlg) dlg.close(); });
   $('fechar').onclick = () => dlg.close();
   $('notas').oninput = e => store.set('notas', e.target.value);
   // floor plan drawn
@@ -422,7 +441,8 @@
   let drawn = []; const WALL = {};
   function hit(px, py) {
     for (let i = drawn.length - 1; i >= 0; i--) { const n = drawn[i]; if (n.a < .6) continue; const [ox, oy] = n.salto || [0, 0], sx = px + ox, sy = py + oy; if (n.coisa) { const o = n.coisa; if (o.item && Math.abs(sx - n.ax) < (o.r || 12) && sy < n.ay + 4 && sy > n.ay - (o.h || 12) - 8) return o.item; continue; } if (n.avatar?.dog) { const x = Math.floor(sx - n.ax + Lani.AX), y = Math.floor(sy - n.ay + Lani.AY), c = Lani.sprite(dog.dir, dog.mood || 'stand', 0); if (x >= 0 && y >= 0 && x < c.width && y < c.height && c.getContext('2d').getImageData(x, y, 1, 1).data[3]) return dogItem; continue; } if (n.avatar) { const c = Avatar.sprite(n.avatar.look, n.avatar.dir, n.avatar.seat ? 'sit' : 'stand'), x = Math.floor(sx - n.ax + Avatar.AX), y = Math.floor(sy - n.ay + Avatar.AY); if (n.avatar.npc && x >= 0 && y >= 0 && x < c.width && y < c.height && c.getContext('2d').getImageData(x, y, 1, 1).data[3]) return npcItems[npcs.indexOf(n.avatar)]; continue; } if (!n.item && !n.tall) continue; const s = n.get(), x = Math.floor(sx - s.sx), y = Math.floor(sy - s.sy); if (x < 0 || y < 0 || x >= s.img.width || y >= s.img.height) continue; if (s.img.getContext('2d').getImageData(x, y, 1, 1).data[3]) return n.item || WALL; }
-    return null;
+    const [x, y] = real(...Casa.toTile(px, py)); // things that are only floor (a bowling lane) have no drawing to click on
+    return Casa.ITEMS.find(i => i.chao && x >= i.x && x < i.x + i.w && y >= i.y && y < i.y + i.d) || null;
   }
   function toward(x, y) {
     if (climbing) return;
@@ -784,6 +804,8 @@
   function who() { ed.abrir(me.look); $('apelido').value = me.name || $('apelido').value; $('erro').hidden = true; $('entrar').textContent = me.name ? 'Salvar' : 'Entrar na casa'; panel('eu'); if (!matchMedia('(pointer:coarse)').matches) $('apelido').focus(); }
   $('bvisual').onclick = who;
   function become(n, look) { const first = !me.name; me.name = n; me.look = Avatar.clean({ ...look, name: n }); me.nm.textContent = n; me.nm.hidden = false; store.set('eu', { name: n, look: me.look }); $('bdigitar').hidden = !$('chat').hidden; $('gestos').hidden = $('setas').hidden = false; share(); return first; }
+  // closing the editor without a nickname used to leave the person invisible to everybody else
+  function semNome() { if (me.name || cover || $('p-eu').hidden) return; const n = text($('apelido').value, 16) || 'Visitante ' + (10 + Math.floor(Math.random() * 90)); become(n, ed.look()); say('Você entrou como ' + n + '. Para mudar o apelido, clique em Personagem.', 7000); }
   $('p-eu').addEventListener('submit', async e => {
     e.preventDefault(); const n = text($('apelido').value, 16); $('erro').hidden = !!n; if (!n) return $('apelido').focus();
     const first = become(n, ed.look()); dlg.close(); $('palco').focus({ preventScroll: true });
@@ -929,7 +951,7 @@
     if (veil) { const e = (performance.now() - veil.t) / 240; g.globalAlpha = Math.max(0, Math.min(1, e < 1 ? e : 2.2 - e)); g.fillStyle = '#1d2130'; g.fillRect(0, 0, view.w, view.h); g.globalAlpha = 1; if (e > 2.2 && !veil.fn) veil = null; }
     [...folk.values(), ...npcs].forEach(p => { if (!p.av) { p.el.hidden = true; return; } const c = p.av.cam || cam, X = (p.av.ax - c.x) * zoom, Y = (p.av.ay - c.y - 37) * zoom, w = p.st.offsetWidth / 2 + 8, off = X < -40 || X > innerWidth + 40 || Y < -40 || Y > innerHeight + 160; p.el.hidden = off; if (off) return; p.nm.style.visibility = CUDDLE[doing(p)] ? 'hidden' : ''; p.el.style.transform = `translate(${Math.round(X)}px,${Math.round(Y)}px)`; p.st.style.marginLeft = Math.max(w - X, Math.min(0, innerWidth - w - X)) + 'px'; });
   }
-  let last = 0; function loop(t) { const dt = Math.min(.05, (t - last) / 1000 || 0); last = t; frame = calm ? 0 : Math.floor(t / 220) % 4; quick = calm ? 0 : Math.floor(t / 130) % 8; requestAnimationFrame(loop); try { update(dt); draw(t, dt); if (!cover || t > 2500) adianta(cover ? 8 : 6); } catch (e) { rescue(t, e); } }
+  let last = 0; function loop(t) { const dt = Math.min(.05, (t - last) / 1000 || 0); last = t; frame = calm ? 0 : Math.floor(t / 220) % 4; quick = calm ? 0 : Math.floor(t / 130) % 8; requestAnimationFrame(loop); if (window.Alfa?.aberto) return; try { update(dt); draw(t, dt); if (!cover || t > 2500) adianta(cover ? 8 : 6); } catch (e) { rescue(t, e); } }
   // something a visitor sent broke the drawing: find whose it is, ignore that data and carry on
   let rescued = 0;
   function rescue(t, e) {
@@ -1001,19 +1023,38 @@
 
   /* ---------- cover ---------- */
   function whoIsIn() {
-    if (!cover) return; const names = [...folk.values()].filter(p => !p.mine).map(p => p.name);
-    $('quemta').textContent = names.length ? 'Na casa agora: ' + names.join(', ') : state === 'wait' ? 'Vendo quem está na casa…' : state === 'on' ? 'Ninguém na casa ainda. Você abre a porta!' : 'Sem conexão ao vivo agora. Dá para entrar mesmo assim.';
+    if (!cover) return; const names = [...folk.values()].filter(p => !p.mine).map(p => p.name), vem = [...entrada.values()].map(p => p.name || 'alguém'), mais = vem.length ? ' Na entrada: ' + vem.join(', ') + '.' : '';
+    $('quemta').textContent = names.length ? 'Na casa agora: ' + names.join(', ') + '.' + mais : state === 'wait' ? 'Vendo quem está na casa…' : state === 'on' ? 'Ninguém na casa ainda. Você abre a porta!' + mais : 'Sem conexão ao vivo agora. Dá para entrar mesmo assim.';
   }
   function openCover(done) {
     cover = true; document.body.classList.add('capa'); $('capa').hidden = false; $('versao').textContent = 'versão ' + VERSAO; const rest = [...document.body.children].filter(e => e.id !== 'capa' && e.tagName !== 'SCRIPT'); rest.forEach(e => { e.inert = true; });
     const q = $('turma').getContext('2d'), cast = Editor.familia().map(l => Avatar.clean(l)); let raf = 0;
     const paint = t => {
+      if (window.Alfa?.aberto) { raf = requestAnimationFrame(paint); return; }
       q.clearRect(0, 0, 150, 58); q.imageSmoothingEnabled = false; q.fillStyle = 'rgba(10,12,22,.45)'; [24, 58, 92, 127].forEach(x => q.fillRect(x - 10, 52, 20, 3));
       cast.forEach((l, i) => Avatar.draw(q, l, { x: 24 + i * 34, y: 53, dir: 's', pose: 'stand', breath: calm ? 0 : Avatar.breathe(t, i * .3), gesture: !calm && t / 1000 % 9 > 2 + i * 2 && t / 1000 % 9 < 3.6 + i * 2 ? (i % 2 ? 'highfive' : 'joia') : undefined }));
       Lani.draw(q, { x: 127, y: 53, dir: 'sw', pose: 'sit', wag: calm ? 0 : Math.floor(t / 300) % 2 }); raf = requestAnimationFrame(paint);
     };
     raf = requestAnimationFrame(paint); whoIsIn(); $('jogar').focus();
-    $('jogar').onclick = () => { cancelAnimationFrame(raf); cover = false; document.body.classList.remove('capa'); $('capa').hidden = true; rest.forEach(e => { e.inert = false; }); $('palco').focus({ preventScroll: true }); share(); done(); };
+    // the alpha is a separate layer: its files are only fetched when somebody picks it here
+    const script = src => new Promise((ok, no) => { const e = document.createElement('script'); e.src = src; e.onload = ok; e.onerror = no; document.head.append(e); });
+    $('testar').onclick = async () => {
+      if ($('testar').disabled) return; $('testar').disabled = true; $('valfa').textContent = 'Abrindo o alpha…';
+      try { if (!window.Alfa) { await script('alpha/dados.js'); await script('alpha/alpha.js'); } await Alfa.open(() => { $('capa').inert = false; $('testar').focus(); }); $('capa').inert = true; $('valfa').textContent = ''; } catch { $('valfa').textContent = 'O alpha não abriu. Tente de novo daqui a pouco.'; }
+      $('testar').disabled = false;
+    };
+    const entra = r => {
+      if (!cover) return; cancelAnimationFrame(raf); cover = false; document.body.classList.remove('capa'); $('capa').hidden = true; rest.forEach(e => { e.inert = false; }); $('palco').focus({ preventScroll: true }); share(); done();
+      if (r === 'sim') say('Microfone liberado e desligado. Para falar, clique em Microfone.', 6000); else if (r === 'bloqueado' && toque) say('Sem microfone neste aplicativo.', 6000);
+    };
+    const aviso = $('avisomic'), voltou = store.get('mic', 0) === 1 && Date.now() - store.get('mic.pediu', 0) < 60000;
+    aviso.textContent = voltou ? 'Falta só um passo: clique em Entrar e permita o microfone no navegador também.' : toque ? 'Para falar com voz, abra pelo navegador do celular e permita o microfone ao entrar. O aplicativo do Claude não libera.' : 'Ao entrar, vamos pedir para usar o microfone. Ele começa desligado.';
+    aviso.hidden = store.get('mic', 0) < 0 || !toque && !podeMic();
+    // the question is answered here on the cover, because a yes may reload the page; a second click enters without waiting
+    let espera = false; $('jogar').onclick = async () => {
+      if (espera || !podeMic()) return entra(''); espera = true; aviso.hidden = false; const t = setTimeout(() => { aviso.textContent = 'Responda ao pedido do microfone, ou clique em Entrar de novo para ir sem ele.'; }, 350);
+      const r = await pedeMic(); clearTimeout(t); if (r === 'nao') await new Promise(ok => setTimeout(ok, 1200)); store.set('mic.pediu', 0); entra(r);
+    };
   }
   const start = async d => {
     const goTo = Lugares.LISTA.find(l => l.id === new URLSearchParams(location.search).get('lugar')), far = Number.isInteger(d?.x) ? Casa.isle(d.x) : goTo ? goTo.n : 0; if (far > 3 && await prontifica(far)) {  adopt(far); if (goTo) { const e = Casa.PLACES[far].entrada; d = { x: e[0] + far * UP, y: e[1] }; } }

@@ -13,7 +13,8 @@ A cidade é uma ilha só, e dá para atravessá-la a pé. No norte ficam as mont
 ## Pastas
 
 - `casa/`: o jogo. `casa.js` tem o mapa e os móveis, `jogo.js` o movimento, os menus e as ações, `bairro.js` a rua e a biblioteca, `cidade.js` as ruas e as fachadas, `terras.js` a ilha que junta tudo, `mapa.webp` a imagem do mapa, tirada do próprio jogo, `avatar.js` os bonecos, `lani.js` a cachorra, `editor.js` a tela de personagem, `trilha.js` e `caixa.js` a música, `conversa.js` o chat, `ponte.js` o caminho reserva para jogar junto, `voz.js` a voz por proximidade, `segura.js` o filtro do chat e a conferência do que chega de outras pessoas, `missoes.js` as missões, `guia.js` o que o oráculo da pracinha sabe sobre o jogo.
-- `casa/lugares/`: um arquivo por lugar do bairro (zoológico, museu, pet shop, loja de roupas, escolinha e outros). `pincel.js` é a tela de desenho do museu e da lousa.
+- `casa/lugares/`: um arquivo por lugar do bairro (zoológico, museu, pet shop, loja de roupas, escolinha e outros). `arcade.js` é a base do boliche, da sinuca, do lago, do estádio e do kart. `pincel.js` é a tela de desenho do museu e da lousa.
+- `casa/alpha/`: o visual novo, visto de cima, ainda em teste. Dá para escolher na tela inicial.
 - `editor/`: o editor de personagem em uma página só dele. O `avatar.js` daqui é a versão mais nova do desenho dos bonecos; o cabeçalho do arquivo descreve como usar.
 - `trilhas/`: tocador das músicas 8-bit.
 

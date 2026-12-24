@@ -12,6 +12,15 @@ const Casa = (() => {
   const mix = (a, b, t) => { const A = rgb(a), B = rgb(b); return '#' + A.map((v, i) => Math.round(v + (B[i] - v) * t).toString(16).padStart(2, '0')).join(''); };
   const lit = (c, t = .2) => mix(c, '#fff6e0', t), dim = (c, t = .24) => mix(c, '#2a2350', t);
   const seeded = s => () => (s = (s * 16807) % 2147483647) / 2147483647;
+  // fire: tongues that share one body, lean and curl inwards, with loose licks and sparks. r(x, y, w, h, colour); t from 0 to 1 repeats without a seam
+  const FOGO = ['#c93a22', '#ec6a26', '#f8a835', '#ffdc72', '#fff7d6'];
+  const chama = (r, cx, by, W, H, t, n = 5, seed = 0) => {
+    const S = (k, v = 0) => Math.sin(6.2832 * (t + k) - v), L = [];
+    for (let i = 0; i < n; i++) { const u = n > 1 ? i / (n - 1) * 2 - 1 : 0, k = i * .37 + seed, m = 1 - Math.abs(u) * .5 + ((i * 7 + 3) % 5 - 2) * .05; L.push({ x: u * W * .34, h: H * m * (.88 + .12 * S(k)), w: W * (.26 - Math.abs(u) * .07), k }); }
+    FOGO.forEach((c, q) => { const fw = [1, .8, .58, .37, .17][q], fh = [1, .84, .63, .42, .2][q]; L.forEach(o => { const h = Math.round(o.h * fh); for (let y = 0; y < h; y++) { const v = y / h, z = y / H, b = v < .25 ? .8 + .8 * v : (1 - ((v - .25) / .75) ** 1.35), a = o.w * fw * b; if (a < .5) continue; const x = cx + o.x * (1.08 - z * .5) + S(o.k, z * 4.2) * W * .11 * z ** 1.1; r(Math.round(x - a), Math.round(by - y - 1), Math.max(1, Math.round(a * 2)), 1, c); } }); });
+    if (H > 14) for (let i = 0; i < 2; i++) { const p = (t + i * .5) % 1, x = Math.round(cx + S(i * .3 + seed, 2) * W * .13 + (i ? W * .1 : -W * .08)), y = Math.round(by - H * (.8 + p * .32)), a = Math.round((1 - p) * H * .13); if (a > 0) { r(x, y - a, 1, 1, FOGO[0]); r(x - 1, y - a + 1, 3, a, FOGO[1]); if (a > 2) r(x, y - a + 2, 1, a - 2, FOGO[2]); } }
+    if (H > 20) for (let i = 0; i < 5; i++) { const p = (t + i * .21) % 1; r(Math.round(cx + ((i * 11) % 7 - 3) / 3 * W * .32 + S(i * .4) * 2), Math.round(by - H * (.45 + p * .75)), 1, 1, p < .6 ? FOGO[3] : FOGO[1]); }
+  };
   const art = (w, h, fn) => { const c = cv(w, h), g = c.getContext('2d'); fn((x, y, a, b, k) => { g.fillStyle = k; g.fillRect(x, y, a, b); }, g); return c; };
   function outline(c, color) {
     const w = c.width, h = c.height, g = c.getContext('2d'), d = g.getImageData(0, 0, w, h).data, out = [];
@@ -296,6 +305,16 @@ const Casa = (() => {
   // id, footprint in tiles, parts(state, frame). seats: tile, facing, seat height, offset. use: where to stand and which way to look.
   const I = (id, x, y, w, d, parts, o = {}) => ({ id, x, y, w, d, parts, ...o });
   const seat = (x, y, dir, z = 9, ox = .5, oy = .5) => ({ x, y, dir, z, ox, oy });
+  // a log to sit on, for two, with a plaid blanket thrown over one end
+  const LOG = (id, x, y, dir, manta) => { const Y = dir[1] === 'y', w = Y ? 2 : 1, d = Y ? 1 : 2, B = (p, u, l, a, h, z, H, ...c) => Y ? p.box(u, a, z, l, h, H, ...c) : p.box(a, u, z, h, l, H, ...c), F = (p, u, l, a, h, z, c) => Y ? p.flat(u, a, l, h, z, c) : p.flat(a, u, h, l, z, c);
+    return I(id, x, y, w, d, () => [P([.05, .1, 0, w - .1, d - .15, 11], p => {
+      B(p, .06, 1.88, .26, .48, 0, 9, '#7a5638', '#a67c52'); for (const [u, a, l] of [[.2, .36, .5], [.9, .5, .7], [1.2, .32, .4], [.4, .62, .3]]) F(p, u, l, a, .03, 9, '#8a6242');
+      const [a, b] = Y ? p.pt(1.94, .5, 4) : p.pt(.5, 1.94, 4); p.oval(a, b, 5, 5, '#5f4129'); p.oval(a, b, 4, 4, '#dcbb8c'); p.oval(a, b, 2, 2, '#b08a5e'); p.px(a - 1, b - 1, 1, 1, '#8a6242');
+      if (manta) {
+        const Q = (u, l, z, H, c) => { const q = (v, h) => Y ? [v, .785, h] : [.785, v, h]; p.quad([q(u, z), q(u + l, z), q(u + l, z + H), q(u, z + H)], c); };
+        B(p, .28, .8, .22, .56, 2, 8, manta, lit(manta, .12)); [.42, .8].forEach(u => { F(p, u, .07, .22, .56, 10, '#f3e3c3'); Q(u, .07, 2, 8, '#cdbb9c'); }); [.36, .6].forEach(q => F(p, .28, .8, q, .05, 10, '#f3e3c3')); Q(.28, .8, 5, 1, '#cdbb9c');
+      }
+    })], { label: 'Tronco', verb: 'Sentar', seats: [0, 1].map(i => seat(x + (Y ? i : 0), y + (Y ? 0 : i), dir, manta && !i ? 11 : 9)) }); };
   const CHAIR = (id, x, y, dir, col, m) => I(id, x, y, 1, 1, () => chair(dir, col, m), { label: 'Cadeira', verb: 'Sentar', soft: true, seats: [seat(x, y, dir)] });
   // upper floor pieces
   const U = (id, x, ...r) => I(id, x + UP, ...r), up = l => l.map(([x, y, d]) => [x + UP, y, d]);
@@ -376,15 +395,14 @@ const Casa = (() => {
     I('tanque', 9, 6, 3, 1, () => [P([0, 0, 0, 3, .74, 17], p => { p.box(0, .02, 0, 2.95, .7, 14, C.taupe); p.box(0, 0, 14, 3, .74, 2, C.marble); p.marble(0, 0, 3, .74, 16, 6); p.flat(.5, .12, .9, .5, 16, '#9aa0aa'); p.flat(.58, .18, .74, .38, 16, '#6d7480'); tap(p, .95, .67, 16, 'ny', 9); p.box(2.1, .2, 16, .6, .4, 7, '#c79a63'); p.flat(2.15, .24, .5, .32, 23, '#ffffff'); })]),
     I('armarioS', 12, 3, 1, 4, () => [P([.05, 0, 0, .7, 3.75, 18], p => { p.box(.05, 0, 0, .7, 3.75, 18, C.taupe2); })]),
     // deck
-    I('churrasq', 2, 16, 4, 1, (on, f) => [P([0, 0, 0, 2.5, .75, 17], p => { base(p, 0, 0, 2.5, .72, 14, 'y', cab(40, 14, 3)); p.box(0, -.05, 14, 2.5, .8, 3, C.marble); p.marble(0, -.05, 2.5, .8, 17, 8); p.flat(.7, .12, 1, .46, 17, '#6d7480'); p.flat(.8, .18, .8, .34, 17, INK); tap(p, 1.2, .66, 17, 'ny', 9); }), P([2.5, 0, 0, 1.4, .75, 60], p => { p.box(2.5, 0, 0, 1.4, .75, 15, '#a65a3c'); p.flat(2.6, .08, 1.2, .55, 15, on ? '#f26a2e' : '#3a302c'); for (let i = 0; i < 5; i++) { const [a, b] = p.pt(2.72 + i * .24, .3, 15); if (on) { p.px(a - 1, b - 5 - (i + f) % 3, 3, 6, '#ff9a3c'); p.px(a, b - 3, 1, 3, '#ffe08a'); } p.px(a - 4, b - 6, 9, 1, '#9aa0aa'); if (on && i % 2) p.px(a - 3, b - 9, 6, 3, '#7c3a24'); } })], { label: 'Churrasqueira', verb: ['Acender', 'Apagar'], anim: 4, use: [[5, 15, 'py'], [4, 15, 'py']], say: ['Hoje tem churrasco!', 'Brasa apagada.'] }),
-// fire pit on the deck, with the four chairs around it
-    I('fogo', 2, 8, 2, 2, (on, fr) => [P([.2, .2, 0, 1.6, 1.6, 44], p => {
+    I('churrasq', 2, 16, 4, 1, (on, f) => [P([0, 0, 0, 2.5, .75, 17], p => { base(p, 0, 0, 2.5, .72, 14, 'y', cab(40, 14, 3)); p.box(0, -.05, 14, 2.5, .8, 3, C.marble); p.marble(0, -.05, 2.5, .8, 17, 8); p.flat(.7, .12, 1, .46, 17, '#6d7480'); p.flat(.8, .18, .8, .34, 17, INK); tap(p, 1.2, .66, 17, 'ny', 9); }), P([2.5, 0, 0, 1.4, .75, 60], p => { p.box(2.5, 0, 0, 1.4, .75, 15, '#a65a3c'); p.flat(2.6, .08, 1.2, .55, 15, on ? '#8a2f1c' : '#3a302c'); for (let i = 0; i < 5; i++) { const [a, b] = p.pt(2.72 + i * .24, .3, 15); if (on) chama(p.px.bind(p), a, b + 1, 9, 9 + i % 2 * 2, (f / 8 + i * .3) % 1, 2, i * .2); p.px(a - 4, b - 6, 9, 1, '#9aa0aa'); if (on && i % 2) p.px(a - 3, b - 9, 6, 3, '#7c3a24'); } })], { label: 'Churrasqueira', verb: ['Acender', 'Apagar'], anim: 8, rapido: true, use: [[5, 15, 'py'], [4, 15, 'py']], say: ['Hoje tem churrasco!', 'Brasa apagada.'] }),
+// fire pit on the deck, with logs around it, open towards the kitchen door
+    I('fogo', 2, 8, 2, 2, (on, fr) => [P([.2, .2, 0, 1.6, 1.6, 58], p => {
       const [a, b] = p.pt(1, 1); for (let i = 0; i < 12; i++) { const w = i * .5236, x = a + Math.cos(w) * 21, y = b + Math.sin(w) * 10; p.oval(x, y, 5, 4, INK); p.oval(x, y, 4, 3, i % 2 ? '#8d8373' : '#a79b8a'); p.px(x - 2, y - 2, 3, 1, '#c9bfae'); }
       p.oval(a, b, 15, 7, '#3a2f2a'); p.px(a - 12, b - 4, 24, 4, '#6d3a24'); p.px(a - 8, b - 6, 16, 3, '#8a4a2e'); p.px(a - 12, b - 4, 2, 4, '#c79a63'); p.px(a + 10, b - 4, 2, 4, '#c79a63'); if (!on) { [[-6, -5], [0, -7], [5, -4]].forEach(([x, y]) => p.px(a + x, b + y, 2, 1, '#e8623a')); return; }
-      [[-9, 14], [-4, 24], [1, 30], [6, 20], [10, 11]].forEach(([dx, h], i) => { const H = h + [0, 4, -2, 3][((fr || 0) + i) % 4]; p.px(a + dx - 3, b - 4 - H * .6, 7, H * .6, '#e8623a'); p.px(a + dx - 2, b - 4 - H * .85, 5, H * .8, '#f2a03c'); p.px(a + dx - 1, b - 4 - H * .55, 3, H * .5, '#fff1a8'); });
-      for (let i = 0; i < 4; i++) p.px(a - 8 + i * 5, b - 30 - ((fr || 0) * 3 + i * 5) % 12, 1, 1, '#ffd35c');
-    })], { label: 'Fogueira', verb: ['Acender', 'Apagar'], anim: 4, use: [[4, 8, 'nx'], [1, 8, 'px'], [2, 10, 'ny'], [3, 7, 'py'], [1, 9, 'px'], [4, 9, 'nx']], say: ['Que quentinho!', 'Fogueira apagada.'] }),
-    CHAIR('cd1', 1, 10, 'px', '#efe6d6', C.black), CHAIR('cd2', 4, 10, 'nx', '#efe6d6', C.black), CHAIR('cd3', 1, 7, 'px', '#efe6d6', C.black), CHAIR('cd4', 4, 7, 'nx', '#efe6d6', C.black),
+      p.oval(a, b - 1, 13, 5, '#8f2f1b'); p.oval(a, b - 1, 9, 3, '#e8623a'); chama(p.px.bind(p), a, b - 1, 27, 38, (fr || 0) / 8); p.px(a - 13, b, 11, 3, '#6d3a24'); p.px(a + 3, b, 11, 3, '#5a2f1f'); p.px(a - 13, b, 11, 1, '#a65a34'); p.px(a + 3, b, 11, 1, '#8a4a2e'); p.px(a - 3, b + 1, 7, 3, '#7a4227'); p.px(a - 2, b + 1, 5, 1, '#e8623a');
+    })], { label: 'Fogueira', verb: ['Acender', 'Apagar'], anim: 8, rapido: true, use: [[4, 8, 'nx'], [1, 8, 'px'], [2, 10, 'ny'], [3, 7, 'py'], [1, 9, 'px'], [4, 9, 'nx']], say: ['Que quentinho!', 'Fogueira apagada.'] }),
+    LOG('fogT1', 2, 6, 'py', '#b23b2e'), LOG('fogT2', 0, 8, 'px'), LOG('fogT3', 2, 11, 'ny', '#2f6b5d'),
     I('gas', 6, 17, 2, 1, () => [P([0, .05, 0, 1.9, .9, 15], p => { p.box(0, .05, 0, 1.9, .9, 15, '#b7ab9a'); p.decal([0, .95, 14], 'y', art(30, 12, r => { r(3, 1, 24, 11, C.black); for (let i = 3; i < 11; i += 2) r(4, i, 22, 1, '#565b66'); })); })]),
     // garage and front garden
     // grey SUV with everything else in black: roof, rails, grille, trims and wheels
@@ -479,7 +497,9 @@ const Casa = (() => {
   // places written in tiles of their own island: ponha/muro move them to the shared grid
   const ponha = (n, l, o = 0) => { const D = n * UP + o; return l.map(i => ({ ...i, x: i.x + D, seats: i.seats?.map(s => ({ ...s, x: s.x + D })), lie: i.lie?.map(s => ({ ...s, x: s.x + D })), use: i.use?.map(([x, y, d]) => [x + D, y, d]), slide: i.slide?.map(([x, y]) => [x + D, y]) })); };
   const muro = (n, l, o = 0) => { const D = n * UP + o; return l.map(w => w.ax === 'Y' ? { ...w, a: w.a + D, b: w.b + D, doors: w.doors?.map(t => t + D) } : { ...w, c: w.c + D }); };
-  return { sizeOf, forget, isSoft, juntar, isle, wallIsle, bakePlace, bakeSteps, hooks, PLACES, kit: { I, P, seat, CHAIR, plant, art, mix, lit, dim, seeded, chair, C, INK, T, ponha, muro },
+  // the pool table of the games room and the bowling alley; mesa() is Sinuca.mesa(), made on the first click
+  const sinuca = (id, x, y, mesa) => I(id, x, y, 4, 2, () => [P([.05, .05, 0, 3.9, 1.9, 22], p => { [[.2, .2], [3.5, .2], [.2, 1.5], [3.5, 1.5]].forEach(([a, b]) => p.box(a, b, 0, .3, .3, 10, '#4d2519')); p.box(.05, .05, 10, 3.9, 1.9, 7, '#6d3a24', '#8a4a2e'); p.flat(.25, .25, 3.5, 1.5, 17, '#2f8a63'); [[.25, .25], [2, .25], [3.7, .25], [.25, 1.7], [2, 1.7], [3.7, 1.7]].forEach(([a, b]) => { const [x, y] = p.pt(a, b, 17); p.oval(x, y, 3, 2, INK); }); [[2.6, 1, '#e2453a'], [2.8, .85, '#ffd35c'], [2.8, 1.15, '#4a86d8'], [3, .7, '#8c79d8'], [3, 1, INK], [3, 1.3, '#67b872'], [1, 1, '#ffffff']].forEach(([a, b, k]) => { const [x, y] = p.pt(a, b, 17); p.px(x - 1, y - 3, 3, 3, k); }); const [x, y] = p.pt(.4, 1.25, 19), [X, Y] = p.pt(.9, 1.05, 19); p.quad([[.1, 1.35, 19], [.9, 1.02, 19], [.9, 1.08, 19], [.1, 1.42, 19]], '#e0b878'); })], { label: 'Sinuca', verb: 'Jogar', acoes: J => [['Jogar sinuca', () => mesa().abrir(J)]], use: [[x + 1, y + 2, 'ny'], [x + 2, y + 2, 'ny'], [x - 1, y + 1, 'px'], [x + 4, y, 'nx']] });
+  return { sizeOf, forget, isSoft, juntar, isle, wallIsle, bakePlace, bakeSteps, hooks, PLACES, kit: { chama, sinuca, I, P, seat, CHAIR, plant, art, mix, lit, dim, seeded, chair, C, INK, T, ponha, muro },
     fits, GX, GY, UP, inside, floorUp, WALL, stair, bakeUpper, SCENE, ZONES, WALLS, ITEMS, zone, floorColor, buildWalls, bakeFloor, itemSprites, place, order, path, beside, can, free, toScreen, toTile, Pen, cv, FACE: { px: 'se', py: 'sw', nx: 'nw', ny: 'ne' } };
 })();
 if (typeof window !== 'undefined') window.Casa = Casa;

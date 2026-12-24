@@ -2,6 +2,8 @@
    editores convidados. Quem está sem sala deixa a sua presença em um documento e quem tem sala faz o mesmo enquanto houver
    alguém assim por perto. Sem ninguém de fora, nada é gravado.
    Ponte.criar({ sala, banco }) -> { presence, peers, onPeers, onConnection, entra(sala), get sala() }   mesmas chamadas da sala
+   manda(pacotes) e onVoz(f(peer, pacotes)): a voz de quem está sem sala, ou para quem está. naPonte(peer): essa pessoa só me alcança por aqui.
+   Voz: lugares/aovivo/voz/<peer>-<0 a 3> = { a: pacotes, s: ordem, t, sem }; some 12 s depois da última fala
    Documento: lugares/aovivo/gente/<peer> = { p: presença em JSON, t: relógio de quem gravou, sem: 1 se está sem sala } */
 const Ponte = (() => {
   const PASSO = 700, PULSO = 15000, VIVE = 45000, LIXO = 36e5;
@@ -13,18 +15,36 @@ const Ponte = (() => {
     let meu = eu0, gravando = false, sujo = false, ultimo = 0, passo = PASSO, erros = 0;
     const agora = () => performance.now(), semSala = () => !sala, vivos = () => [...docs.values()].filter(o => o.peer !== meu && agora() - o.visto < VIVE && (semSala() || o.sem) && !fantasma(o));
     // a phone that closes the page without saying goodbye leaves its old self behind: when the same person comes back, the silent copy goes
-    const quem = o => o.par ? o.par.presence.n + JSON.stringify(o.par.presence.l) : o.peer, fantasma = o => agora() - o.visto > PULSO + 4000 && (o.par && minha.n + JSON.stringify(minha.l) === quem(o) || [...docs.values()].some(q => q !== o && q.visto > o.visto && quem(q) === quem(o)));
+    const quem = o => o.par ? o.par.presence.n + JSON.stringify(o.par.presence.l) : o.peer, fantasma = o => !!o.par?.presence.n && agora() - o.visto > PULSO + 4000 && (o.par && minha.n + JSON.stringify(minha.l) === quem(o) || [...docs.values()].some(q => q !== o && q.visto > o.visto && quem(q) === quem(o)));
     const outros = () => { const l = sala ? sala.peers().map(o => o.peer) : []; return vivos().filter(o => !l.includes(o.peer)).map(o => o.par); };
     const todos = () => [...(sala ? sala.peers() : [{ peer: meu, sameTab: true, isMe: true, kind: 'viewer', guest: false, by: null, presence: minha }]), ...outros()];
     let antes = new Map(); const avisa = (left = []) => { const l = outros(), hoje = new Map(l.map(o => [o.peer, o])), foram = [...antes.values()].filter(o => !hoje.has(o.peer)); antes = hoje; ouve?.({ peers: todos(), left: [...left, ...foram], joined: [], updated: [] }); };
     const estado = () => { const on = sala ? sala.connected?.() !== false : lido && !!gente; if (on !== ligado) { ligado = on; liga?.(on); } };
     const precisa = () => gente && (semSala() ? lido : vivos().some(o => o.sem));
     async function grava() {
-      if (gravando || !sujo || !precisa() || !minha.n) return; const espera = passo - (agora() - ultimo); if (espera > 0) return void setTimeout(grava, espera + 5);
+      if (gravando || !sujo || !precisa() || !minha.n && !minha.lb) return; const espera = passo - (agora() - ultimo); if (espera > 0) return void setTimeout(grava, espera + 5);
       gravando = true; sujo = false; ultimo = agora(); try { await gente.doc(meu).set({ p: JSON.stringify(minha), t: Date.now(), sem: semSala() ? 1 : 0 }); passo = PASSO; erros = 0; } catch (e) { sujo = true; passo = Math.min(20000, passo * 2); if (++erros > 5 && semSala()) { gravando = false; return desliga?.({ code: 'banco-' + (e?.code || 'recusou') }); } }
       gravando = false; if (sujo) setTimeout(grava, passo);
     }
     const some = () => { if (ultimo && gente) gente.doc(meu).delete().catch(() => {}); };
+    // speech, about a second per document, over four documents in turn so that none is overwritten before it is heard
+    const falas = banco?.collection('lugares/aovivo/voz'), ouvidas = new Map(); let ordem = 0, fila = [], mandando = false, pausa = 0, faxina = 0, usadas = new Set(), aoOuvir = null, prontoVoz = false;
+    const limpaVoz = () => { clearTimeout(faxina); usadas.forEach(k => falas.doc(k).delete().catch(() => {})); usadas = new Set(); };
+    async function manda(a) {
+      if (!falas || !a.length || agora() < pausa) return; fila.push(a); if (fila.length > 3) fila.shift(); if (mandando) return; mandando = true;
+      while (fila.length) { const l = fila.shift(), s = ++ordem, k = meu + '-' + s % 4; usadas.add(k); try { await falas.doc(k).set({ a: l, s, t: Date.now(), sem: semSala() ? 1 : 0 }); } catch { fila = []; pausa = agora() + 4000; } }
+      mandando = false; clearTimeout(faxina); faxina = setTimeout(limpaVoz, 12000);
+    }
+    if (falas) {
+      falas.onSnapshot(q => {
+        const novas = []; q.docs.slice(0, 120).forEach(d => {
+          const v = d.data(); if (!v || !Array.isArray(v.a)) return; const k = v.t + '|' + v.s; if (ouvidas.get(d.id) === k) return; ouvidas.set(d.id, k); const peer = d.id.replace(/-[0-3]$/, '');
+          if (!prontoVoz) { if (Math.abs(Date.now() - v.t) > 6e5) falas.doc(d.id).delete().catch(() => {}); return; } if (peer === meu || sala && v.sem !== 1) return; novas.push([+v.s || 0, peer, v.a]);
+        });
+        if (!q.metadata?.fromCache) prontoVoz = true; novas.sort((a, b) => a[0] - b[0]).forEach(([, p, a]) => aoOuvir?.(p, a));
+      }, () => {});
+      addEventListener('pagehide', limpaVoz);
+    }
     if (gente) {
       gente.onSnapshot(s => {
         const vistos = new Set(); let mudou = !lido && !s.metadata?.fromCache; if (mudou) lido = true;
@@ -42,7 +62,7 @@ const Ponte = (() => {
       addEventListener('pagehide', some);
     }
     return {
-      get sala() { return sala; }, peers: todos,
+      get sala() { return sala; }, peers: todos, manda, onVoz(f) { aoOuvir = f; }, naPonte: id => outros().some(o => o.peer === id),
       presence(p) { minha = { ...minha, ...p }; sujo = true; grava(); return sala ? sala.presence(p) : Promise.resolve(); },
       onPeers(f, erro) { ouve = f; desliga = erro; queueMicrotask(() => avisa()); }, onConnection(f) { liga = f; ligado = null; queueMicrotask(estado); },
       // the room answered, now or later: it becomes the main way and the database only serves who has none

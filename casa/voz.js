@@ -10,6 +10,8 @@
      aviso: codigo => {},               // 'sem-acesso' | 'canal' | 'desligou'
      falando: peer => {}                // peer null = eu
    });
+   reserva: () => bool, lote: pacotes => {}   para quem não tem sala: ~1 s de fala por vez, por outro caminho
+   voz.receber(peer, pacotes)                 toca o que veio por esse caminho
    voz.acordar()            no primeiro clique da página (o navegador exige)
    voz.sala(room, nome)     ao entrar em um cômodo; nome em minúsculas, sem acento
    voz.ligar()/desligar()   microfone; ligar() só a partir de um clique, e pode rejeitar
@@ -34,16 +36,16 @@ const b64=o=>btoa(String.fromCharCode(...o)),deB64=s=>Uint8Array.from(atob(s),c=
 
 
 const volume=(d,alcance=ALCANCE)=>dentro(1-(d-1.5)/(alcance-1.5),0,1)**1.5;
-function criar({ouvintes,fonte,aviso=()=>{},falando=()=>{}}){
+function criar({ouvintes,fonte,aviso=()=>{},falando=()=>{},reserva=()=>false,lote=()=>{}}){
   let som=null,canal=null,pedido=0,micro=null;const vozes=new Map();
   function acordar(){try{som=som||new (window.AudioContext||window.webkitAudioContext)();if(som.state!=='running')som.resume().catch(()=>{})}catch{}return som}
-  function ouvir(id,bytes){
+  function ouvir(id,bytes,folga=.1,teto=.6){
     if(!som||som.state!=='running')return;
     let v=vozes.get(id);
     if(!v){v={ganho:som.createGain(),lado:som.createStereoPanner(),prox:0};v.ganho.gain.value=0;v.ganho.connect(v.lado).connect(som.destination);vozes.set(id,v)}
     const f=decodificar(bytes),b=som.createBuffer(1,f.length,TAXA),q=som.createBufferSource();b.copyToChannel(f,0);q.buffer=b;q.connect(v.ganho);
-    const agora=som.currentTime;if(v.prox>agora+.6)return; // atrasou demais: descarta para não acumular
-    if(v.prox<agora)v.prox=agora+.1;
+    const agora=som.currentTime;if(v.prox>agora+teto)return; // atrasou demais: descarta para não acumular
+    if(v.prox<agora)v.prox=agora+folga;
     q.start(v.prox);v.prox+=b.duration;
   }
   function atualizar(){
@@ -53,6 +55,11 @@ function criar({ouvintes,fonte,aviso=()=>{},falando=()=>{}}){
   function chegou(m){
     if(m.sameTab||typeof m.data?.a!=='string'||m.data.a.length>4000||!fonte(m.peer))return;
     let o;try{o=deB64(m.data.a)}catch{return}if(o.length<8)return;falando(m.peer);ouvir(m.peer,o);
+  }
+  function receber(id,l){ // a second of speech at once: a little slack hides the uneven arrival
+    if(!Array.isArray(l)||l.length>12||!fonte(id)||!som||som.state!=='running')return;
+    const espera=Math.max(0,(vozes.get(id)?.prox||0)-som.currentTime)||.35;
+    l.forEach((a,k)=>{if(typeof a!=='string'||a.length>4000)return;let o;try{o=deB64(a)}catch{return}if(o.length<8)return;ouvir(id,o,.35,4);setTimeout(()=>falando(id),(espera+k*QUADRO/TAXA)*1000)});
   }
   async function sala(room,nome){ // um canal por espaço: quem está em outro nem recebe os pacotes
     const n=++pedido;canal?.leave().catch(()=>{});canal=null;if(!room)return;
@@ -64,19 +71,19 @@ function criar({ouvintes,fonte,aviso=()=>{},falando=()=>{}}){
     if(micro)return;acordar();
     const fluxo=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}});
     const fonteMic=som.createMediaStreamSource(fluxo),no=som.createScriptProcessor(2048,1,1),acum=new Float32Array(QUADRO),razao=som.sampleRate/TAXA;
-    let n=0,soma=0,qt=0,fase=0,ind=0,calado=9;
+    let n=0,soma=0,qt=0,fase=0,ind=0,calado=9,monte=[];const solta=()=>{if(monte.length)lote(monte);monte=[]};
     const envia=()=>{
       let r=0;for(const a of acum)r+=a*a;calado=Math.sqrt(r/QUADRO)>.008?0:calado+1;
-      if(calado>3)return;falando(null); // silêncio não ocupa a rede
-      if(!canal||!ouvintes())return;
-      const c=codificar(acum,ind);ind=c.i;
-      canal.emit('voz',{a:b64(c.o)}).catch(e=>{if(e?.code==='not_permitted'){desligar();aviso('sem-acesso')}});
+      if(calado>3)return solta();falando(null); // silêncio não ocupa a rede
+      const rapido=canal&&ouvintes(),lento=reserva();if(!rapido&&!lento)return;
+      const c=codificar(acum,ind);ind=c.i;const a=b64(c.o);if(lento){monte.push(a);if(monte.length>=7)solta()}
+      if(rapido)canal.emit('voz',{a}).catch(e=>{if(e?.code==='not_permitted'){desligar();aviso('sem-acesso')}});
     };
     no.onaudioprocess=e=>{const x=e.inputBuffer.getChannelData(0);
       for(let k=0;k<x.length;k++){soma+=x[k];qt++;if(++fase>=razao){fase-=razao;acum[n++]=soma/qt;soma=qt=0;if(n===QUADRO){n=0;envia()}}}};
     fonteMic.connect(no);no.connect(som.destination);micro={fluxo,fonte:fonteMic,no};fluxo.getTracks()[0].onended=desligar;
   }
-  return{acordar,ouvir,atualizar,sala,ligar,desligar,vozes,get ligado(){return!!micro},get som(){return som},saiu(id){const v=vozes.get(id);if(v){v.lado.disconnect();vozes.delete(id)}}};
+  return{acordar,ouvir,receber,atualizar,sala,ligar,desligar,vozes,get ligado(){return!!micro},get som(){return som},saiu(id){const v=vozes.get(id);if(v){v.lado.disconnect();vozes.delete(id)}}};
 }
 return{criar,volume,codificar,decodificar,TAXA,QUADRO,ALCANCE};
 })();
