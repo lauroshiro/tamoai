@@ -63,7 +63,7 @@
     if (i.grupo) i.acoes = J => [[i.verb, () => provar(J, i.grupo)]]; if (i.provador) i.acoes = J => [['Experimentar as novidades', () => provar(J)]];
     if (i.id === 'rouEspelho') i.acoes = J => [['Fazer pose', () => { J.pose('joia'); setTimeout(() => J.pose(''), 2200); J.diz(J.sorteia(['Quem é essa pessoa maravilhosa?', 'O espelho piscou primeiro.', 'Nota dez.'])); }], ['Mudar o visual inteiro', () => J.espelho()]];
     if (i.id === 'rouDesfile') i.acoes = J => [['Desfilar', () => desfilar(J)]];
-    if (i.id === 'rouCaixa') i.acoes = J => [['Perguntar o preço', () => J.diz('Para você, de graça. A roupa também aparece no botão Personagem.')], ['Pedir uma sugestão', () => { const L = J.sorteia(LOOKS); J.diz('Experimente “' + L.nome + '”. É a sua cara!'); }]];
+    if (i.id === 'rouCaixa') i.acoes = J => [['Perguntar o preço', () => J.diz('Para você, de graça. A roupa também aparece no botão da carinha.')], ['Pedir uma sugestão', () => { const L = J.sorteia(LOOKS); J.diz('Experimente “' + L.nome + '”. É a sua cara!'); }]];
   });
   function floor(x, y) {
     const k = grain(x, y); if (x > 7.4 && x < 16.6 && y > 8 && y < 11) { const e = Math.min(x - 7.4, 16.6 - x, y - 8, 11 - y); return e < .14 ? OURO : e < .3 ? '#6d2a44' : k < .06 ? '#f7d9e3' : k > .97 ? '#ffffff' : '#fbeef2'; }

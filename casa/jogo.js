@@ -102,7 +102,7 @@
   const same = (a, b) => !!a && a.x === b.x && a.y === b.y, taken = s => npcs.some(p => same(p.seat, s)) || [...folk.values()].some(p => !p.mine && (same(p.seat, s) || same(p.sitting, s))), crowded = (x, y) => [...folk.values()].some(p => !p.mine && p.goal && p.goal[0] === x && p.goal[1] === y);
   const swings = Casa.ITEMS.filter(i => i.swing), swingOf = s => { for (const i of swings) { const k = i.seats.indexOf(s); if (k >= 0) return [i, k]; } return null; };
   const THRONES = new Set(Casa.ITEMS.filter(i => i.label === 'Vaso').flatMap(i => i.seats));
-  const VERSAO = '2.0'; // goes up with every update of the game
+  const VERSAO = '2.2'; // goes up with every update of the game
   let mark = null, climbing = false, cover = false;
   // A new order in mid step finishes the step first, so nobody slides back to the last tile
   const heading = p => p.route.length && !p.seat ? [Math.sign(p.route[0][0] - p.x), Math.sign(p.route[0][1] - p.y)] : [0, 0];
@@ -195,15 +195,25 @@
     if (w < .3 && dog.mood === '') return sendDog(x, y, w < .18 ? 'sit' : 'lie');
     for (let i = 0; i < 25; i++) { const a = x + Math.round((Math.random() - .5) * 20), b = y + Math.round((Math.random() - .5) * 16); if (Casa.free(a, b) && !Casa.isSoft(a, b) && !crowded(a, b) && Casa.path(x, y, [[a, b]], 0, 0, true)) return sendDog(a, b); }
   }
+  // throws the ball; volta: where she may bring it back to
+  function joga(alvo, volta) {
+    sendDog(...alvo, '', 12000, 1); say('Busca, Lani!');
+    const t = setInterval(() => { if (world.lani[0][4] !== 1) return clearInterval(t); if (dog.run !== 2) return; clearInterval(t); const s = volta.find(q => Casa.free(...q)) || tileOf(dog); sendDog(...s, 'happy', 6000, 2); }, 150);
+  }
+  // from a chair: a spot in the same room, ahead when there is one, that she can reach and come back from
+  function arremesso(volta) {
+    if (!volta.length) return null; const { x, y } = me.seat, [fx, fy] = AHEAD[me.dir], z = Casa.zone(...volta[0]), l = [];
+    for (let a = -7; a < 8; a++) for (let b = -7; b < 8; b++) { const d = Math.hypot(a, b); if (d < 2.5 || d > 7.5 || !Casa.free(x + a, y + b) || Casa.isSoft(x + a, y + b) || Casa.zone(x + a, y + b) !== z) continue; l.push([(a * fx + b * fy) / d / Math.hypot(fx, fy) * 6 + d + Math.random() * 2, [x + a, y + b]]); }
+    l.sort((p, q) => q[0] - p[0]); return l.slice(0, 40).map(q => q[1]).find(q => { const r = Casa.path(...volta[0], [q], 0, 0, true); return r && r.length < 16; }) || null;
+  }
   function dogOptions() {
     const by = (f, wait = 9000) => () => { tagUntil = 0; const [x, y] = dog.route[0] || tileOf(dog); sendDog(x, y, 'sit', wait); go(around(x, y), () => { face(me, x - me.x, y - me.y); f(x, y); }); };
     return [...missoes.lani().map(([t, f]) => [t, by((x, y) => { if (f()) sendDog(x, y, 'happy', 6000); })]),
       ['Fazer carinho', by((x, y) => { face(dog, me.x - dog.x, me.y - dog.y); sendDog(x, y, 'happy', 5000); say(pick(['Lani Catarina abanou o rabo!', 'Ganhou uma lambida.', 'Ela quer mais.'])); })],
-      ['Jogar a bolinha', by(() => {
+      ['Jogar a bolinha', me.seat ? () => { tagUntil = 0; const b = Casa.beside(me.seat.x, me.seat.y), alvo = arremesso(b); if (!alvo) return say('Aqui está apertado para jogar a bolinha.'); joga(alvo, b); } : by(() => {
         // throws ahead of the character, or to the clearest side
         let best = []; for (const d of [me.dir, ...CLOCK]) { const [dx, dy] = AHEAD[d], way = []; let [x, y] = tileOf(); while (way.length < 7 && Casa.can(x, y, dx, dy)) way.push([x += dx, y += dy]); if (way.length > best.length + 1) { best = way; me.dir = d; } }
-        if (best.length < 2) return say('Aqui está apertado para jogar a bolinha.'); const back = tileOf(); sendDog(...best.at(-1), '', 12000, 1); say('Busca, Lani!');
-        const t = setInterval(() => { if (world.lani[0][4] !== 1) return clearInterval(t); if (dog.run !== 2) return; clearInterval(t); const s = around(...back)[0] || back; sendDog(...s, 'happy', 6000, 2); }, 150);
+        if (best.length < 2) return say('Aqui está apertado para jogar a bolinha.'); joga(best.at(-1), around(...tileOf()));
       })],
       tagUntil > performance.now() ? ['Deixar passear', () => { tagUntil = 0; dogNext = 0; say('Pode ir passear, Lani Catarina!'); }] : ['Chamar para ficar perto', () => { heel(); say('Vem, Lani Catarina!'); }],
       ['Mandar sentar', () => { tagUntil = 0; sendDog(...(dog.route[0] || tileOf(dog)), 'sit', 15000); say('Senta! Boa menina.'); }],
@@ -217,7 +227,7 @@
     const what = Chamado.entender(s, performance.now() - calledAt < 60000), stay = (m, ms) => sendDog(...(dog.route[0] || tileOf(dog)), m, ms); if (!what) return; calledAt = performance.now();
     if (what === 'vem') { if (gap2(dog, me) > 3) say(pick(['Lani Catarina ouviu e está vindo!', 'Lá vem ela, correndo!'])); return heel(); }
     if (what === 'carinho') return stay('happy', 6000);
-    if (what === 'bola') return dogOptions()[1][1]();
+    if (what === 'bola') return dogOptions().find(o => o[0] === 'Jogar a bolinha')[1]();
     tagUntil = 0; if (what === 'casa') sendDog(2, 4, 'lie', 40000); else if (what === 'deita') stay('lie', 20000); else if (what === 'senta') stay('sit', 15000); else { say('Lani Catarina foi passear.'); dogNext = 0; }
   }
   let cupT = 0; const menu = $('menu');
@@ -315,7 +325,7 @@
   }
   // /afk: the character sits down and sleeps until the person types it again or moves
   const onde = () => [...tileOf(), !!me.seat].join();
-  function afk(v) { if (v && (me.route.length || climbing)) return void setTimeout(() => !me.afk && afk(true), 400); me.afk = v && onde(); afkTag(me); share(); say(v ? 'Zzz… Digite /afk de novo ou ande para acordar.' : 'Acordei!', v ? 5000 : 2500); }
+  function afk(v) { if (v && (me.route.length || climbing && climbing !== 'lugar')) return void setTimeout(() => !me.afk && afk(true), 400); me.afk = v && onde(); afkTag(me); share(); say(v ? 'Zzz… Digite /afk de novo ou ande para acordar.' : 'Acordei!', v ? 5000 : 2500); }
   function afkTag(p) { const v = !!p.afk; p.nm.classList.toggle('afk', v); if (v && !p.zz) { p.zz = document.createElement('div'); p.zz.className = 'zzz'; p.zz.setAttribute('aria-hidden', 'true'); 'zzz'.split('').forEach(z => { const i = document.createElement('i'); i.textContent = z; p.zz.append(i); }); p.st.insertBefore(p.zz, p.vz); } if (p.zz) p.zz.hidden = !v; }
   const myPace = Segura.ritmo(6, 1e4);
   function hearChat(p, m) {
@@ -365,7 +375,7 @@
   function count() { const n = folk.size; whoIsIn(); $('gente').className = state; $('gtxt').textContent = state === 'wait' ? 'Conectando…' : state === 'off' ? 'Sem conexão ao vivo' : state === 'down' ? 'Reconectando…' : (n === 1 ? '1 pessoa online' : n + ' pessoas online') + (entrada.size ? ', ' + entrada.size + ' na entrada' : ''); if (dlg.open && !$('p-online').hidden) peopleList(); }
   const talkLog = Conversa.criar({ lista: $('linhas'), nota: $('notaconversa'), limpar: $('limpar') }); talkLog.aoMudar = () => share(); talkLog.calado = id => !!folk.get(id)?.mudo;
   const EMOJI = /^(?:\p{Extended_Pictographic}|\p{Emoji_Modifier}|\u200d|\ufe0f|\s){1,12}$/u;
-  function talk(p, t, i, save) { if (p.mudo) return; bubble(p, Segura.texto(t, talkLog.filtro), 8000, EMOJI.test(t) ? 'grande' : ''); talkLog.nova({ id: (p.mine ? myPeer : p.id) + '-' + i, nome: p.name, texto: t, minha: p.mine, gravo: save }); if (!p.mine && damas.aberto && p.id === rivalId) damas.fala(Segura.texto(t, talkLog.filtro)); }
+  function talk(p, t, i, save) { if (p.mudo) return; bubble(p, Segura.texto(t, talkLog.filtro), 8000, EMOJI.test(t) ? 'grande' : ''); talkLog.nova({ id: (p.mine ? myPeer : p.id) + '-' + i, nome: p.name, texto: t, minha: p.mine, gravo: save }); if (!p.mine && janela.hidden) { novas++; pintaConv(); } if (!p.mine && damas.aberto && p.id === rivalId) damas.fala(Segura.texto(t, talkLog.filtro)); }
   // why there is no live connection, in words the player can send back
   let motivo = ''; async function porque(c) {
     const u = await window.claude?.use?.('user').catch(() => null), id = u && await u.id(), edita = u && await u.canEdit(), grava = u && await u.can('data.write');
@@ -389,7 +399,7 @@
   const dlg = $('painel');
   function panel(k) {
     const T = { notes: 'Bloco de notas', plan: 'Mapa', eu: 'Seu personagem', livro: '', onibus: 'Para onde vamos?', online: 'Quem está online', lugar: '' }[k]; if (k === 'onibus') busList(); if (k === 'online') peopleList(); $('ptitulo').textContent = T; dlg.classList.toggle('eu', k === 'eu'); ['notes', 'plan', 'eu', 'livro', 'onibus', 'online', 'lugar'].forEach(q => { $('p-' + q).hidden = q !== k; });
-    if (k === 'notes') { on.mesaE = true; $('notas').value = store.get('notas', ''); } if (!dlg.open) dlg.showModal(); dlg.classList.toggle('largo', k === 'plan'); if (k === 'plan') { planOf = 'mundo'; abrePlano(); } if (k === 'notes') $('notas').focus();
+    if (k === 'notes') { on.mesaE = true; $('notas').value = store.get('notas', ''); } if (!dlg.open) dlg.showModal(); ancora(); dlg.classList.toggle('largo', k === 'plan'); if (k === 'plan') { planOf = 'mundo'; abrePlano(); } if (k === 'notes') $('notas').focus();
   }
   // who is here and where; opened by the plate in the corner
   const eRua = n => !!Casa.PLACES[n]?.rua, whereIs = p => { const n = isle(p); if (n > 3 && !eRua(n)) return Lugares.por[n]?.nome || 'Rua'; const z = Casa.ZONES[Casa.zone(...tileOf(p))]; return (n < 2 ? 'Casa, ' : '') + (z ? n < 2 ? z[0].toLowerCase().replace('da criança', 'Família 3').replace('fam2 e fam1', 'Principal') : z[0] : 'rua'); };
@@ -404,7 +414,7 @@
   }
   function goTo(p) { if (!folk.has(p.id)) return say(p.name + ' já saiu.'); const [x, y] = tileOf(p), l = () => { const s = [[x + 1, y], [x, y + 1], [x - 1, y], [x, y - 1]].filter(([a, b]) => Casa.free(a, b)); return s.length ? s : Casa.beside(x, y); }; if (isle(p) === isle(me)) return go(l()); prontifica(isle(p)).then(ok => { const q = ok && l()[0]; if (q) teleporta(...q, 'se', 'Você chegou perto de ' + p.name + '!'); else say('Não dá para chegar lá agora.'); }); }
   $('placa').onclick = () => { if (me.name && !cover) panel('online'); }; setInterval(() => { if (dlg.open && !$('p-online').hidden) peopleList(false); }, 1000);
-  dlg.addEventListener('close', () => { if (dlg.open) return; semNome(); on.mesaE = false; ed.fechar(); J.fechou(); }); dlg.addEventListener('click', e => { if (e.target === dlg) dlg.close(); });
+  dlg.addEventListener('close', () => { if (dlg.open) return; ancora(); semNome(); on.mesaE = false; ed.fechar(); J.fechou(); }); dlg.addEventListener('click', e => { if (e.target === dlg) dlg.close(); });
   $('fechar').onclick = () => dlg.close();
   $('notas').oninput = e => store.set('notas', e.target.value);
   // floor plan drawn
@@ -454,7 +464,9 @@
     if (Casa.free(x, y) && !crowded(x, y)) return go([[x, y]]); if (!Casa.inside(x, y)) return;
     const near = []; for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) if (Casa.free(x + a, y + b) && !crowded(x + a, y + b) && Casa.zone(x + a, y + b) === Casa.zone(x, y)) near.push([x + a, y + b]); if (near.length) go(near);
   }
-  cvs.addEventListener('click', e => { if (!cam) return; $('palco').focus({ preventScroll: true }); if (!menu.hidden) return closeMenu(); wake(); emojis(false); const [sx, sy] = local(e), it = hit(sx, sy), [x, y] = real(...Casa.toTile(sx, sy)); if (it === WALL) return; if (it?.verb) { hover = null; return use(it, { x, y }, e.clientX, e.clientY); } toward(x, y); });
+  // a finger on the floor does not walk while the joystick is on the screen; objects, doors and people still answer
+  let dedo = false; cvs.addEventListener('pointerdown', e => { dedo = e.pointerType === 'touch'; });
+  cvs.addEventListener('click', e => { if (!cam) return; $('palco').focus({ preventScroll: true }); if (!menu.hidden) return closeMenu(); wake(); emojis(false); const [sx, sy] = local(e), it = hit(sx, sy), [x, y] = real(...Casa.toTile(sx, sy)); if (it === WALL) return; if (it?.verb) { hover = null; return use(it, { x, y }, e.clientX, e.clientY); } if (dedo && mostra.setas) return; toward(x, y); });
   const tip = $('dica');
   cvs.addEventListener('pointermove', e => { if (e.pointerType === 'touch' || !cam) return; const [sx, sy] = local(e), it = hit(sx, sy), [x, y] = real(...Casa.toTile(sx, sy)); hover = it?.verb ? { it } : !it && Casa.free(x, y) ? { x, y } : null; cvs.style.cursor = hover ? 'pointer' : 'default'; tip.hidden = !hover?.it || !menu.hidden; if (hover?.it) { tip.textContent = hover.it.label; tip.style.transform = `translate(${Math.min(e.clientX + 14, innerWidth - 230)}px,${e.clientY + 18}px)`; } });
   cvs.addEventListener('pointerleave', () => { hover = null; tip.hidden = true; });
@@ -463,7 +475,7 @@
   const KEYS = { ArrowUp: [-1, -1], ArrowDown: [1, 1], ArrowLeft: [-1, 1], ArrowRight: [1, -1], w: [-1, -1], s: [1, 1], a: [-1, 1], d: [1, -1] }, held = new Set();
   let want = null, liftedAt = 0, tapUntil = 0;
   const pressed = () => { let dx = 0, dy = 0; held.forEach(k => { dx += KEYS[k][0]; dy += KEYS[k][1]; }); return dx || dy ? [Math.sign(dx), Math.sign(dy)] : null; };
-  addEventListener('keydown', e => { if (!loose || typing(e.target)) return; if (e.key === 'Escape') { e.preventDefault(); J.fechaQuadro(); } else if (loose.aoTeclar && !e.ctrlKey && !e.metaKey && loose.aoTeclar(e, true) !== false && /^(Arrow|\s)/.test(e.key)) e.preventDefault(); }); addEventListener('keyup', e => { if (loose && !typing(e.target)) loose.aoTeclar?.(e, false); });
+  addEventListener('keydown', e => { if (!loose || typing(e.target)) return; if (me.afk) afk(false); if (e.key === 'Escape') { e.preventDefault(); J.fechaQuadro(); } else if (loose.aoTeclar && !e.ctrlKey && !e.metaKey && loose.aoTeclar(e, true) !== false && /^(Arrow|\s)/.test(e.key)) e.preventDefault(); }); addEventListener('keyup', e => { if (loose && !typing(e.target)) loose.aoTeclar?.(e, false); });
   const typing = t => t?.closest?.('input,textarea,select,dialog'), named = e => e.key.length === 1 ? e.key.toLowerCase() : e.key;
   addEventListener('keydown', e => {
     const k = named(e), at = document.activeElement; if (e.ctrlKey || e.metaKey || e.altKey || dlg.open || typing(e.target) || !me.name || climbing || cover) return;
@@ -515,18 +527,21 @@
   // pointerdown, because a second finger never makes a click
   $('gmais').onclick = () => $('gmais').setAttribute('aria-expanded', $('gestos').classList.toggle('aberto'));
   { const ready = () => me.name && !climbing && !cover && !dlg.open; $('gdash').addEventListener('pointerdown', e => { e.preventDefault(); if (ready()) dash(); }); $('gdash').onclick = e => { if (!e.detail && ready()) dash(); }; $('gabraco').onclick = () => { if (ready()) cuddle(); }; [['gsoco', punch], ['gsalute', salute], ['gsim', () => nod('sim')], ['gnao', () => nod('nao')]].forEach(([k, f]) => { $(k).addEventListener('pointerdown', e => { e.preventDefault(); if (ready()) f(); }); $(k).onclick = e => { if (!e.detail && ready()) f(); }; });
-    // the arrows on the screen press the same keys: the finger slides from one to the other, and between two of them it walks the diagonal
-    const pad = $('setas'), keys = [...pad.children], WAYS = [['ArrowRight'], ['ArrowRight', 'ArrowDown'], ['ArrowDown'], ['ArrowDown', 'ArrowLeft'], ['ArrowLeft'], ['ArrowLeft', 'ArrowUp'], ['ArrowUp'], ['ArrowUp', 'ArrowRight']]; let finger = null, way = [], again = 0;
+    // the joystick presses the same keys: eight ways, and the stick follows the finger
+    const pad = $('setas'), WAYS = [['ArrowRight'], ['ArrowRight', 'ArrowDown'], ['ArrowDown'], ['ArrowDown', 'ArrowLeft'], ['ArrowLeft'], ['ArrowLeft', 'ArrowUp'], ['ArrowUp'], ['ArrowUp', 'ArrowRight']]; let finger = null, way = [], again = 0;
     const press = l => {
-      way = l; keys.forEach(b => b.classList.toggle('on', l.includes(b.dataset.k))); const ok = l.length && ready(); if (ok && l.length === held.size && l.every(k => held.has(k))) return;
+      way = l; const ok = l.length && ready(); if (ok && l.length === held.size && l.every(k => held.has(k))) return;
       const was = held.size; Object.keys(KEYS).forEach(k => held.delete(k)); if (!ok) { if (was) liftedAt = 0; return; }
       if (!was) tapUntil = performance.now() + 110; l.forEach(k => held.add(k)); want = pressed(); liftedAt = 0; if (me.seat) { stand(); return; } mark = null; me.done = null; if (!me.fast) me.route = [];
     };
-    const point = e => { const r = pad.getBoundingClientRect(), x = e.clientX - r.left - r.width / 2, y = e.clientY - r.top - r.height / 2; if (Math.hypot(x, y) < r.width * .09) return; press(WAYS[(Math.round(Math.atan2(y, x) / (Math.PI / 4)) + 8) % 8]); };
-    const lift = e => { if (e && e.pointerId !== finger) return; finger = null; clearInterval(again); press([]); };
-    pad.addEventListener('pointerdown', e => { e.preventDefault(); if (finger !== null) return; finger = e.pointerId; try { pad.setPointerCapture(finger); } catch {} wake(); point(e); clearInterval(again); again = setInterval(() => { if (!pad.offsetWidth) lift(); else if (way.length) press(way); }, 100); });
+    const stick = (x, y) => { pad.style.setProperty('--jx', x + 'px'); pad.style.setProperty('--jy', y + 'px'); };
+    const point = e => {
+      const r = pad.getBoundingClientRect(), x = e.clientX - r.left - r.width / 2, y = e.clientY - r.top - r.height / 2, d = Math.hypot(x, y), k = Math.min(1, r.width * .34 / (d || 1)); stick(x * k, y * k);
+      press(d < r.width * .1 ? [] : WAYS[(Math.round(Math.atan2(y, x) / (Math.PI / 4)) + 8) % 8]);
+    };
+    const lift = e => { if (e && e.pointerId !== finger) return; finger = null; clearInterval(again); pad.classList.remove('on'); stick(0, 0); press([]); };
+    pad.addEventListener('pointerdown', e => { e.preventDefault(); if (finger !== null) return; finger = e.pointerId; pad.classList.add('on'); try { pad.setPointerCapture(finger); } catch {} wake(); point(e); clearInterval(again); again = setInterval(() => { if (!pad.offsetWidth) lift(); else if (way.length) press(way); }, 100); });
     pad.addEventListener('pointermove', e => { if (e.pointerId === finger) point(e); }); ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(t => pad.addEventListener(t, lift)); pad.addEventListener('contextmenu', e => e.preventDefault()); addEventListener('blur', () => lift());
-    pad.addEventListener('click', e => { const k = e.target.closest('button')?.dataset.k; if (k && !e.detail) { press([k]); setTimeout(() => press([]), 260); } }); // a screen reader or a keyboard clicks without a finger
     const j = $('gjoia'); j.addEventListener('pointerdown', e => { e.preventDefault(); if (!ready()) return; try { j.setPointerCapture(e.pointerId); } catch {} thumb(true); }); ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(t => j.addEventListener(t, () => thumb(false))); j.addEventListener('contextmenu', e => e.preventDefault());
     // the on-screen keyboard covers fixed bars in some browsers: lift the chat above it
     const v = window.visualViewport; v?.addEventListener('resize', () => { const up = Math.max(0, innerHeight - v.height - v.offsetTop); document.body.style.setProperty('--teclado', (v.scale > 1.05 ? 0 : up) + 'px'); }); }
@@ -638,7 +653,7 @@
   function hold(c, ms = 25000) { me.cup = c; share(); clearTimeout(cupT); cupT = setTimeout(() => { me.cup = null; share(); }, ms); }
   // Draughts: the two stools are the two sides of the table. The match itself lives in damas.js and travels in presence.j
   const STOOLS = ['ban1', 'ban2'].map(id => byId[id].seats[0]); let rivalId = null, rivalSaw, leftBoard = false;
-  const damas = Damas.criar({ divulgar: j => { match = j; share(); }, aoFechar: () => { leftBoard = true; $('palco').focus({ preventScroll: true }); } });
+  const damas = Damas.criar({ divulgar: j => { match = j; share(); }, aoFechar: () => { leftBoard = true; volta = null; if (!janela.contains(document.activeElement)) $('palco').focus({ preventScroll: true }); } });
   const rival = () => { const k = STOOLS.indexOf(me.seat); return k < 0 ? null : [...folk.values()].find(p => !p.mine && p.sitting === STOOLS[1 - k]) || null; };
   function playBoard(s) {
     const mine = STOOLS.includes(me.seat) ? me.seat : null, open = STOOLS.filter(q => !taken(q)); if (!mine && !open.length) return say('A mesa está cheia. Já, já é a sua vez!');
@@ -787,43 +802,62 @@
   const gap2 = (p, q) => Math.hypot(p.x - q.x, p.y - q.y);
 
   /* ---------- header ---------- */
+  Icone.poe(); document.querySelector('.damas .d-topo button').insertAdjacentHTML('beforebegin', '<button class="ic bconv" type="button" aria-label="Conversa" aria-expanded="false">' + Icone('conversa') + '</button>');
   trilha = Trilha.criar(); trilha.botao($('som'));
   $('bmic').onclick = toggleMic; micPaint();
   $('bplanta').onclick = () => panel('plan'); $('bmissoes').onclick = () => J.painel('Missões', missoes.painel());
   // what each person wants on the screen; arrows and gestures start on only where there is touch
-  const TELA = [['setas', 'Setinhas para andar', 'Segure o dedo ou o mouse e deslize de uma para outra', TOUCH], ['gestos', 'Botões de gestos', 'Dash, Soco, Joia, Salute, Sim, Não e Saudar', TOUCH], ['zoom', 'Aproximar e afastar', 'Os botões + e −', true], ['mapinha', 'Mini mapa', 'Você, as pessoas e as portas em volta', true], ['nomes', 'Nomes das pessoas', 'As plaquinhas em cima de cada um', true], ['filtro', 'Filtro da conversa', 'Esconde links, contatos e palavrões nas mensagens novas', true]], mostra = { ...Object.fromEntries(TELA.map(([k, , , v]) => [k, v])), ...store.get('tela', {}) };
+  const TELA = [['setas', 'Joystick para andar', 'Com ele ligado, tocar no chão não faz andar', TOUCH], ['gestos', 'Botões de gestos', 'Dash, Soco, Joia, Salute, Sim, Não e Saudar', TOUCH], ['zoom', 'Aproximar e afastar', 'Os botões + e −', true], ['mapinha', 'Mini mapa', 'Você, as pessoas e as portas em volta', true], ['nomes', 'Nomes das pessoas', 'As plaquinhas em cima de cada um', true], ['filtro', 'Filtro da conversa', 'Esconde links, contatos e palavrões nas mensagens novas', true]], mostra = { ...Object.fromEntries(TELA.map(([k, , , v]) => [k, v])), ...store.get('tela', {}) };
   const arruma = () => TELA.forEach(([k]) => { document.body.classList.toggle('com-' + k, !!mostra[k]); document.body.classList.toggle('sem-' + k, !mostra[k]); document.body.style.setProperty('--seta', { p: .8, m: 1, g: 1.4 }[mostra.tam] || 1); talkLog.filtro = !!mostra.filtro; }); arruma();
   $('bopcoes').onclick = () => {
     const el = document.createElement('div'); el.append(...TELA.map(([k, t, d]) => { const l = document.createElement('label'), s = document.createElement('span'), m = document.createElement('small'), i = document.createElement('input'); l.className = 'liga'; i.type = 'checkbox'; i.setAttribute('role', 'switch'); i.checked = !!mostra[k]; m.textContent = d; s.append(t, m); i.onchange = () => { mostra[k] = i.checked; store.set('tela', mostra); arruma(); }; l.append(s, i); return l; }));
     const escolha = (titulo, k, padrao, ops) => { const c = document.createElement('div'), t = document.createElement('span'); c.className = 'tam'; c.setAttribute('role', 'group'); c.setAttribute('aria-label', titulo); t.textContent = titulo; c.append(t, ...ops.map(([v, r]) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = r; b.setAttribute('aria-pressed', (mostra[k] || padrao) === v); b.onclick = () => { mostra[k] = v; store.set('tela', mostra); arruma(); c.querySelectorAll('button').forEach(o => o.setAttribute('aria-pressed', o === b)); }; return b; })); return c; };
-    el.children[0].after(escolha('Tamanho das setinhas', 'tam', 'm', [['p', 'Pequenas'], ['m', 'Médias'], ['g', 'Grandes']])); el.prepend(escolha('Velocidade ao andar', 'vel', 'n', [['n', 'Normal'], ['r', 'Rápida'], ['m', 'Muito rápida']]));
+    el.children[0].after(escolha('Tamanho do joystick', 'tam', 'm', [['p', 'Pequeno'], ['m', 'Médio'], ['g', 'Grande']])); el.prepend(escolha('Velocidade ao andar', 'vel', 'n', [['n', 'Normal'], ['r', 'Rápida'], ['m', 'Muito rápida']]));
     const p = document.createElement('p'); p.textContent = 'Vale só neste aparelho.'; el.append(p); J.painel('Opções', el);
   };
   // null follows the clock of the device; a number stays until the person changes it
   function setHora(h) { fixa = HORAS[h] ? h : null; store.set('periodo', fixa); hora = fixa ?? relogio(); pintaHora(); }
   setInterval(() => { if (fixa === null && hora !== relogio()) { hora = relogio(); pintaHora(); } }, 15000); document.addEventListener('visibilitychange', () => { if (!document.hidden && fixa === null && hora !== relogio()) { hora = relogio(); pintaHora(); } });
-  function pintaHora() { bakeDark(); const b = $('bnoite'); b.dataset.hora = hora; b.setAttribute('aria-label', 'Período do dia: ' + luz().nome + (fixa === null ? ', automático' : '')); document.body.dataset.hora = hora; }
+  function pintaHora() { bakeDark(); const b = $('bnoite'); b.innerHTML = Icone('hora' + hora); b.setAttribute('aria-label', 'Período do dia: ' + luz().nome + (fixa === null ? ', automático' : '')); document.body.dataset.hora = hora; }
   const horaItem = { id: 'hora', label: 'Período do dia' }; pintaHora();
   $('bnoite').onclick = e => { if (!menu.hidden && menu.dataset.de === 'hora') return closeMenu(); const r = $('bnoite').getBoundingClientRect(); use(horaItem, null, r.left - 6, r.bottom, !e.detail); };
   const ed = Editor.criar({ raiz: $('editor'), sortear: randomLook }), conta = Editor.conta();
   function who() { ed.abrir(me.look); $('apelido').value = me.name || $('apelido').value; $('erro').hidden = true; $('entrar').textContent = me.name ? 'Salvar' : 'Entrar na casa'; panel('eu'); if (!matchMedia('(pointer:coarse)').matches) $('apelido').focus(); }
   $('bvisual').onclick = who;
-  function become(n, look) { const first = !me.name; me.name = n; me.look = Avatar.clean({ ...look, name: n }); me.nm.textContent = n; me.nm.hidden = false; store.set('eu', { name: n, look: me.look }); $('bdigitar').hidden = !$('chat').hidden; $('gestos').hidden = $('setas').hidden = false; share(); return first; }
+  function become(n, look) { const first = !me.name; me.name = n; me.look = Avatar.clean({ ...look, name: n }); me.nm.textContent = n; me.nm.hidden = false; store.set('eu', { name: n, look: me.look }); document.body.classList.add('nomeada'); $('gestos').hidden = $('setas').hidden = false; share(); return first; }
   // closing the editor without a nickname used to leave the person invisible to everybody else
-  function semNome() { if (me.name || cover || $('p-eu').hidden) return; const n = text($('apelido').value, 16) || 'Visitante ' + (10 + Math.floor(Math.random() * 90)); become(n, ed.look()); say('Você entrou como ' + n + '. Para mudar o apelido, clique em Personagem.', 7000); }
+  function semNome() { if (me.name || cover || $('p-eu').hidden) return; const n = text($('apelido').value, 16) || 'Visitante ' + (10 + Math.floor(Math.random() * 90)); become(n, ed.look()); say('Você entrou como ' + n + '. Para mudar o apelido, clique no botão da carinha.', 7000); }
   $('p-eu').addEventListener('submit', async e => {
     e.preventDefault(); const n = text($('apelido').value, 16); $('erro').hidden = !!n; if (!n) return $('apelido').focus();
     const first = become(n, ed.look()); dlg.close(); $('palco').focus({ preventScroll: true });
-    if (first) say('Bem-vindo! Ande pelas setinhas ou tocando no chão, e toque nos objetos para usar.', 6000);
+    if (first) say('Bem-vindo! ' + (mostra.setas ? 'Ande pelo joystick' : 'Ande pelas setas do teclado ou clicando no chão') + ' e toque nos objetos para usar.', 6000);
     const kept = await conta.gravar(me.look); if (!first) say(kept ? 'Personagem salvo na sua conta.' : 'Personagem salvo só neste navegador.', 4000);
   });
-  // Typing opens with Enter or the button and closes with Enter again, sent or empty
-  function openChat(v) { if (!me.name) return; $('chat').hidden = !v; $('bdigitar').hidden = v; if (v) { held.clear(); tapUntil = 0; $('msg').focus(); } else { emojis(false); $('palco').focus({ preventScroll: true }); } }
-  $('gestos').hidden = $('setas').hidden = $('bmapinha').hidden = !me.name; $('bdigitar').hidden = !me.name; $('bdigitar').onclick = () => openChat(true); $('msg').addEventListener('keydown', e => { if (e.key === 'Escape') openChat(false); });
-  $('chat').addEventListener('submit', e => { e.preventDefault(); const s = text($('msg').value, 160); if (!s) return openChat(false); if (/^\/ *afk$/i.test(s)) { $('msg').value = ''; openChat(false); return afk(!me.afk); } if (me.afk) afk(false); if (!myPace()) return say('Calma! Espere uns segundinhos para mandar outra.'); msgs = [...msgs, { i: ++msgId, t: Date.now(), s }].slice(-3); talk(me, s, msgId, true); callDog(s); share(); $('msg').value = ''; openChat(false); });
+  // The conversation is one window, with the history and the typing line, and it opens over everything: scene, games and panels.
+  // Enter opens it to type and an empty Enter closes it. Opened by the button or over a game it stays after sending; otherwise it closes
+  let fica = false, volta = null, novas = 0; const noJogo = () => !!loose || damas.aberto, janela = $('conversa'), bconvs = () => document.querySelectorAll('.bconv');
+  const pintaConv = () => bconvs().forEach(b => { b.setAttribute('aria-expanded', !janela.hidden); b.setAttribute('aria-label', 'Conversa' + (novas ? ', ' + novas + (novas > 1 ? ' novas' : ' nova') : '')); if (novas) b.dataset.n = novas > 9 ? '9+' : novas; else delete b.dataset.n; });
+  const devolve = () => (volta?.isConnected && volta.offsetWidth ? volta : dlg.open ? $('fechar') : $('palco')).focus({ preventScroll: true });
+  // everything outside an open panel is frozen, so the window moves into it
+  function ancora() { const casa = dlg.open ? dlg : document.body; if (janela.parentElement === casa) return; const l = $('linhas'), foi = janela.contains(document.activeElement), s = l.scrollTop; casa.append(janela); l.scrollTop = s; if (foi) $('msg').focus(); }
+  function openChat(v, segura) {
+    if (!me.name) return; const at = document.activeElement;
+    if (v) {
+      if (janela.hidden) fica = false; fica ||= !!segura || noJogo() || dlg.open; if (!janela.contains(at)) volta = at?.closest('.bconv') || at === document.body ? noJogo() ? document.querySelector('.damas:not([hidden]) canvas,#qcorpo canvas') || $('quadro') : null : at;
+      if (noJogo()) dispatchEvent(new Event('blur')); // lets go of any key the game is holding
+      held.clear(); tapUntil = 0; ancora(); janela.hidden = false; novas = 0; $('linhas').scrollTop = 1e6; $('msg').focus();
+    } else { emojis(false); const foi = janela.contains(at); janela.hidden = true; if (foi || at === document.body || at?.closest('.bconv')) devolve(); }
+    pintaConv();
+  }
+  const enviado = () => { $('msg').value = ''; if (!fica) return openChat(false); emojis(false); noJogo() && !dlg.open && !TOUCH ? devolve() : $('msg').focus(); };
+  $('gestos').hidden = $('setas').hidden = $('bmapinha').hidden = !me.name; document.body.classList.toggle('nomeada', !!me.name);
+  janela.addEventListener('keydown', e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); openChat(false); } });
+  document.addEventListener('click', e => { if (e.target.closest?.('.bconv')) openChat(janela.hidden, true); }); $('xconversa').onclick = () => openChat(false);
+  // over a game Enter belongs to the conversation; Space still plays
+  addEventListener('keydown', e => { if (e.key !== 'Enter' || e.repeat || e.ctrlKey || e.metaKey || e.altKey || !noJogo() || dlg.open || !me.name || e.target.closest?.('button,input,textarea,select,a,label')) return; e.preventDefault(); e.stopImmediatePropagation(); openChat(true); }, true);
+  $('chat').addEventListener('submit', e => { e.preventDefault(); const s = text($('msg').value, 160); if (!s) return openChat(false); if (/^\/ *afk$/i.test(s)) { enviado(); return afk(!me.afk); } if (me.afk) afk(false); if (!myPace()) return say('Calma! Espere uns segundinhos para mandar outra.'); msgs = [...msgs, { i: ++msgId, t: Date.now(), s }].slice(-3); talk(me, s, msgId, true); callDog(s); share(); enviado(); });
   const emojis = v => { $('escolha').hidden = !v; $('bemoji').setAttribute('aria-expanded', v); }; $('bemoji').onclick = () => emojis($('escolha').hidden);
   '😀 😂 😊 😍 😎 🤔 😮 😢 😡 😴 🥳 🤯 👋 👍 👏 🙌 🙏 💪 ❤️ 🔥 🎉 ✨ ☕ 🍕'.split(' ').forEach(e => { const b = document.createElement('button'); b.type = 'button'; b.textContent = e; b.onclick = () => { const m = $('msg'); if (m.value.length + e.length <= 160) m.setRangeText(e, m.selectionStart, m.selectionEnd, 'end'); m.focus(); }; $('escolha').append(b); });
-  $('bconversa').onclick = $('xconversa').onclick = () => { const o = $('conversa').hidden; $('conversa').hidden = !o; $('bconversa').setAttribute('aria-expanded', o); $('linhas').scrollTop = 1e6; };
   // The account copy follows the person to other browsers; whatever they did meanwhile here wins
   (async () => {
     const was = me.look, idle = () => me.look === was && !ed.mexeu() && (me.name ? !dlg.open : !$('apelido').value), kept = await conta.ler();
@@ -989,7 +1023,7 @@
     quadro(t, el, { aoFechar, aoTeclar } = {}) {
       J.fechaQuadro(); const q = $('quadro'); $('qtitulo').textContent = t; $('qcorpo').replaceChildren(el); q.hidden = false; loose = { aoFechar, aoTeclar }; held.clear(); if (climbing === false) climbing = 'lugar'; q.focus({ preventScroll: true }); return () => J.fechaQuadro();
     },
-    fechaQuadro() { if (!loose) return; const f = loose.aoFechar; loose = null; $('quadro').hidden = true; $('qcorpo').replaceChildren(); if (climbing === 'lugar') climbing = false; $('palco').focus({ preventScroll: true }); f?.(); },
+    fechaQuadro() { if (!loose) return; const f = loose.aoFechar; loose = null; $('quadro').hidden = true; $('qcorpo').replaceChildren(); if (climbing === 'lugar') climbing = false; volta = null; if (!janela.contains(document.activeElement)) $('palco').focus({ preventScroll: true }); f?.(); },
     anuncia: t => { news = [text(t, 80), Date.now()]; bubble(me, news[0], 4500); share(); },
     aoVivo: () => !!live && state === 'on',
     divulga: d => { const s = JSON.stringify(d ?? null); if (s.length > 700) throw Error('divulga: no máximo 700 letras'); if (s === shared) return; shared = s; mineNow = d ?? null; share(); },
@@ -1014,7 +1048,7 @@
     }
   };
   missoes = Missoes.criar({ lembra: (k, d) => store.get(k, d), guarda: (k, v) => store.set(k, v), ganha: (n, t) => J.ganha(n, t), diz: t => say(t, 6000), toca: (f, d, em) => J.bip(f, d, 'triangle', .06, em), fala: (p, t) => { talkTo(p, t, 8000); say(p.name + ': ' + t, 8000); marcas(); }, calmo: calm }); const marcas = () => npcs.forEach(p => { const s = missoes.sinal(p.npc.id); if (s) p.nm.dataset.sinal = s; else delete p.nm.dataset.sinal; }); marcas(); setInterval(marcas, 1000);
-  purseLine(); $('qfechar').onclick = () => J.fechaQuadro();
+  purseLine(); $('quadro').addEventListener('pointerdown', () => { if (me.afk) afk(false); }); $('qfechar').onclick = () => J.fechaQuadro();
 
   /* ---------- little map: the whole world, same directions as the screen ---------- */
   const mini = $('mapinha');
@@ -1051,7 +1085,7 @@
     };
     const entra = r => {
       if (!cover) return; cancelAnimationFrame(raf); cover = false; document.body.classList.remove('capa'); $('capa').hidden = true; rest.forEach(e => { e.inert = false; }); $('palco').focus({ preventScroll: true }); share(); done();
-      if (r === 'sim') say('Microfone liberado e desligado. Para falar, clique em Microfone.', 6000); else if (r === 'bloqueado' && toque) say('Sem microfone neste aplicativo.', 6000);
+      if (r === 'sim') say('Microfone liberado e desligado. Para falar, clique no botão do microfone.', 6000); else if (r === 'bloqueado' && toque) say('Sem microfone neste aplicativo.', 6000);
     };
     const aviso = $('avisomic'), voltou = store.get('mic', 0) === 1 && Date.now() - store.get('mic.pediu', 0) < 60000;
     aviso.textContent = voltou ? 'Falta só um passo: clique em Entrar e permita o microfone no navegador também.' : toque && !SITE ? 'Para falar com voz, abra pelo navegador do celular e permita o microfone ao entrar. O aplicativo do Claude não libera.' : 'Ao entrar, vamos pedir para usar o microfone. Ele começa desligado.';

@@ -5,7 +5,7 @@
    Caminhada: pose = Avatar.walkPose(d, look), com d = distância andada na tela em pixels do sprite. Há um desenho por
    pixel andado, então o pé apoiado fica parado no chão. Avatar.stride(look) é a distância de um ciclo (dois passos);
    Avatar.STRIDE é a do adulto. "w0" a "w7" ainda funcionam, com menos quadros.
-   gesture: "joia" (polegar para cima) ou "highfive" (braço erguido) ou "canta" (microfone na boca) ou "continencia" (mão na testa) ou "soco" e "guarda" (luva de boxe esticada e recolhida) ou "baixo", "viraE" e "viraD" (a cabeça, para dizer sim e não) ou "dorme" (olhos fechados), junto com stand, sit ou caminhada. Como pose também valem.
+   gesture: "joia" (polegar para cima) ou "highfive" (braço erguido) ou "canta" (microfone na boca) ou "continencia" (mão na testa) ou "soco" e "guarda" (luva de boxe esticada e recolhida) ou "baixo", "viraE" e "viraD" (a cabeça, para dizer sim e não) ou "dorme" (olhos fechados, cabeça para trás e baba, que cresce com breath), junto com stand, sit ou caminhada. Como pose também valem.
    Avatar.hand(look, dir, gesture, pose, breath) dá a posição da mão em relação ao ponto do chão, em pixels do sprite.
    breath: 0, 1 ou 2, respiração em "stand" e "sit"; use Avatar.breathe(ms, seed), seed de 0 a 1 para cada pessoa.
    pose "lie": dormindo, sem óculos nem chapéu, com a cabeça para cima e à direita na tela, como as camas da casa. (x, y) = meio
@@ -311,7 +311,7 @@
     }
     const eye = (x, lens) => {
       if (sign === 'abraco' && !lens) { const c = front ? (x < 12 ? 8 : 15) : 15; px(c, 13, INK); px(c - 1, 14, INK); px(c + 1, 14, INK); return; } // happy closed eyes
-      if (pose === 'lie' || sign === 'beijo' || sign === 'abraco' || sign === 'dorme' && !lens) { const w = baby ? 3 : 2; R(14, x, x + w - 1, INK); px(x < 12 ? x - 1 : x + w, 13, dk(S, .4)); return; } // asleep: closed lids
+      if (pose === 'lie' || sign === 'beijo' || sign === 'abraco' || sign === 'dorme') { const w = baby ? 3 : 2; R(14, x, x + w - 1, INK); px(x < 12 ? x - 1 : x + w, 13, dk(S, .4)); return; } // asleep: closed lids
       const almond = L.eyes === 'asiatico', w = baby && !lens ? 3 : 2, right = x > 12; // which way the outer corner points
       (almond ? ALMOND : EYE)[lens && baby ? 'pequena' : L.age].forEach((row, j) => [...row].forEach((c, i) => {
         if (c === '.' || lens && (c === 'l' || j > 2 || almond && !i)) return;
@@ -520,6 +520,12 @@
     const put = (x, y, c) => { if (c && x >= 0 && y >= 0 && x < W && y < H) out[y * W + x] = c; };
     CHIN = 17 + hy; // last row of the head
     const headLayer = q => { for (let j = 0; j < GH; j++) for (let i = 0; i < GW; i++) put(i + hx, j + hy, q[j * GW + i]); };
+    // asleep: the head falls back. Rows lean away from the face and the columns in front go up, so it turns without breaking the drawing
+    if (sign === 'dorme' && pose !== 'lie' && !baby) {
+      const nap = q => { const o = new Array(GW * GH).fill(null); for (let j = 0; j < GH; j++) for (let i = 0; i < GW; i++) { const x = i + Math.round((17 - j) * .3), y = j + Math.round((x - 9) * .22); if (x >= 0 && x < GW && y >= 0 && y < GH) o[j * GW + i] = q[y * GW + x]; } return o; };
+      if (!back) { const m = front ? 13 : side ? 17 : 15, q = G[2], D = (x, y, c) => { q[y * GW + x] = c; }; D(m - 1, 16, '#5a1f2b'); D(m, 16, '#5a1f2b'); D(m, 17, '#8fd4f5'); if (breath) D(m, 18, '#8fd4f5'); if (breath === 2) D(m, 19, '#d9f3ff'); }
+      G[0] = nap(G[0]); G[2] = nap(G[2]);
+    }
     headLayer(G[0]);
     if (K && back) heldBaby();
     const body = (q, r, y, u, dx = 0) => u.forEach((c, i) => put(AX - u.indexOf(12) + i + dx, y, q[r * GW + c]));
@@ -800,7 +806,7 @@
     dir = DIRS.includes(dir) ? dir : 'se';
     breath = breath === 1 || breath === 2 ? breath : 0;
     if (SIGNS.includes(pose)) { gesture = pose; pose = 'stand'; }
-    if (!SIGNS.includes(gesture) || L.age === 'bebe' || ARMS[gesture] && (!['s', 'n'].includes(dir) || pose === 'sit')) gesture = '';
+    if (!SIGNS.includes(gesture) || L.age === 'bebe' && gesture !== 'dorme' || ARMS[gesture] && (!['s', 'n'].includes(dir) || pose === 'sit')) gesture = '';
     pose = { walk1: 'w0', walk2: 'w4' }[pose] || pose;
     if (/^w[0-7]$/.test(pose)) pose = 'p' + pose[1] * FRAMES / 8;
     if (L.age === 'bebe') { if (/^d[0-3]$/.test(pose)) pose = 'p' + pose[1] * FRAMES / 4; if (pose[0] === 'p') pose = 'p' + Math.floor(pose.slice(1) * 8 / FRAMES) * FRAMES / 8; }
