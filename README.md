@@ -4,6 +4,12 @@ Jogo em pixel art no navegador, no estilo Habbo: uma casa para andar, sentar, do
 
 Tudo é HTML, canvas e JavaScript puro. Não há dependências nem etapa de build.
 
+## O mapa
+
+![A ilha do tamoAI vista de cima: montanhas de neve no norte, a cidade no meio e a praia no sul](casa/mapa.webp)
+
+A cidade é uma ilha só, e dá para atravessá-la a pé. No norte ficam as montanhas e a Vila de Natal; no meio, a casa, a pracinha, as lojas, o lago, o bosque e o camping; no sul, o parque, o zoológico e a praia. A imagem é tirada do próprio jogo.
+
 ## Pastas
 
 - `casa/`: o jogo. `casa.js` tem o mapa e os móveis, `jogo.js` o movimento, os menus e as ações, `bairro.js` a rua e a biblioteca, `cidade.js` as ruas e as fachadas, `terras.js` a ilha que junta tudo, `mapa.webp` a imagem do mapa, tirada do próprio jogo, `avatar.js` os bonecos, `lani.js` a cachorra, `editor.js` a tela de personagem, `trilha.js` e `caixa.js` a música, `conversa.js` o chat, `ponte.js` o caminho reserva para jogar junto, `voz.js` a voz por proximidade, `segura.js` o filtro do chat e a conferência do que chega de outras pessoas, `missoes.js` as missões, `guia.js` o que o oráculo da pracinha sabe sobre o jogo.
