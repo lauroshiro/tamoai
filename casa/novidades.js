@@ -5,6 +5,7 @@
    Novidades.tem(vista) -> há algo mais novo que ela? */
 const Novidades = (() => {
   const LISTA = [
+    ['3.1.4', '24/12', 'Ver antes de construir', ['Em “Minha casa”, o botão “Ver como vai ficar” mostra a casa pronta antes da obra.', 'As cores de dentro agora aparecem em uma sala de amostra.']],
     ['3.1.3', '24/12', 'Placa que responde', ['A placa da sua casa abre o menu certo: obra, fachada, planta e jardim.', 'Ajuste no desenho do chão, que às vezes aparecia em faixas trocadas no iPad e no iPhone.']],
     ['3.1.2', '24/12', 'Moderna de luxo', ['Modelo novo em “Mudar a fachada”, no lugar do Navio: painel de madeira, laje preta com luz embutida, garagem coberta e pergolado.', 'Dá para usar só uma parte: a garagem, a laje e o ripado também se escolhem sozinhos.', 'Nos painéis da casa, a imagem fica parada e só as opções deslizam.']],
     ['3.1.1', '24/12', 'Fachada do seu jeito', ['Em “Minha casa”, toque em “Mudar a fachada”: porta em qualquer lugar, janelas onde você quiser e quatro modelos de cada.', 'Tijolinho, madeira ou base de pedra; marquise, toldo ou varandinha; flores, chaminé e um telhado novo, de quatro águas.', 'Seis fachadas prontas para começar: Clássica, Moderna, Chalé, Tijolinho, Praia e Navio.', 'Saiu o letreiro da casa da Rua dos Bordos: agora ela é só a casa da família.']],
