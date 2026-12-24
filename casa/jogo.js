@@ -104,7 +104,7 @@
   const same = (a, b) => !!a && a.x === b.x && a.y === b.y, taken = s => npcs.some(p => same(p.seat, s)) || [...folk.values()].some(p => !p.mine && (same(p.seat, s) || same(p.sitting, s))), crowded = (x, y) => [...folk.values()].some(p => !p.mine && p.goal && p.goal[0] === x && p.goal[1] === y);
   const swings = Casa.ITEMS.filter(i => i.swing), swingOf = s => { for (const i of swings) { const k = i.seats.indexOf(s); if (k >= 0) return [i, k]; } return null; };
   const THRONES = new Set(Casa.ITEMS.filter(i => i.label === 'Vaso').flatMap(i => i.seats));
-  const VERSAO = '2.4.1'; // goes up with every update of the game
+  const VERSAO = '2.5'; // goes up with every update of the game
   let mark = null, climbing = false, cover = false;
   // A new order in mid step finishes the step first, so nobody slides back to the last tile
   const heading = p => p.route.length && !p.seat ? [Math.sign(p.route[0][0] - p.x), Math.sign(p.route[0][1] - p.y)] : [0, 0];
@@ -399,6 +399,14 @@
 
   /* ---------- panels ---------- */
   const dlg = $('painel');
+  // what changed: 'viu' is the last version this device was told about; somebody who never played has nothing to catch up on
+  const vista = store.get('viu', '') || (store.get('eu', null) ? '' : VERSAO); let temNova = Novidades.tem(vista); if (!temNova) store.set('viu', VERSAO);
+  const viNovidades = () => { temNova = false; store.set('viu', VERSAO); $('novidade').hidden = true; };
+  function veNovidades(aoFechar) { viNovidades(); J.painel('O que há de novo', Novidades.painel(vista), { aoFechar }); }
+  function avisaNovidades() {
+    if (!temNova) return; $('novidade').hidden = false; $('novtexto').textContent = 'O jogo mudou! Versão ' + VERSAO + ': ' + Novidades.LISTA[0][2] + '.';
+    $('novver').onclick = () => veNovidades(); $('novfecha').onclick = viNovidades; setTimeout(() => { if (!$('novidade').hidden) viNovidades(); }, 30000);
+  }
   function panel(k) {
     const T = { notes: 'Bloco de notas', plan: 'Mapa', eu: 'Seu personagem', livro: '', onibus: 'Para onde vamos?', online: 'Quem está online', lugar: '' }[k]; if (k === 'onibus') busList(); if (k === 'online') peopleList(); $('ptitulo').textContent = T; dlg.classList.toggle('eu', k === 'eu'); ['notes', 'plan', 'eu', 'livro', 'onibus', 'online', 'lugar'].forEach(q => { $('p-' + q).hidden = q !== k; });
     if (k === 'notes') { on.mesaE = true; $('notas').value = store.get('notas', ''); } if (!dlg.open) dlg.showModal(); ancora(); dlg.classList.toggle('largo', k === 'plan'); if (k === 'plan') { planOf = 'mundo'; abrePlano(); } if (k === 'notes') $('notas').focus();
@@ -824,7 +832,7 @@
     const el = document.createElement('div'); el.append(...TELA.map(([k, t, d]) => { const l = document.createElement('label'), s = document.createElement('span'), m = document.createElement('small'), i = document.createElement('input'); l.className = 'liga'; i.type = 'checkbox'; i.setAttribute('role', 'switch'); i.checked = !!mostra[k]; m.textContent = d; s.append(t, m); i.onchange = () => { mostra[k] = i.checked; store.set('tela', mostra); arruma(); }; l.append(s, i); return l; }));
     const escolha = (titulo, k, padrao, ops) => { const c = document.createElement('div'), t = document.createElement('span'); c.className = 'tam'; c.setAttribute('role', 'group'); c.setAttribute('aria-label', titulo); t.textContent = titulo; c.append(t, ...ops.map(([v, r]) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = r; b.setAttribute('aria-pressed', (mostra[k] || padrao) === v); b.onclick = () => { mostra[k] = v; store.set('tela', mostra); arruma(); c.querySelectorAll('button').forEach(o => o.setAttribute('aria-pressed', o === b)); }; return b; })); return c; };
     el.children[0].after(escolha('Lado do joystick', 'lado', 'e', [['e', 'Esquerda'], ['d', 'Direita']])); el.children[0].after(escolha('Tamanho do joystick', 'tam', 'm', [['p', 'Pequeno'], ['m', 'Médio'], ['g', 'Grande']])); el.prepend(escolha('Velocidade ao andar', 'vel', 'n', [['n', 'Normal'], ['r', 'Rápida'], ['m', 'Muito rápida']]));
-    const p = document.createElement('p'); p.textContent = 'Vale só neste aparelho.'; el.append(p); if (window.claude?.conta) { const b = document.createElement('button'); b.type = 'button'; b.style.marginTop = '10px'; b.textContent = window.claude.conta.nome ? 'Sua conta: ' + window.claude.conta.nome : 'Entrar ou criar conta'; b.onclick = () => window.claude.conta.abre(); el.append(b); } J.painel('Opções', el);
+    const p = document.createElement('p'); p.textContent = 'Vale só neste aparelho.'; el.append(p); if (window.claude?.conta) { const b = document.createElement('button'); b.type = 'button'; b.style.marginTop = '10px'; b.textContent = window.claude.conta.nome ? 'Sua conta: ' + window.claude.conta.nome : 'Entrar ou criar conta'; b.onclick = () => window.claude.conta.abre(); el.append(b); } { const b = document.createElement('button'); b.type = 'button'; b.style.cssText = 'margin:10px 8px 0 0'; b.textContent = 'Versão ' + VERSAO + ': o que há de novo'; b.onclick = () => veNovidades(); el.append(b); } J.painel('Opções', el);
   };
   // null follows the clock of the device; a number stays until the person changes it
   function setHora(h) { fixa = HORAS[h] ? h : null; store.set('periodo', fixa); hora = fixa ?? relogio(); pintaHora(); }
@@ -1088,7 +1096,7 @@
     $('quemta').textContent = names.length ? 'Na casa agora: ' + names.join(', ') + '.' + mais : state === 'wait' ? 'Vendo quem está na casa…' : state === 'on' ? 'Ninguém na casa ainda. Você abre a porta!' + mais : 'Sem conexão ao vivo agora. Dá para entrar mesmo assim.';
   }
   function openCover(done) {
-    cover = true; document.body.classList.add('capa'); $('capa').hidden = false; $('versao').textContent = 'versão ' + VERSAO; const rest = [...document.body.children].filter(e => e.id !== 'capa' && e.tagName !== 'SCRIPT'); rest.forEach(e => { e.inert = true; });
+    cover = true; document.body.classList.add('capa'); $('capa').hidden = false; const novo = $('versao'); novo.textContent = 'Versão ' + VERSAO + ': o que há de novo'; novo.classList.toggle('nova', !!temNova); novo.onclick = () => { dlg.inert = false; veNovidades(() => { if (cover) { dlg.inert = true; $('capa').inert = false; novo.classList.remove('nova'); novo.focus(); } }); }; const rest = [...document.body.children].filter(e => e.id !== 'capa' && e.tagName !== 'SCRIPT'); rest.forEach(e => { e.inert = true; });
     const q = $('turma').getContext('2d'), cast = Editor.familia().map(l => Avatar.clean(l)); let raf = 0;
     const paint = t => {
       if (window.Alfa?.aberto) { raf = requestAnimationFrame(paint); return; }
@@ -1127,7 +1135,7 @@
     const goTo = Lugares.LISTA.find(l => l.id === new URLSearchParams(location.search).get('lugar')), far = Number.isInteger(d?.x) ? Casa.isle(d.x) : goTo ? goTo.n : 0; if (far > 3 && await prontifica(far)) {  adopt(far); if (goTo) { const e = Casa.PLACES[far].entrada; d = { x: e[0] + far * UP, y: e[1] }; } }
     const volta = !Number.isInteger(d?.x) && !goTo && me.name && await antes(); if (volta) { [me.x, me.y] = [me.tx, me.ty] = volta; }
     else if (d && Number.isInteger(d.x) && Casa.free(d.x, d.y)) { me.x = me.tx = d.x; me.y = me.ty = d.y; on = { ...d.on, vitrola: false }; bakeDark(); } else { const spots = [[24, 11], [23, 12], [24, 13], [26, 11], [22, 13], [16, 11], [17, 10]]; [me.x, me.y] = [me.tx, me.ty] = pick(spots); }
-    zoom = store.get('zoom', 0) || (innerWidth < 560 ? 2 : Math.max(2, Math.min(4, Math.round(Math.min(innerWidth / 420, innerHeight / 290))))); fit(); if (d?.msg) $('msg').value = d.msg; requestAnimationFrame(loop); connect(); lugar()?.chegou?.(J); [0, 1].forEach(n => setTimeout(() => sheet(n), 600 + n * 500)); if (d && Number.isInteger(d.x)) { if (!me.name) who(); } else openCover(() => me.name ? say('Que bom te ver de novo!') : who());
+    zoom = store.get('zoom', 0) || (innerWidth < 560 ? 2 : Math.max(2, Math.min(4, Math.round(Math.min(innerWidth / 420, innerHeight / 290))))); fit(); if (d?.msg) $('msg').value = d.msg; requestAnimationFrame(loop); connect(); lugar()?.chegou?.(J); [0, 1].forEach(n => setTimeout(() => sheet(n), 600 + n * 500)); if (d && Number.isInteger(d.x)) { if (!me.name) who(); } else openCover(() => { if (me.name) { say('Que bom te ver de novo!'); avisaNovidades(); } else who(); });
   };
   window.claude?.hot?.snapshot?.(() => ({ x: me.tx, y: me.ty, on, msg: $('msg').value })); window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
   window.__casa = { get trilha() { return trilha; }, J, adopt, ride, byId, hora: setHora, damas, me, dog, dogOptions, sendDog, folk, share, voz, listeners, npcs, npcOptions, world, on: () => on, options: id => options(byId[id]), disc, go, cam: () => cam, zoom: () => zoom, get nodes() { return porIlha.flat(); }, feitas, sheets, trecho, prontifica, teleporta, noMundo, parteDe, elosDe, entre };

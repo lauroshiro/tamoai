@@ -1,0 +1,35 @@
+/* As novidades de cada versão, em linguagem de quem joga.
+   A primeira da LISTA é sempre a versão no ar (VERSAO em jogo.js): toda atualização ganha a sua entrada aqui.
+   Novidades.painel(vista) -> elemento; vista é a última versão que a pessoa já viu, para marcar o que é novo.
+   Novidades.tem(vista) -> há algo mais novo que ela? */
+const Novidades = (() => {
+  const LISTA = [
+    ['2.5', '24/12', 'Registro de novidades', ['Este registro! Toque no número da versão, na tela de início ou em Opções, para ver o que mudou.', 'Quando o jogo ganha versão nova, aparece um aviso depois que você entra.']],
+    ['2.4.1', '24/12', 'Cobrinha retrô', ['A cobrinha voltou aos quadradinhos, andando de casa em casa.']],
+    ['2.4', '24/12', 'O que está na sua mão', ['Tecla I (ou o botão no celular): um toque dá um golinho ou uma mordida, segurar acaba com tudo.', 'Copo vazio? O I joga a embalagem fora. Mire na lixeira!', 'Bebês, crianças, adolescentes, adultos e idosos bebem e comem cada um do seu jeito.', 'Cobrinha no celular é só deslizar o dedo, e ela atravessa as paredes.', 'Em Opções, escolha de que lado fica o joystick.']],
+    ['2.3', '24/12', 'Seus dados', ['Tempo de jogo, metros andados, comidas, bolinhas e até cocôs: tudo contado.', 'Placar contra o computador e contra pessoas, e 54 medalhas para ganhar.', 'Você volta ao mesmo lugar onde parou.']],
+    ['2.2', '24/12', 'Joystick e conversa', ['Joystick no celular e botões menores, só com ícone.', 'A conversa aparece por cima de tudo, até no meio de um jogo.', 'Digite /afk e seu personagem dorme, com direito a baba.', 'Dá para jogar a bolinha da Lani sentado.', 'No site, você pode criar uma conta com PIN para levar seu personagem a outro aparelho.']],
+    ['2.1', '24/12', 'Sinuca e voz', ['Mesa de sinuca no boliche e na sala de jogos.', 'O boliche começa com um clique na pista.', 'A voz chega a todos os convidados, com ondas em cima de quem fala.', 'O visual novo, ainda em teste, abre pela tela de início.']],
+    ['2.0', '23/12', 'Uma ilha só', ['A cidade inteira virou uma ilha: praia ao sul, montanhas e neve ao norte, tudo a pé.', 'O mapa do mundo leva você direto para qualquer lugar.']],
+    ['1.6', '23/12', 'Zoológico imenso', ['Muito mais bichos, um trenzinho e um caderno para anotar quem você já viu.']],
+    ['1.5', '23/12', 'Bosque e missões', ['Bosque com casa na árvore, que só abre com senha.', 'Missões dos moradores e catedral reformada.', 'Criaturas raras na pescaria.']],
+    ['1.3', '23/12', 'Cidade a pé', ['Caminhe da casa até os lugares, sem depender do ônibus.']],
+    ['1.2', '23/12', 'Oráculo e mini mapa', ['Um oráculo na pracinha responde suas dúvidas sobre o jogo.', 'Mini mapa no canto da tela e fogueira nos fundos da casa.']],
+    ['1.1', '23/12', 'Gestos', ['Continência, soco, sim, não e um cumprimento diferente para cada dupla.', 'Tela de Opções e filtro na conversa.']],
+    ['0.99', '23/12', 'Os 21 lugares', ['Cinema, karaokê, balada, boliche, kart, estádio, lago, museu, restaurantes e muito mais.']],
+    ['0.1', '23/12', 'O começo', ['Uma casa, uma família, um toca-discos e a Lani, a golden retriever.']],
+  ];
+  const novas = vista => { const i = LISTA.findIndex(l => l[0] === vista); return i < 0 ? 1 : i; };
+  const cria = (t, texto, cls) => { const e = document.createElement(t); if (texto) e.textContent = texto; if (cls) e.className = cls; return e; };
+  return {
+    LISTA, tem: vista => novas(vista) > 0,
+    painel(vista) {
+      const el = cria('div', '', 'novidades'), n = novas(vista);
+      LISTA.forEach(([v, dia, titulo, itens], i) => {
+        const d = cria('details'), s = cria('summary'), ul = cria('ul'); d.open = i < Math.max(3, Math.min(n, 5));
+        s.append(cria('b', v), cria('span', titulo)); if (i < n) s.append(cria('i', 'Novo')); s.append(cria('time', dia));
+        ul.append(...itens.map(t => cria('li', t))); d.append(s, ul); el.append(d);
+      }); return el;
+    },
+  };
+})();
