@@ -22,7 +22,9 @@
   const limpa = p => Object.fromEntries(Object.entries(p).filter(([, v]) => v !== null));
   // WhatsUp: as conversas privadas são da conta. A aba se liga a ela a cada conexão, e o servidor só entrega a quem é do grupo
   const zapOuve = new Set(); let zapLigada = '';
-  async function zapLiga() { zapLigada = ''; if (!sessao || parou || !ligado) return; const s = sessao; try { zapLigada = (await pede({ k: 'zc', s })).v || ''; } catch { return; } zapOuve.forEach(f => f('liga')); }
+  async function zapLiga() { zapLigada = ''; if (!sessao || parou || !ligado) return; const s = sessao; try { zapLigada = (await pede({ k: 'zc', s })).v || ''; } catch { return; } zapOuve.forEach(f => f('liga')); xadrezOuve.forEach(f => f('liga')); }
+  // xadrez: os pedidos ao juiz do servidor (site/xadrez-juiz.js), que confere a partida e calcula o rating
+  const xadrezOuve = new Set(), xadrez = { conta: () => zapLigada, ouve(f) { xadrezOuve.add(f); if (zapLigada) queueMicrotask(() => f('liga')); }, async pede(f, o = {}) { try { return await pede({ k: 'x', f, o }); } catch (e) { return { erro: e.code || 'unavailable' }; } } };
   const zap = { get nome() { return zapLigada; }, ouve(f) { zapOuve.add(f); if (zapLigada) queueMicrotask(() => f('liga')); }, async pede(f, o = {}) { try { return await pede({ k: 'z', ...o, f }); } catch (e) { return { erro: e.code || 'unavailable', quem: e.quem }; } } };
   const CHEGA = {
     ola(m) {
@@ -32,7 +34,7 @@
     p(m) { const v = outros.get(m.d), o = outro(m.d, m.a || v?.by, limpa(m.t || !v ? m.p : { ...v.presence, ...m.p })); outros.set(m.d, o); avisa(v ? { updated: [o] } : { joined: [o] }); },
     sai(m) { const v = outros.get(m.d); if (v) { outros.delete(m.d); avisa({ left: [v] }); } },
     e(m) { canais.get(m.c)?.forEach(c => c.f.get(m.t)?.({ peer: m.d, sameTab: false, topic: m.t, data: m.v })); },
-    r(m) { const p = pedidos.get(m.n); pedidos.delete(m.n); if (p) m.erro ? p[1](Object.assign(erro(m.erro), { quem: m.quem })) : p[0](m); }, bd(m) { colecoes.get(m.c)?.muda(m.d, m.v); }, rep() { envia(true); }, zm(m) { zapOuve.forEach(f => f('recado', m)); }, zg() { zapOuve.forEach(f => f('grupos')); }
+    r(m) { const p = pedidos.get(m.n); pedidos.delete(m.n); if (p) m.erro ? p[1](Object.assign(erro(m.erro), { quem: m.quem })) : p[0](m); }, bd(m) { colecoes.get(m.c)?.muda(m.d, m.v); }, rep() { envia(true); }, zm(m) { zapOuve.forEach(f => f('recado', m)); }, zg() { zapOuve.forEach(f => f('grupos')); }, xm(m) { xadrezOuve.forEach(f => f('xadrez', m)); }
   };
   function abre() {
     const w = ws = new WebSocket(location.origin.replace(/^http/, 'ws') + '/ao-vivo/sala', ['tamo', guarda.get('passe') || 'x']); let ouvi = performance.now();
@@ -165,5 +167,5 @@
   }
   versaoNova(); setInterval(versaoNova, 3e5); document.addEventListener('visibilitychange', versaoNova);
 
-  window.claude = { site: true, conta: { get nome() { return sessao ? nomeConta : ''; }, get parou() { return parou; }, get alfa() { return alfa; }, zap, abre: () => folhaConta(sessao ? 'menu' : 'escolha') }, async use(q) { if (q !== 'room' && q !== 'db' || !await site) return null; await primeira; return q === 'room' ? room : { collection: colecao }; } };
+  window.claude = { site: true, conta: { get nome() { return sessao ? nomeConta : ''; }, get parou() { return parou; }, get alfa() { return alfa; }, zap, xadrez, abre: () => folhaConta(sessao ? 'menu' : 'escolha') }, async use(q) { if (q !== 'room' && q !== 'db' || !await site) return null; await primeira; return q === 'room' ? room : { collection: colecao }; } };
 })();

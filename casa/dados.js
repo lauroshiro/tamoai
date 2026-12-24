@@ -5,7 +5,7 @@
 const Dados = (() => {
   const num = (v, d = 0) => Number.isFinite(v) && v >= 0 ? v : d, br = (v, c) => v.toLocaleString('pt-BR', { maximumFractionDigits: Number.isInteger(c) ? c : 0 }), um = (n, a, b) => `${br(n, n < 10 ? 1 : 0)} ${n >= 2 || n === 0 ? b : a}`;
   const METRO = .5; // cada casa do chão mede meio metro
-  const JOGOS = { damas: 'Damas', sinuca: 'Sinuca', boliche: 'Boliche', estadio: 'Gol a gol', kart: 'Kart', hoquei: 'Hóquei de mesa' };
+  const JOGOS = { damas: 'Damas', xadrez: 'Xadrez', sinuca: 'Sinuca', boliche: 'Boliche', estadio: 'Gol a gol', kart: 'Kart', hoquei: 'Hóquei de mesa' };
   // what each kind of food counts as
   const COMIDA = { picole: 'sorvete', bolo: 'doce', biscoito: 'doce', algodao: 'doce', maca: 'doce', marshmallow: 'doce', paodequeijo: 'pao', temaki: 'japa', peixe: 'japa', nuggets: 'batata' }, COMES = ['hamburguer', 'pizza', 'batata', 'sorvete', 'doce', 'pao', 'pipoca', 'japa'], BEBES = ['suco', 'refri', 'cafe', 'chocolate', 'milkshake', 'coco', 'agua'];
   const tempo = s => { s = Math.floor(s); const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60; return h ? `${br(h)} h${m ? ` ${m} min` : ''}` : m ? `${m} min${s % 60 ? ` ${s % 60} s` : ''}` : `${s} s`; }, dist = m => m >= 1000 ? br(m / 1000, 2) + ' km' : br(m) + ' m';

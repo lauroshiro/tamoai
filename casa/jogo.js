@@ -104,7 +104,7 @@
   const same = (a, b) => !!a && a.x === b.x && a.y === b.y, taken = s => npcs.some(p => same(p.seat, s)) || [...folk.values()].some(p => !p.mine && (same(p.seat, s) || same(p.sitting, s))), crowded = (x, y) => [...folk.values()].some(p => !p.mine && p.goal && p.goal[0] === x && p.goal[1] === y);
   const swings = Casa.ITEMS.filter(i => i.swing), swingOf = s => { for (const i of swings) { const k = i.seats.indexOf(s); if (k >= 0) return [i, k]; } return null; };
   const THRONES = new Set(Casa.ITEMS.filter(i => i.label === 'Vaso').flatMap(i => i.seats));
-  const VERSAO = '2.7.1'; // goes up with every update of the game
+  const VERSAO = '2.8'; // goes up with every update of the game
   let mark = null, climbing = false, cover = false;
   // A new order in mid step finishes the step first, so nobody slides back to the last tile
   const heading = p => p.route.length && !p.seat ? [Math.sign(p.route[0][0] - p.x), Math.sign(p.route[0][1] - p.y)] : [0, 0];
@@ -148,7 +148,7 @@
     if (it.id === 'bolaCristal') return npcOptions(npcs.find(p => p.id === 'm-haiku')); if (it.who) return npcOptions(it.who); if (it.id === 'hora') return [['Automático (relógio)', () => setHora(null), fixa === null], ...HORAS.map((h, i) => [h.nome, () => setHora(i), i === fixa])];
     const mine = J.opcoes(it, p); if (mine) return mine;
     if (it.sleep) { const open = l => { const f = l.filter(s => !taken(s)); return f.length ? f : l; }; return [['Deitar', () => sit(nearest(open(it.lie), p || me), () => say('Zzz…', 5000))], ['Sentar na cama', () => sit(nearest(open(it.seats), p || me))]]; }
-    if (it.seats && it.board) return [['Jogar damas', () => playBoard(it.seats[0])], ['Sentar', () => sit(it.seats[0])]];
+    if (it.seats && it.board) return [[mesaDe(it).verbo, () => mesaDe(it).joga(it.seats[0])], ['Sentar', () => sit(it.seats[0])]];
     if (it.seats) return [['Sentar', () => sit(nearest(it.seats.filter(s => !taken(s)).concat(it.seats).slice(0, it.seats.filter(s => !taken(s)).length || 1), p || me))]];
     if (it.via) return [['Bloco de notas', () => sit(nearest(it.via.map(v => byId[v].seats[0]).sort((a, b) => taken(a) - taken(b)).filter((s, i) => !i || !taken(s)), p || me), () => panel('notes'))]];
     const at = f => () => go((it.use || []).filter(u => Casa.free(u[0], u[1])), () => { const t = tileOf(), u = it.use.find(q => q[0] === t[0] && q[1] === t[1]); if (u) me.dir = Casa.FACE[u[2]]; share(); f(); });
@@ -377,7 +377,7 @@
   function count() { const n = folk.size; whoIsIn(); $('gente').className = state; $('gtxt').textContent = state === 'wait' ? 'Conectando…' : state === 'off' ? 'Sem conexão ao vivo' : state === 'down' ? 'Reconectando…' : (n === 1 ? '1 pessoa online' : n + ' pessoas online') + (entrada.size ? ', ' + entrada.size + ' na entrada' : ''); if (dlg.open && !$('p-online').hidden) peopleList(); }
   const talkLog = Conversa.criar({ lista: $('linhas'), nota: $('notaconversa'), limpar: $('limpar') }); talkLog.aoMudar = () => share(); talkLog.calado = id => !!folk.get(id)?.mudo;
   const EMOJI = /^(?:\p{Extended_Pictographic}|\p{Emoji_Modifier}|\u200d|\ufe0f|\s){1,12}$/u;
-  function talk(p, t, i, save) { if (p.mudo) return; if (p.mine) dados.soma('msgs'); bubble(p, Segura.texto(t, talkLog.filtro), 8000, EMOJI.test(t) ? 'grande' : ''); talkLog.nova({ id: (p.mine ? myPeer : p.id) + '-' + i, nome: p.name, texto: t, minha: p.mine, gravo: save }); if (!p.mine && janela.hidden) { novas++; pintaConv(); } if (!p.mine && damas.aberto && p.id === rivalId) damas.fala(Segura.texto(t, talkLog.filtro)); }
+  function talk(p, t, i, save) { if (p.mudo) return; if (p.mine) dados.soma('msgs'); bubble(p, Segura.texto(t, talkLog.filtro), 8000, EMOJI.test(t) ? 'grande' : ''); talkLog.nova({ id: (p.mine ? myPeer : p.id) + '-' + i, nome: p.name, texto: t, minha: p.mine, gravo: save }); if (!p.mine && janela.hidden) { novas++; pintaConv(); } if (!p.mine) mesas.forEach(m => m.fala(p, Segura.texto(t, talkLog.filtro))); }
   // why there is no live connection, in words the player can send back
   let motivo = ''; async function porque(c) {
     const u = await window.claude?.use?.('user').catch(() => null), id = u && await u.id(), edita = u && await u.canEdit(), grava = u && await u.can('data.write');
@@ -668,26 +668,35 @@
     // a bin nearby is always worth a try; otherwise the floor ahead, as far as the arm goes
     alvo: tras => { const [x, y] = tileOf(), n = isle(me), l = Casa.ITEMS.filter(i => i.label === 'Lixeira' && isle(i) === n && Math.hypot(i.x - x, i.y - y) < 7).sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y))[0]; if (l) return { x: l.x, y: l.y, cesta: true }; const [a, b] = AHEAD[me.dir] || [1, 1], s = tras ? -1 : 1, r = [x, y]; const cabe = (u, v) => Casa.free(u, v) && !Casa.isSoft(u, v) && !(n < 1 && u > 24 && u < 32 && v > 11 && v < 17); for (let i = 0; i < 3 && Casa.can(...r, a * s, b * s) && cabe(r[0] + a * s, r[1] + b * s); i++) { r[0] += a * s; r[1] += b * s; } return { x: r[0], y: r[1] }; },
     botao: () => { const b = $('gmao'), c = me.mao && Mao.desenho(me.mao.c, me.mao.q), g = b.firstChild.getContext('2d'); b.hidden = !c; g.clearRect(0, 0, 13, 13); if (c) g.drawImage(c, 0, 0); b.setAttribute('aria-label', c ? mao.dica() : 'Usar o item da mão'); } });
-  // Draughts: the two stools are the two sides of the table. The match itself lives in damas.js and travels in presence.j
-  const STOOLS = ['ban1', 'ban2'].map(id => byId[id].seats[0]); let rivalId = null, rivalSaw, leftBoard = false;
-  const damas = Damas.criar({ divulgar: j => { match = j; share(); }, aoFim: r => dados.placar('damas', r), aoFechar: () => { leftBoard = true; volta = null; if (!janela.contains(document.activeElement)) $('palco').focus({ preventScroll: true }); } });
-  const rival = () => { const k = STOOLS.indexOf(me.seat); return k < 0 ? null : [...folk.values()].find(p => !p.mine && p.sitting === STOOLS[1 - k]) || null; };
-  function playBoard(s) {
-    const mine = STOOLS.includes(me.seat) ? me.seat : null, open = STOOLS.filter(q => !taken(q)); if (!mine && !open.length) return say('A mesa está cheia. Já, já é a sua vez!');
-    sit(mine || (s && !taken(s) ? s : nearest(open, me)), openBoard);
+  // Board tables: the two stools are the two sides. The match itself lives in damas.js or xadrez.js and travels in presence.j
+  function mesaDeJogo(nome, verbo, bancos, cria) {
+    const STOOLS = bancos.map(id => byId[id].seats[0]); let rivalId = null, rivalSaw, leftBoard = false, sentado = false;
+    const jogo = cria({ divulgar: j => { match = j; share(); }, aoFechar: () => { leftBoard = true; volta = null; if (!janela.contains(document.activeElement)) $('palco').focus({ preventScroll: true }); } });
+    const rival = () => { const k = STOOLS.indexOf(me.seat); return k < 0 ? null : [...folk.values()].find(p => !p.mine && p.sitting === STOOLS[1 - k]) || null; };
+    function abre() { if (jogo.aberto) return; const r = rival(); leftBoard = false; sentado = true; rivalId = r?.id || null; rivalSaw = undefined; jogo.abrir({ mesa: nome, lado: STOOLS.indexOf(me.seat), nome: me.name, adversario: r && { id: r.id, nome: r.name } }); }
+    return {
+      jogo, verbo, STOOLS, fala(p, t) { if (jogo.aberto && p.id === rivalId) jogo.fala(t); },
+      joga(s) {
+        const mine = STOOLS.includes(me.seat) ? me.seat : null, open = STOOLS.filter(q => !taken(q)); if (!mine && !open.length) return say('A mesa está cheia. Já, já é a sua vez!');
+        sit(mine || (s && !taken(s) ? s : nearest(open, me)), abre);
+      },
+      vida() { // follows who sits and stands; when the other side opens the board, it opens here too
+        if (!STOOLS.includes(me.seat)) { leftBoard = false; if (sentado || jogo.aberto) { sentado = false; jogo.fechar(false, true); } return; }
+        const r = rival(); if (!jogo.aberto) { if (r?.last?.j && !leftBoard && me.hop === 1 && !dlg.open) abre(); return; }
+        if ((r?.id || null) !== rivalId) { rivalId = r?.id || null; rivalSaw = undefined; jogo.adversario(r && { id: r.id, nome: r.name }); }
+        if (r && r.last && r.last !== rivalSaw) { rivalSaw = r.last; jogo.receber(r.id, r.last.j ?? null); }
+      }
+    };
   }
-  function openBoard() { if (damas.aberto) return; const r = rival(); leftBoard = false; rivalId = r?.id || null; rivalSaw = undefined; damas.abrir({ mesa: 'pracinha', lado: STOOLS.indexOf(me.seat), nome: me.name, adversario: r && { id: r.id, nome: r.name } }); }
-  function tableLife() { // follows who sits and stands; when the other side opens the board, it opens here too
-    if (!STOOLS.includes(me.seat)) { leftBoard = false; if (damas.aberto) damas.fechar(); return; }
-    const r = rival(); if (!damas.aberto) { if (r?.last?.j && !leftBoard && me.hop === 1 && !dlg.open) openBoard(); return; }
-    if ((r?.id || null) !== rivalId) { rivalId = r?.id || null; rivalSaw = undefined; damas.adversario(r && { id: r.id, nome: r.name }); }
-    if (r && r.last && r.last !== rivalSaw) { rivalSaw = r.last; damas.receber(r.id, r.last.j ?? null); }
-  }
+  const mesaDamas = mesaDeJogo('pracinha', 'Jogar damas', ['ban1', 'ban2'], o => Damas.criar({ ...o, aoFim: r => dados.placar('damas', r) })), damas = mesaDamas.jogo;
+  // ratings and preferences go with the account (lugar.*); the unfinished match stays in this browser
+  const mesaXadrez = mesaDeJogo('xadrez', 'Jogar xadrez', ['xban1', 'xban2'], o => { const K = k => (/^xadrez(\.pref)?$/.test(k) ? 'lugar.' : '') + k; return Xadrez.criar({ ...o, aoFim: r => dados.placar('xadrez', r), ler: (k, d) => store.get(K(k), d), guardar: (k, v) => store.set(K(k), v), juiz: window.claude?.conta?.xadrez || null, bip: (f, d) => J.bip(f, d, 'triangle', .05) }); }), xadrez = mesaXadrez.jogo;
+  const mesas = [mesaDamas, mesaXadrez], mesaDe = it => it.board === 'xadrez' ? mesaXadrez : mesaDamas, tableLife = () => mesas.forEach(m => m.vida());
   function places(it, at) {
     if (it.tema) return Livros.de(it.tema).map(b => [b.titulo, at(() => openBook(b))]);
     if (it.snack) return SNACKS.map(([n, c, t], i) => [n, at(() => { hold(c); say(t); })]);
     if (it.wish) return [[it.verb, at(() => { spark = { x: it.x + 1.5, y: it.y + 1, t: performance.now() }; say(pick(['Fez um pedido. Não conta para ninguém!', 'Plim! A moeda foi lá para o fundo.', 'Pedido anotado pela fonte.'])); })]];
-    if (it.board) return [['Jogar damas', () => playBoard()]];
+    if (it.board) return [[mesaDe(it).verbo, () => mesaDe(it).joga()]];
     if (it.mail) return [[it.verb, at(() => say(pick(['Um cartão de Natal para a família!', 'Só propaganda de pizza.', 'Uma carta para a Lani Catarina. Tem cheiro de osso.'])))]];
     if (it.bell) return [[it.verb, at(() => say(pick(['Plim! Silêncio, por favor…', 'Plim! Prazo do livro: quando você terminar.'])))]];
     if (it.globe) return [[it.verb, at(() => say('Parou em: ' + pick(['Japão', 'Islândia', 'Peru', 'Egito', 'Nova Zelândia', 'Portugal', 'Canadá', 'Madagascar']) + '. Bora?'))]];
@@ -822,7 +831,7 @@
   const gap2 = (p, q) => Math.hypot(p.x - q.x, p.y - q.y);
 
   /* ---------- header ---------- */
-  Icone.poe(); document.querySelector('.damas .d-topo button').insertAdjacentHTML('beforebegin', '<button class="ic bconv" type="button" aria-label="Conversa" aria-expanded="false">' + Icone('conversa') + '</button>');
+  Icone.poe(); document.querySelectorAll('.damas .d-topo button,.xadrez .d-topo button').forEach(b => b.insertAdjacentHTML('beforebegin', '<button class="ic bconv" type="button" aria-label="Conversa" aria-expanded="false">' + Icone('conversa') + '</button>'));
   trilha = Trilha.criar(); trilha.botao($('som'));
   $('bmic').onclick = toggleMic; micPaint();
   $('bdados').onclick = () => { const el = dados.painel(); $('bdados').classList.remove('nova'); J.painel('Seus dados', el, { aoFechar: el.fecha }); };
@@ -856,7 +865,7 @@
   });
   // The conversation is one window, with the history and the typing line, and it opens over everything: scene, games and panels.
   // Enter opens it to type and an empty Enter closes it. Opened by the button or over a game it stays after sending; otherwise it closes
-  let fica = false, volta = null, novas = 0; const noJogo = () => !!loose || damas.aberto, janela = $('conversa'), bconvs = () => document.querySelectorAll('.bconv');
+  let fica = false, volta = null, novas = 0; const noJogo = () => !!loose || damas.aberto || xadrez.aberto, janela = $('conversa'), bconvs = () => document.querySelectorAll('.bconv');
   const pintaConv = () => bconvs().forEach(b => { b.setAttribute('aria-expanded', !janela.hidden); b.setAttribute('aria-label', 'Conversa' + (novas ? ', ' + novas + (novas > 1 ? ' novas' : ' nova') : '')); if (novas) b.dataset.n = novas > 9 ? '9+' : novas; else delete b.dataset.n; });
   const devolve = () => (volta?.isConnected && volta.offsetWidth ? volta : dlg.open ? $('fechar') : $('palco')).focus({ preventScroll: true });
   // everything outside an open panel is frozen, so the window moves into it
@@ -864,7 +873,7 @@
   function openChat(v, segura) {
     if (!me.name) return; const at = document.activeElement;
     if (v) {
-      if (janela.hidden) fica = false; fica ||= !!segura || noJogo() || dlg.open; if (!janela.contains(at)) volta = at?.closest('.bconv') || at === document.body ? noJogo() ? document.querySelector('.damas:not([hidden]) canvas,#qcorpo canvas') || $('quadro') : null : at;
+      if (janela.hidden) fica = false; fica ||= !!segura || noJogo() || dlg.open; if (!janela.contains(at)) volta = at?.closest('.bconv') || at === document.body ? noJogo() ? document.querySelector('.damas:not([hidden]) canvas,.xadrez:not([hidden]) .d-tab>canvas,#qcorpo canvas') || $('quadro') : null : at;
       if (noJogo()) dispatchEvent(new Event('blur')); // lets go of any key the game is holding
       held.clear(); tapUntil = 0; zap?.aberto && zap.abre(false); ancora(); janela.hidden = false; novas = 0; $('linhas').scrollTop = 1e6; $('msg').focus();
     } else { emojis(false); const foi = janela.contains(at); janela.hidden = true; if (foi || at === document.body || at?.closest('.bconv')) devolve(); }
@@ -1150,5 +1159,5 @@
     zoom = store.get('zoom', 0) || (innerWidth < 560 ? 2 : Math.max(2, Math.min(4, Math.round(Math.min(innerWidth / 420, innerHeight / 290))))); fit(); if (d?.msg) $('msg').value = d.msg; requestAnimationFrame(loop); connect(); lugar()?.chegou?.(J); [0, 1].forEach(n => setTimeout(() => sheet(n), 600 + n * 500)); if (d && Number.isInteger(d.x)) { if (!me.name) who(); } else openCover(() => { if (me.name) { Chegada.parte(); say('Que bom te ver de novo!'); avisaNovidades(); } else who(); });
   };
   window.claude?.hot?.snapshot?.(() => ({ x: me.tx, y: me.ty, on, msg: $('msg').value })); window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
-  window.__casa = { get trilha() { return trilha; }, J, adopt, ride, byId, hora: setHora, damas, me, dog, dogOptions, sendDog, folk, share, voz, listeners, npcs, npcOptions, world, on: () => on, options: id => options(byId[id]), disc, go, cam: () => cam, zoom: () => zoom, get nodes() { return porIlha.flat(); }, feitas, sheets, trecho, prontifica, teleporta, noMundo, parteDe, elosDe, entre };
+  window.__casa = { get trilha() { return trilha; }, J, adopt, ride, byId, hora: setHora, damas, xadrez, me, dog, dogOptions, sendDog, folk, share, voz, listeners, npcs, npcOptions, world, on: () => on, options: id => options(byId[id]), disc, go, cam: () => cam, zoom: () => zoom, get nodes() { return porIlha.flat(); }, feitas, sheets, trecho, prontifica, teleporta, noMundo, parteDe, elosDe, entre };
 }

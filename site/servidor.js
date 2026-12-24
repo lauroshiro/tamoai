@@ -10,11 +10,13 @@
    Mensagens (JSON). Da página: oi {s: segredo da aba, a: segredo do aparelho}, p {p: o que mudou na presença, t: 1 se é inteira},
    j/l {c: canal}, e {c, t, v: pacote}, bl {n, c: coleção}, bs {n, c, d, v}, ba {n, c, d}.
    zc {n, s: sessão da conta} liga esta aba a uma conta; z {n, f: lista | gente | cria | poe | abre | manda | lida | sai, ...} são as conversas privadas (WhatsUp).
+   x {n, f, ...} é o xadrez que vale rating, e xm o aviso de volta: ver xadrez-juiz.js.
    Conversa privada: a Sala só responde e só entrega a quem está no grupo, conferindo a sessão a cada pedido. Ela não é cifrada: quem cuida do servidor consegue ler.
    Do servidor: zm {g, m}, zg {} (os grupos mudaram), ola {eu, g: [[peer, aparelho, presença]]}, p {d, a?, p, t}, sai {d}, e {d, c, t, v}, r {n, v | erro}, bd {c, d, v}, rep.
    O PIN nunca é guardado: fica só o resumo dele (PBKDF2, com sal próprio). Cinco erros seguidos travam a conta por um tempo.
    A Sala dorme quando ninguém manda nada; ao acordar, pede a presença de todos de novo (rep). */
 import { DurableObject } from 'cloudflare:workers';
+import { Juiz } from './xadrez-juiz.js';
 
 const PESSOAS = 40, TEXTO = 9000, GUARDA = 350, OBJETOS = 400;
 const CANAL = /^[\w:.~-]{1,60}$/, CHAVE = /^[\w.~-]{1,90}$/, SEGREDO = /^[a-z0-9]{16,40}$/;
@@ -51,6 +53,8 @@ export class Sala extends DurableObject {
     if (!this.sql.exec('PRAGMA table_info(contas)').toArray().some(c => c.name === 'alfa')) this.sql.exec('ALTER TABLE contas ADD COLUMN alfa INTEGER DEFAULT 0');
     this.sql.exec('CREATE TABLE IF NOT EXISTS grupos (g TEXT PRIMARY KEY, nome TEXT, t INTEGER)'); this.sql.exec('CREATE TABLE IF NOT EXISTS membros (g TEXT, u TEXT, desde INTEGER, lida INTEGER, PRIMARY KEY (g, u))'); this.sql.exec('CREATE INDEX IF NOT EXISTS membros_u ON membros (u)');
     this.sql.exec('CREATE TABLE IF NOT EXISTS recados (i INTEGER PRIMARY KEY AUTOINCREMENT, g TEXT, u TEXT, t INTEGER, s TEXT)'); this.sql.exec('CREATE INDEX IF NOT EXISTS recados_g ON recados (g, i)');
+    const abas = () => ctx.getWebSockets().map(w => this.ficha(w)).filter(f => f.peer && this.daConta(f));
+    this.juiz = new Juiz({ sql: this.sql, contaDa: p => abas().find(f => f.peer === p)?.u, presente: u => abas().some(f => f.u === u), avisa: (l, o) => this.todos(o, null, f => l.includes(f.u) && this.daConta(f)) });
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong')); const l = ctx.getWebSockets(); if (l.length) l.forEach(w => this.manda(w, { k: 'rep' }));
   }
   manda(w, o) { try { w.send(typeof o === 'string' ? o : JSON.stringify(o)); } catch { /* já fechou */ } }
@@ -139,6 +143,7 @@ export class Sala extends DurableObject {
     if (m.k === 'e') { if (f.c.includes(m.c) && CANAL.test(m.t)) this.todos({ k: 'e', d: f.peer, c: m.c, t: m.t, v: m.v }, w, o => o.c?.includes(m.c)); return; }
     if (m.k === 'zc') { const c = await this.dona(m.s); if (!c || c.prov) return this.manda(w, { k: 'r', n: m.n, erro: 'sessao' }); w.serializeAttachment({ ...this.ficha(w), u: c.u, sh: await resumo(m.s) }); return this.manda(w, { k: 'r', n: m.n, v: c.nome }); }
     if (m.k === 'z') return this.manda(w, { k: 'r', n: m.n, ...(!this.daConta(f) ? { erro: 'sessao' } : Object.hasOwn(ZAP, m.f) ? this['zap_' + m.f](f.u, m, f) : { erro: 'pedido' }) });
+    if (m.k === 'x') return this.manda(w, { k: 'r', n: m.n, ...(this.daConta(f) ? this.juiz.pede(f.u, m.f, objeto(m.o) ? m.o : {}) : { erro: 'sessao' }) });
     if (['bl', 'bs', 'ba'].includes(m.k)) { const r = this.banco(w, m); this.manda(w, { k: 'r', n: m.n, ...r }); }
   }
   /* ---------- WhatsUp: conversas privadas ---------- */
@@ -196,6 +201,6 @@ export class Sala extends DurableObject {
     } else if (!tem && this.sql.exec('SELECT COUNT(*) AS n FROM docs WHERE c = ?', c).one().n >= OBJETOS) return { erro: 'resource_exhausted' };
     this.sql.exec('INSERT OR REPLACE INTO docs (c, d, t, v) VALUES (?, ?, ?, ?)', c, d, t, JSON.stringify(v)); this.todos({ k: 'bd', c, d, v }, w); return { v: 1, d: v };
   }
-  sai(w) { const { peer } = this.ficha(w); if (!peer) return; w.serializeAttachment({}); this.vivos.delete(peer); this.todos({ k: 'sai', d: peer }, w); }
+  sai(w) { const { peer, u } = this.ficha(w); if (!peer) return; w.serializeAttachment({}); this.vivos.delete(peer); this.todos({ k: 'sai', d: peer }, w); if (u && !this.ctx.getWebSockets().some(o => o !== w && this.ficha(o).u === u)) this.juiz.saiu(u); }
   webSocketClose(w) { this.sai(w); } webSocketError(w) { this.sai(w); }
 }

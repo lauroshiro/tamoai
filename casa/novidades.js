@@ -5,6 +5,7 @@
    Novidades.tem(vista) -> há algo mais novo que ela? */
 const Novidades = (() => {
   const LISTA = [
+    ['2.8', '24/12', 'Xadrez na pracinha', ['Mesa nova na pracinha, com todas as regras: roque, promoção, en passant e os empates.', 'Quatro versões: Blitz, Padrão, Com tempo (vocês escolhem) e Sem tempo.', 'Rating para cada versão nas partidas entre pessoas. No site, os dois precisam de conta.', 'Sozinho, jogue contra o computador em três níveis, com um rating separado.']],
     ['2.7.1', '24/12', 'Personagens mais lisos', ['Saiu o contorno preto: cada pessoa agora tem uma borda suave, no tom do cabelo, da pele e da roupa.'], true],
     ['2.7', '24/12', 'Bairro novo e chegada de ônibus', ['A Rua dos Bordos, no fim da avenida: uma rua sem saída com jardim no meio, a casa tamoAI e nove terrenos à venda.', 'Quem joga pela primeira vez desce do ônibus em frente à pracinha, de mala e tudo.', 'O mapa cresceu para o oeste, com costa nova.']],
     ['2.6.2', '24/12', 'Peixe grande dá trabalho', ['Na pescaria, quanto maior o peixe, mais difícil de pegar: lambari é moleza, a lula-rainha é para mestres.', 'Antes de cada arranque aparece um “!” em cima da linha: solte na hora.', 'A barra mostra o porte do que você fisgou, de pequeno a gigante.']],
