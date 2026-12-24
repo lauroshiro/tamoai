@@ -73,14 +73,14 @@
     // black canopy over the garage with a planted top, its pillar, the tall fin and the pergola
     I('casaPilar', 4, 0, 1, 1, () => [P([.1, .1, 0, .7, .8, 58], p => { p.box(.1, .1, 0, .7, .8, 58, '#e3c98c', CREAM); p.quad([[.81, .1, 48], [.81, .9, 48], [.81, .9, 58], [.81, .1, 58]], '#f3deaa'); })]),
     I('casaMarquise', 0, 0, 5, 9, () => [P([0, 0, 58, 4, 8, 15], p => { p.box(0, 0, 58, 4, 8, 15, FASCIA, NIGHT); p.flat(.4, 1.3, 3.6, 6.4, 73, '#4f8446'); const n = seeded(77); for (let i = 0; i < 150; i++) { const [a, b] = p.pt(.5 + n() * 3.4, 1.4 + n() * 6.2, 73); p.px(a, b - (n() * 3 | 0), 3, 3, ['#6da159', '#83b468', '#3f7a4f'][n() * 3 | 0]); } }),
-      P([4, 0, 58, 1.3, 9.4, 15], p => { p.box(4, 0, 58, 1.3, 9.4, 15, FASCIA, NIGHT); p.decal([5.31, 0, 73], 'x', art(150, 15, r => { r(0, 0, 150, 15, FASCIA); r(0, 0, 150, 1, '#565d68'); r(0, 13, 150, 2, '#ffe9a8'); write(r, 'TA', 14, 2, 2, '#f7ecd0'); ['10001', '11011', '10101', '10001', '10001'].forEach((l, j) => [...l].forEach((c, i) => { if (+c) r(30 + i * 2, 2 + j * 2, 2, 2, '#f7ecd0'); })); /* three columns are not enough for an M */ write(r, 'O', 42, 2, 2, '#f7ecd0'); write(r, 'AI', 50, 2, 2, '#f0b45c'); })); }),
+      P([4, 0, 58, 1.3, 9.4, 15], p => { p.box(4, 0, 58, 1.3, 9.4, 15, FASCIA, NIGHT); p.decal([5.31, 0, 73], 'x', art(150, 15, r => { r(0, 0, 150, 15, FASCIA); r(0, 0, 150, 1, '#565d68'); r(0, 13, 150, 2, '#ffe9a8'); })); }),
       P([2.9, 0, 73, 1.9, .7, 32], p => { p.box(2.9, 0, 73, 1.9, .7, 32, FASCIA, NIGHT); }),
       P([2.9, .7, 97, 1.9, 7.3, 5], p => { [3, 3.7, 4.4].forEach(x => p.box(x, .7, 97, .24, 7.3, 4, '#c9b48f', '#e6d6b4')); })], { noSolid: true, noShadow: true }),
-    door('portaCasa', 4, 10, 'x', 2, frontDoor, { label: 'Casa tamoAI', use: [[4, 10, 'nx'], [4, 11, 'nx']] }), flowers('florLat', 0, 17, 1, 3, ['#8c79b8', '#f7ecd0'])
+    door('portaCasa', 4, 10, 'x', 2, frontDoor, { label: 'Casa da família', use: [[4, 10, 'nx'], [4, 11, 'nx']] }), flowers('florLat', 0, 17, 1, 3, ['#8c79b8', '#f7ecd0'])
   ];
   /* The house stands in the cul-de-sac (terras.js): everything seen from the street is here, for a plot of LOT x 20 tiles. o = where the plot starts */
   Casa.LAR = {
-    nome: 'Casa tamoAI', floor: (x, y) => Casa.floorColor(x + 28, y), lamps: [[5, 10, 110], [2.5, 4, 95], [6, 10.5, 70], [9, 10.5, 70], [8.5, 15, 65]],
+    nome: 'Casa da família', floor: (x, y) => Casa.floorColor(x + 28, y), lamps: [[5, 10, 110], [2.5, 4, 95], [6, 10.5, 70], [9, 10.5, 70], [8.5, 15, 65]],
     walls: (n, o) => wall(n, [
       { id: 'casaFrente', ax: 'X', c: 0, a: 0, b: 8, h: 122, tall: always, face: houseBack }, { id: 'loteMuro', ax: 'Y', c: 0, a: 0, b: LOT, h: 34, tall: always, face: (r, w, h) => { r(0, 0, w, h, '#b7ab9a'); for (let y = 8; y < h; y += 8) r(0, y, w, 1, '#a79b8a'); r(0, 0, w, 3, '#f1e9dc'); } },
       { id: 'lotePortao', ax: 'X', c: 1, a: 17, b: 20, h: 40, tall: always, face: (r, w, h) => { slatArt(r, 0, 0, w, h); r(0, 0, w, 2, C.black); } }
