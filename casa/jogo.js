@@ -3,7 +3,7 @@
   const $ = i => document.getElementById(i), S = Casa.SCENE, calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
   const store = { get(k, d) { try { return JSON.parse(localStorage.getItem('casa.' + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('casa.' + k, JSON.stringify(v)); } catch { /* storage may be blocked */ } } };
   // what each person has done so far, shown in "Seus dados" (dados.js)
-  const PASSEIOS = new Set([0, 2, 3, 6, 7, ...Lugares.LISTA.map(l => l.n).filter(n => n < 99)]), dados = Dados.criar({ lembra: (k, d) => store.get(k, d), guarda: (k, v) => store.set(k, v), missoes: () => missoes.feitas?.() || [0, 10], lugares: PASSEIOS.size, nome: () => me.name, look: () => me.look, roupa: () => dog.roupa, bip: (f, d, em) => J.bip(f, d, 'square', .03, em), calmo: matchMedia('(prefers-reduced-motion:reduce)').matches, parado: () => !!window.claude?.conta?.parou, onde: () => window.claude?.conta?.nome ? 'Vai junto com a sua conta.' : 'Fica guardado neste navegador.', novidade: t => { $('bdados').classList.add('nova'); say(t, 7000); [659, 784, 988, 1319].forEach((f, i) => J.bip(f, .14, 'square', .04, i * .09)); } });
+  const PASSEIOS = new Set([0, 2, 3, 6, 7, 91, ...Lugares.LISTA.map(l => l.n).filter(n => n < 99)]), dados = Dados.criar({ lembra: (k, d) => store.get(k, d), guarda: (k, v) => store.set(k, v), missoes: () => missoes.feitas?.() || [0, 10], lugares: PASSEIOS.size, nome: () => me.name, look: () => me.look, roupa: () => dog.roupa, bip: (f, d, em) => J.bip(f, d, 'square', .03, em), calmo: matchMedia('(prefers-reduced-motion:reduce)').matches, parado: () => !!window.claude?.conta?.parou, onde: () => window.claude?.conta?.nome ? 'Vai junto com a sua conta.' : 'Fica guardado neste navegador.', novidade: t => { $('bdados').classList.add('nova'); say(t, 7000); [659, 784, 988, 1319].forEach((f, i) => J.bip(f, .14, 'square', .04, i * .09)); } });
   const pick = a => a[Math.random() * a.length | 0];
   const randomLook = () => { const o = { v: 1, name: 'Você' }; for (const k in Avatar.PARTS) o[k] = (k === 'face' || k === 'head' || k === 'beard') && Math.random() < .65 ? 'nada' : pick(Avatar.PARTS[k])[0]; for (const k in Avatar.COLORS) o[k] = pick(k === 'skin' ? Avatar.COLORS.skin.slice(0, 6) : Avatar.COLORS[k]); o.age = pick(['adolescente', 'adulto', 'adulto', 'velho']); return Avatar.clean(o); };
   const byId = Object.fromEntries(Casa.ITEMS.map(i => [i.id, i]));
@@ -56,7 +56,7 @@
   const preso = new Map(); // pieces somebody is on the way to: kept until they arrive
   async function prontifica(n) { if (n < 2) return true; if (Lugares.por[n] && !await pede(n)) return false; if (!pesa(n)) return true; preso.set(n, Infinity); while (!trabalha(n, 16)) await new Promise(ok => setTimeout(ok, 4)); preso.set(n, performance.now() + 6000); return true; }
   // where something is in the whole world, in tiles; whoever is indoors is at the door
-  const fora = n => { let q = n; while (q !== undefined && !MUNDO[q]) q = q < 2 ? 2 : FROM[q]; return q ?? 2; }, filho = (n, q) => { if (n < 2) return 0; let k = n; while (FROM[k] !== q && FROM[k] !== undefined) k = FROM[k]; return k; };
+  const fora = n => { let q = n; while (q !== undefined && !MUNDO[q]) q = q < 2 ? 91 : FROM[q]; return q ?? 2; }, filho = (n, q) => { if (n < 2) return 0; let k = n; while (FROM[k] !== q && FROM[k] !== undefined) k = FROM[k]; return k; };
   const noMundo = (x, y) => { let n = Casa.isle(Math.round(x)); if (!MUNDO[n]) { const q = fora(n), d = doorFrom(q, filho(n, q)); [x, y] = d ? d.use[0] : [q * UP + 5, 9]; n = q; } return [x - n * UP + MUNDO[n][0], y + MUNDO[n][1]]; };
   const longe = (n, X, Y) => { if (!MUNDO[n]) n = 2; const [a, b, w] = MUNDO[n]; return Math.max(a - X, X - a - w, b - Y, Y - b - 20, 0); };
   let revista = 0; function adianta(ms) {
@@ -93,7 +93,7 @@
     return c;
   }
   function lampsOf(n) {
-    if (n > 1) { const L = (Casa.PLACES[n].lamps || []).slice(); if (n === 3 && on.lareira) L.push([15, 4.5, 130]); if (n === 2 && on.carro) L.push([11, 4.6, 110]); return L; }
+    if (n > 1) { const L = (Casa.PLACES[n].lamps || []).slice(); if (n === 3 && on.lareira) L.push([15, 4.5, 130]); if (n === 91 && on.carro) L.push([Terras.PORTAO[0] - 91 * UP - 2, 4.6, 110]); return L; }
     if (n) { const M = LAMPS_UP.slice(); [['abS1', 4], ['abS2', 9], ['abM1', 17], ['abM2', 21], ['ab21', 26], ['ab22', 30]].forEach(([k, x]) => { if (on[k]) M.push([x, 3.5, 55]); }); return M; }
     const L = LAMPS.slice(); if (on.abajur) L.push([24.4, 15.6, 80]); if (on.aparador) L.push([14.2, 8, 50]); if (on.carro) L.push([35, 4.6, 110]); if (on.churrasq) L.push([5, 15, 70]); if (on.fogo) L.push([3, 9, 120]); return L;
   }
@@ -104,7 +104,7 @@
   const same = (a, b) => !!a && a.x === b.x && a.y === b.y, taken = s => npcs.some(p => same(p.seat, s)) || [...folk.values()].some(p => !p.mine && (same(p.seat, s) || same(p.sitting, s))), crowded = (x, y) => [...folk.values()].some(p => !p.mine && p.goal && p.goal[0] === x && p.goal[1] === y);
   const swings = Casa.ITEMS.filter(i => i.swing), swingOf = s => { for (const i of swings) { const k = i.seats.indexOf(s); if (k >= 0) return [i, k]; } return null; };
   const THRONES = new Set(Casa.ITEMS.filter(i => i.label === 'Vaso').flatMap(i => i.seats));
-  const VERSAO = '2.6.2'; // goes up with every update of the game
+  const VERSAO = '2.7'; // goes up with every update of the game
   let mark = null, climbing = false, cover = false;
   // A new order in mid step finishes the step first, so nobody slides back to the last tile
   const heading = p => p.route.length && !p.seat ? [Math.sign(p.route[0][0] - p.x), Math.sign(p.route[0][1] - p.y)] : [0, 0];
@@ -444,8 +444,8 @@
   }
   // the whole world in one picture (mapa.webp, made from the game itself); a touch on a name takes you there at once
   const FOTO = new Image(); FOTO.src = 'mapa.webp';
-  const CENTRO = [[0, 'Nossa casa'], [2, 'Pracinha'], [3, 'Biblioteca'], [6, 'Rua das Delícias'], [7, 'Avenida da Diversão']], NATUREZA = Terras.PECAS.map(n => [n, Casa.PLACES[n].nome]);
-  const PINO = { 0: [9, 3], 2: [31, 13], 6: [128, 12], 7: [-13, -7], 53: [14, -53], 54: [130, -51], 55: [71, -12], 56: [163, -11], 57: [34, -33], 13: [18, 27], 14: [84, 30], 40: [106, -35], 42: [95, -29], 51: [16, 47], 52: [100, 47] }, pino = n => PINO[n] || (MUNDO[n] ? [MUNDO[n][0] + MUNDO[n][2] / 2, MUNDO[n][1] + 10] : n === 3 ? [16.5, 1] : noMundo(n * UP + 5, 5).map((v, i) => v - i * 3)), pinos = () => [...CENTRO, ...Lugares.LISTA.filter(l => l.pronto || l.senha).map(l => [l.n, l.nome]), ...NATUREZA];
+  const CENTRO = [[0, Casa.LAR.nome], [2, 'Pracinha'], [3, 'Biblioteca'], [6, 'Rua das Delícias'], [7, 'Avenida da Diversão']], NATUREZA = Terras.PECAS.filter(n => !Casa.PLACES[n].calada).map(n => [n, Casa.PLACES[n].nome]);
+  const PINO = { 0: [Terras.MUNDO[91][0] + 6, -4], 91: [-54, -5], 2: [31, 13], 6: [128, 12], 7: [-13, -7], 53: [14, -53], 54: [130, -51], 55: [71, -12], 56: [163, -11], 57: [34, -33], 13: [18, 27], 14: [84, 30], 40: [106, -35], 42: [95, -29], 51: [16, 47], 52: [100, 47] }, pino = n => PINO[n] || (MUNDO[n] ? [MUNDO[n][0] + MUNDO[n][2] / 2, MUNDO[n][1] + 10] : n === 3 ? [16.5, 1] : noMundo(n * UP + 5, 5).map((v, i) => v - i * 3)), pinos = () => [...CENTRO, ...Lugares.LISTA.filter(l => l.pronto || l.senha).map(l => [l.n, l.nome]), ...NATUREZA];
   const vaiPara = n => { dlg.close(); if (climbing) return; ride(n); }, botao = (t, f) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = t; b.onclick = f; return b; };
   function drawWorld() {
     const l = $('mundi'), alvo = (el, X, Y) => { const [u, v] = Terras.naFoto(X, Y); el.style.left = u * 100 + '%'; el.style.top = v * 100 + '%'; return el; }, eu = noMundo(me.x, me.y), im = FOTO.cloneNode(); im.alt = ''; im.draggable = false;
@@ -573,9 +573,9 @@
 
   /* ---------- doors between places: walk to the door, fade, and come out on the other side ---------- */
   // each door: [where it leads, tile where you come out, heading]
-  const DOORS = { portaoRua: [2, [2 * UP + 13, 10], 'se'], portaCasa: [0, [27, 10], 'nw'], portaBib: [3, [3 * UP + 15, 15], 'ne'], saidaBib: [2, [2 * UP + 29, 1], 'sw'], portaJogos: [4, [4 * UP + 13, 14], 'ne'], portaBurger: [5, [5 * UP + 13, 14], 'ne'] };
+  const DOORS = { portaoRua: [91, Terras.PORTAO, 'se', true], portaCasa: [0, [27, 10], 'nw'], portaBib: [3, [3 * UP + 15, 15], 'ne'], saidaBib: [2, [2 * UP + 29, 1], 'sw'], portaJogos: [4, [4 * UP + 13, 14], 'ne'], portaBurger: [5, [5 * UP + 13, 14], 'ne'] };
   Object.entries(Cidade.PORTAS).forEach(([k, [n, [x, y], d]]) => { DOORS[k] = [n, [x, y], d]; });
-  const FROM = { 1: 0, 2: 0, 3: 2 }; Lugares.LISTA.forEach(l => { FROM[l.n] = Cidade.PAI[l.n] ?? 2; }); Object.assign(FROM, Cidade.PAI); FUNDO.forEach(n => { if (n !== 2) FROM[n] = 2; }); // the bus takes to every place without a door of its own
+  const FROM = { 1: 0, 91: 0, 2: 91, 3: 2 }; Lugares.LISTA.forEach(l => { FROM[l.n] = Cidade.PAI[l.n] ?? 2; }); Object.assign(FROM, Cidade.PAI); FUNDO.forEach(n => { if (n !== 2 && n !== 91) FROM[n] = 2; }); // the bus takes to every place without a door of its own
   const doorFrom = (a, b) => Casa.ITEMS.find(i => i.portal && Casa.isle(i.x) === a && DOORS[i.id]?.[0] === b) || (a === 42 && b === 40 ? { id: 'escadaBosque', use: [[42 * UP + 15, 7, 'ny'], [42 * UP + 16, 7, 'ny']], para: 40 } : null) || (a === 2 && Lugares.por[b] ? { id: 'onibus', use: byId.ponto.use, para: b } : null);
   const landing = it => { const n = it.para ?? DOORS[it.id][0], e = !DOORS[it.id]?.[3] && Casa.PLACES[n]?.entrada; return e ? [n, [e[0] + n * UP, e[1]], e[2]] : DOORS[it.id]; }; // the way into each place starts in FROM
   function nextIsle(a, b) { for (let n = b; n !== undefined; n = FROM[n]) if (FROM[n] === a) return n; return FROM[a]; }
@@ -843,15 +843,15 @@
   const horaItem = { id: 'hora', label: 'Período do dia' }; pintaHora();
   $('bnoite').onclick = e => { if (!menu.hidden && menu.dataset.de === 'hora') return closeMenu(); const r = $('bnoite').getBoundingClientRect(); use(horaItem, null, r.left - 6, r.bottom, !e.detail); };
   const ed = Editor.criar({ raiz: $('editor'), sortear: randomLook }), conta = Editor.conta();
-  function who() { ed.abrir(me.look); $('apelido').value = me.name || $('apelido').value; $('erro').hidden = true; $('entrar').textContent = me.name ? 'Salvar' : 'Entrar na casa'; panel('eu'); if (!matchMedia('(pointer:coarse)').matches) $('apelido').focus(); }
+  function who() { ed.abrir(me.look); $('apelido').value = me.name || $('apelido').value; $('erro').hidden = true; $('entrar').textContent = me.name ? 'Salvar' : 'Entrar na cidade'; panel('eu'); if (!matchMedia('(pointer:coarse)').matches) $('apelido').focus(); }
   $('bvisual').onclick = who;
-  function become(n, look) { const first = !me.name; me.name = n; me.look = Avatar.clean({ ...look, name: n }); me.nm.textContent = n; me.nm.hidden = false; store.set('eu', { name: n, look: me.look }); document.body.classList.add('nomeada'); $('gestos').hidden = $('setas').hidden = false; share(); return first; }
+  function become(n, look) { const first = !me.name; if (first) Chegada.parte(); me.name = n; me.look = Avatar.clean({ ...look, name: n }); me.nm.textContent = n; me.nm.hidden = false; store.set('eu', { name: n, look: me.look }); document.body.classList.add('nomeada'); $('gestos').hidden = $('setas').hidden = false; share(); return first; }
   // closing the editor without a nickname used to leave the person invisible to everybody else
   function semNome() { if (me.name || cover || $('p-eu').hidden) return; const n = text($('apelido').value, 16) || 'Visitante ' + (10 + Math.floor(Math.random() * 90)); become(n, ed.look()); say('Você entrou como ' + n + '. Para mudar o apelido, clique no botão da carinha.', 7000); }
   $('p-eu').addEventListener('submit', async e => {
     e.preventDefault(); const n = text($('apelido').value, 16); $('erro').hidden = !!n; if (!n) return $('apelido').focus();
     const first = become(n, ed.look()); dlg.close(); $('palco').focus({ preventScroll: true });
-    if (first) say('Bem-vindo! ' + (mostra.setas ? 'Ande pelo joystick' : 'Ande pelas setas do teclado ou clicando no chão') + ' e toque nos objetos para usar.', 6000);
+    if (first) say('Boas-vindas à cidade! ' + (mostra.setas ? 'Ande pelo joystick' : 'Ande pelas setas do teclado ou clicando no chão') + ' e toque nos objetos para usar.', 6000);
     const kept = await conta.gravar(me.look); if (!first) say(kept ? 'Personagem salvo na sua conta.' : 'Personagem salvo só neste navegador.', 4000);
   });
   // The conversation is one window, with the history and the typing line, and it opens over everything: scene, games and panels.
@@ -945,7 +945,7 @@
       if (!rects(av.rect, box)) return; vis.forEach(n => { if (!rects(n.get(), av.rect, 2)) return; const o = Casa.order(av.box, n.box); if (o > 0) av.behind.push(n); else if (o < 0) extra.has(n) ? extra.get(n).push(av) : extra.set(n, [av]); }); avs.push(av);
     });
     avs.sort((a, b) => a.box[0] + a.box[1] - b.box[0] - b.box[1]).forEach((a, i) => avs.slice(0, i).forEach(b => a.behind.push(b))); vis.push(...avs);
-    [...(top > 3 && coisasDe(top) || []), ...missoes.coisas(top), ...mao.lixo(top)].forEach(c => { // things a place moves by itself: balls, fish, karts
+    [...(top > 3 && coisasDe(top) || []), ...Chegada.coisas(top), ...missoes.coisas(top), ...mao.lixo(top)].forEach(c => { // things a place moves by itself: balls, fish, karts
       const { x, y, z = 0, w = .5, d = .5, h = 12, r = 30 } = c, X = x + top * UP, [ax, ay] = Casa.toScreen(X, y, z), n = { coisa: c, a: c.a ?? 1, ax, ay, box: [X - w / 2, y - d / 2, z, X + w / 2, y + d / 2, z + h], behind: [], rect: { sx: ax - r, sy: ay - r * 2, img: { width: r * 2, height: r * 3 } } }; if (!rects(n.rect, box)) return;
       vis.forEach(q => { const o = q.avatar || q.coisa ? (q.box[0] + q.box[1] + q.box[3] + q.box[4] < n.box[0] + n.box[1] + n.box[3] + n.box[4] ? 1 : -1) : rects(q.get(), n.rect, 2) ? Casa.order(n.box, q.box) : 0; if (o > 0) n.behind.push(q); else if (o < 0) extra.has(q) ? extra.get(q).push(n) : extra.set(q, [n]); }); vis.push(n); });
     const V = new Set(vis), visit = n => { if (seen.has(n)) return; seen.add(n); n.behind.forEach(b => V.has(b) && visit(b)); extra.get(n)?.forEach(visit); out.push(n); }; vis.forEach(visit); return out;
@@ -967,7 +967,7 @@
   // land that is still being painted shows in its plain colour, never as a hole of sea
   function rascunho(chao, prontas) { FUNDO.forEach(n => { if (Terras.COSTA[n] || prontas.some(q => q.n === n)) return; const [a, b] = salto(n), w = MUNDO[n][2], l = [[0, 0], [w, 0], [w, 20], [0, 20]].map(([x, y]) => { const [X, Y] = Casa.toScreen(n * UP + x, y); return [X - chao.x - a, Y - chao.y - b]; }), xs = l.map(q => q[0]), ys = l.map(q => q[1]); if (Math.max(...xs) < 0 || Math.max(...ys) < 0 || Math.min(...xs) > view.w || Math.min(...ys) > view.h) return; g.fillStyle = { n: '#ebf2fa', m: '#9db894', g: '#69995a', a: '#ecd3a0', c: '#c4b9a4' }[MUNDO[n][3]]; g.beginPath(); l.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.fill(); }); }
   function draw(now, dt) {
-    const [lx0, ly0] = isle(me) > 3 && cam && lugar()?.olha?.(J) || [0, 0], [cx, cy] = Casa.toScreen(me.x + .5, me.y + .5, 20), gx = cx - view.w / 2 + lx0, gy = cy - view.h / 2 + ly0 - (isle(me) === 2 && me.x < 2 * UP + 16 ? Math.min(60, view.h * .2) : 0); // looks up a little in front of the house, which is tall
+    const [lx0, ly0] = isle(me) > 3 && cam && lugar()?.olha?.(J) || [0, 0], [cx, cy] = Casa.toScreen(me.x + .5, me.y + .5, 20), gx = cx - view.w / 2 + lx0, gy = cy - view.h / 2 + ly0 - (isle(me) === 91 && me.x < Terras.PORTAO[0] + 3 ? Math.min(60, view.h * .2) : 0); // looks up a little in front of the house, which is tall
    
     if (!cam) cam = { fx: gx, fy: gy }; const k = calm ? 1 : 1 - Math.exp(-dt * 7), snap = v => Math.round(v * zoom) / zoom; cam.fx += (gx - cam.fx) * k; cam.fy += (gy - cam.fy) * k; const [ax, ay] = Casa.toScreen(me.x + .5, me.y + .5); cam.x = snap(ax) - snap(ax - cam.fx); cam.y = snap(ay) - snap(ay - cam.fy); /* same rounding as the character, so it does not shiver */ g.setTransform(zoom, 0, 0, zoom, 0, 0); g.imageSmoothingEnabled = false;
     g.globalCompositeOperation = 'source-over'; if (MUNDO[isle(me)]) mar(now); else if (luz().ceu) g.drawImage(skyOf(), 0, 0); else { g.fillStyle = luz().fundo; g.fillRect(0, 0, view.w, view.h); } const place = isle(me), chao = cam, partes = vizinhas(place).map(n => { const [a, b] = salto(n), [u, v] = OFF(n), S = Casa.sizeOf(n), q = { n, s: [a, b], cam: { ...chao, x: chao.x + a, y: chao.y + b }, x: u - chao.x - a, y: v - chao.y - b, w: S.w, h: S.h }; return q; }).filter(q => q.n === place || q.x < view.w && q.y < view.h && q.x + q.w > 0 && q.y + q.h > 0 && feitas.has(q.n) && sheets[q.n]);
@@ -1102,7 +1102,7 @@
   /* ---------- cover ---------- */
   function whoIsIn() {
     if (!cover) return; const names = [...folk.values()].filter(p => !p.mine).map(p => p.name), vem = [...entrada.values()].map(p => p.name || 'alguém'), mais = vem.length ? ' Na entrada: ' + vem.join(', ') + '.' : '';
-    $('quemta').textContent = names.length ? 'Na casa agora: ' + names.join(', ') + '.' + mais : state === 'wait' ? 'Vendo quem está na casa…' : state === 'on' ? 'Ninguém na casa ainda. Você abre a porta!' + mais : 'Sem conexão ao vivo agora. Dá para entrar mesmo assim.';
+    $('quemta').textContent = names.length ? 'Na cidade agora: ' + names.join(', ') + '.' + mais : state === 'wait' ? 'Vendo quem está na cidade…' : state === 'on' ? 'Ninguém na cidade ainda. Você chega primeiro!' + mais : 'Sem conexão ao vivo agora. Dá para entrar mesmo assim.';
   }
   function openCover(done) {
     cover = true; document.body.classList.add('capa'); $('capa').hidden = false; const novo = $('versao'); novo.textContent = 'Versão ' + VERSAO + ': o que há de novo'; novo.classList.toggle('nova', !!temNova); novo.onclick = () => { dlg.inert = false; veNovidades(() => { if (cover) { dlg.inert = true; $('capa').inert = false; novo.classList.remove('nova'); novo.focus(); } }); }; const rest = [...document.body.children].filter(e => e.id !== 'capa' && e.tagName !== 'SCRIPT'); rest.forEach(e => { e.inert = true; });
@@ -1146,8 +1146,8 @@
   const start = async d => {
     const goTo = Lugares.LISTA.find(l => l.id === new URLSearchParams(location.search).get('lugar')), far = Number.isInteger(d?.x) ? Casa.isle(d.x) : goTo ? goTo.n : 0; if (far > 3 && await prontifica(far)) {  adopt(far); if (goTo) { const e = Casa.PLACES[far].entrada; d = { x: e[0] + far * UP, y: e[1] }; } }
     const volta = !Number.isInteger(d?.x) && !goTo && me.name && await antes(); if (volta) { [me.x, me.y] = [me.tx, me.ty] = volta; }
-    else if (d && Number.isInteger(d.x) && Casa.free(d.x, d.y)) { me.x = me.tx = d.x; me.y = me.ty = d.y; on = { ...d.on, vitrola: false }; bakeDark(); } else { const spots = [[24, 11], [23, 12], [24, 13], [26, 11], [22, 13], [16, 11], [17, 10]]; [me.x, me.y] = [me.tx, me.ty] = pick(spots); }
-    zoom = store.get('zoom', 0) || (innerWidth < 560 ? 2 : Math.max(2, Math.min(4, Math.round(Math.min(innerWidth / 420, innerHeight / 290))))); fit(); if (d?.msg) $('msg').value = d.msg; requestAnimationFrame(loop); connect(); lugar()?.chegou?.(J); [0, 1].forEach(n => setTimeout(() => sheet(n), 600 + n * 500)); if (d && Number.isInteger(d.x)) { if (!me.name) who(); } else openCover(() => { if (me.name) { say('Que bom te ver de novo!'); avisaNovidades(); } else who(); });
+    else if (d && Number.isInteger(d.x) && Casa.free(d.x, d.y)) { me.x = me.tx = d.x; me.y = me.ty = d.y; on = { ...d.on, vitrola: false }; bakeDark(); } else { [me.x, me.y] = [me.tx, me.ty] = pick(Chegada.PONTO); me.dir = 's'; Chegada.espera(); await prontifica(2); } // nobody lives here yet: everybody arrives by bus
+    zoom = store.get('zoom', 0) || (innerWidth < 560 ? 2 : Math.max(2, Math.min(4, Math.round(Math.min(innerWidth / 420, innerHeight / 290))))); fit(); if (d?.msg) $('msg').value = d.msg; requestAnimationFrame(loop); connect(); lugar()?.chegou?.(J); [0, 1].forEach(n => setTimeout(() => sheet(n), 600 + n * 500)); if (d && Number.isInteger(d.x)) { if (!me.name) who(); } else openCover(() => { if (me.name) { Chegada.parte(); say('Que bom te ver de novo!'); avisaNovidades(); } else who(); });
   };
   window.claude?.hot?.snapshot?.(() => ({ x: me.tx, y: me.ty, on, msg: $('msg').value })); window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
   window.__casa = { get trilha() { return trilha; }, J, adopt, ride, byId, hora: setHora, damas, me, dog, dogOptions, sendDog, folk, share, voz, listeners, npcs, npcOptions, world, on: () => on, options: id => options(byId[id]), disc, go, cam: () => cam, zoom: () => zoom, get nodes() { return porIlha.flat(); }, feitas, sheets, trecho, prontifica, teleporta, noMundo, parteDe, elosDe, entre };

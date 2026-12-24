@@ -1,6 +1,7 @@
 /* The land between the places: one big island. North (top of the screen) are the snowy mountains, south is the sea.
      Terras.MUNDO  island on the grid -> [x, y] of its corner, in tiles, seen from the square
-     Terras.PECAS  the pieces that are only land (43 to 57): mountains, snow fields, the thaw, blocks of shops seen from behind, meadows and the seafront
+     Terras.PECAS  the pieces that are only land (43 to 57, and 90 to 92, the new neighbourhood): mountains, snow fields, the thaw, blocks of shops seen from behind, meadows and the seafront
+     Terras.LOTES  the nine lots for sale in the cul-de-sac: number, island, corner and size of the ground of the house, side of the street (the tenth is the house of the game)
      Terras.funde(n, x, y)  colour that a neighbour lends to the edge of island n, or null */
 const Terras = (() => {
   const { I, P, art, lit, dim, seeded, INK, arvore: tree, banco: bench, canteiro: flowers, poste: post, por: put } = Casa.kit, UP = Casa.UP, { pinheiro, palmeira, grao } = Natureza;
@@ -9,6 +10,7 @@ const Terras = (() => {
 
   // island: [x, y, width, land]. Land is what its edge looks like: n snow, m where the snow melts into grass, g grass, a sand, c city stone
   const MUNDO = {
+    90: [-95, -40, 69, 'g'], 91: [-95, -20, 69, 'g'], 92: [-95, 0, 69, 'g'], // the cul-de-sac, on its own cape in the west
     43: [-26, -100, 100, 'n'], 44: [74, -100, 100, 'n'],
     45: [-26, -80, 46, 'n'], 39: [20, -80, 54, 'n'], 46: [74, -80, 100, 'n'],
     53: [-26, -60, 100, 'm'], 54: [74, -60, 100, 'm'],
@@ -19,10 +21,10 @@ const Terras = (() => {
     51: [-26, 40, 84, 'a'], 52: [58, 40, 84, 'a'], 11: [142, 40, 32, 'a']
   };
   // the coast: strips of water around the land, only to look at. [x, y, width, land next to it, side]
-  const COSTA = {}; { let n = 58; const L = { '-100': 'n', '-80': 'n', '-60': 'm', '-40': 'g', '-20': 'g', 0: 'g', 20: 'g', 40: 'a' }; Object.entries(L).forEach(([y, t]) => { MUNDO[n] = [-32, +y, 6, t]; COSTA[n++] = 'o'; MUNDO[n] = [174, +y, 6, t]; COSTA[n++] = 'l'; }); [[-32, 70], [38, 70], [108, 72]].forEach(([x, w]) => { MUNDO[n] = [x, -120, w, 'n']; COSTA[n++] = 'n'; }); [[-32, 90], [58, 90], [148, 32]].forEach(([x, w]) => { MUNDO[n] = [x, 60, w, 'a']; COSTA[n++] = 's'; }); }
+  const COSTA = {}; { let n = 58; const L = { '-100': 'n', '-80': 'n', '-60': 'm', '-40': 'g', '-20': 'g', 0: 'g', 20: 'g', 40: 'a' }; Object.entries(L).forEach(([y, t]) => { MUNDO[n] = [+y >= -40 && +y < 20 ? -101 : -32, +y, 6, t]; COSTA[n++] = 'o'; MUNDO[n] = [174, +y, 6, t]; COSTA[n++] = 'l'; }); [[-32, 70], [38, 70], [108, 72]].forEach(([x, w]) => { MUNDO[n] = [x, -120, w, 'n']; COSTA[n++] = 'n'; }); [[-32, 90], [58, 90], [148, 32]].forEach(([x, w]) => { MUNDO[n] = [x, 60, w, 'a']; COSTA[n++] = 's'; }); MUNDO[n] = [-101, -60, 69, 'g']; COSTA[n++] = 'n'; MUNDO[n] = [-101, 20, 69, 'g']; COSTA[n++] = 's'; }
   const FUNDO = Object.keys(MUNDO).map(Number).sort((a, b) => MUNDO[a][1] - MUNDO[b][1] || MUNDO[a][0] - MUNDO[b][0]);
   // the picture of the world: corner, size in tiles, room above for the mountains; naFoto gives the place in it, from 0 to 1
-  const FOTO = { x: -32, y: -106, w: 212, d: 172, alto: 230 }, naFoto = (X, Y) => [(X - FOTO.x - Y + FOTO.y + FOTO.d) / (FOTO.w + FOTO.d), ((X - FOTO.x + Y - FOTO.y) * 8 + FOTO.alto) / ((FOTO.w + FOTO.d) * 8 + FOTO.alto)];
+  const FOTO = { x: -101, y: -106, w: 281, d: 172, alto: 230 }, naFoto = (X, Y) => [(X - FOTO.x - Y + FOTO.y + FOTO.d) / (FOTO.w + FOTO.d), ((X - FOTO.x + Y - FOTO.y) * 8 + FOTO.alto) / ((FOTO.w + FOTO.d) * 8 + FOTO.alto)];
   const em = (X, Y) => FUNDO.find(n => { const [x, y, w] = MUNDO[n]; return X >= x && X < x + w && Y >= y && Y < y + 20; });
 
   /* ---------- colours of the ground, in tiles of the whole world, so one piece follows the other ---------- */
@@ -34,7 +36,7 @@ const Terras = (() => {
   const degelo = (x, y, k) => { const u = (y + 60) / 20, v = u * 1.7 + .02 + (onda(x * 1.5, y * 1.5) - .5) * .9; if (v < .42) return v > .36 ? '#d3e0ea' : neve(x, y, k); return mistura(relva(x, y, k), '#a3ae90', Math.max(0, Math.min(.75, (1.02 - v) * 1.35))); };
   const COR = { n: neve, m: degelo, g: relva, a: areia };
   // paths: lines from place to place, in tiles of the world
-  const TRILHAS = [[[-22, -82], [160, -82]], [[-8, -67], [-9, -82]], [[88, -70], [97, -75], [97, -82]], [[-20, -70], [-8, -67], [6, -68.5], [21, -68.5]], [[73, -68.5], [88, -70], [104, -65], [101, -58], [108, -50], [106, -39]], [[108, -50], [128, -53], [134, -39]], [[-8, -67], [-12, -59], [-4, -51], [4, -46], [4, -29]], [[4, -46], [30, -50], [60, -48], [80, -53], [108, -50]], [[128, -53], [148, -48.5], [158, -44], [158, -30], [166, -22], [166, -9]], [[30, -50], [36, -40], [36, -29]], [[75.5, -21], [75.5, -12]], [[107, -21], [107, -9]], [[134, -21], [134, -9]], [[-13, -1], [-13, 10], [1, 10]], [[-13, 10], [-14, 22], [-10, 32], [-10, 42]], [[-12, 28], [3, 27]], [[130, 37], [140, 34], [150, 30], [166, 26], [166, 19]], [[150, 30], [152, 41]], [[-13, 10], [-19, -1]]];
+  const TRILHAS = [[[-22, -82], [160, -82]], [[-8, -67], [-9, -82]], [[88, -70], [97, -75], [97, -82]], [[-20, -70], [-8, -67], [6, -68.5], [21, -68.5]], [[73, -68.5], [88, -70], [104, -65], [101, -58], [108, -50], [106, -39]], [[108, -50], [128, -53], [134, -39]], [[-8, -67], [-12, -59], [-4, -51], [4, -46], [4, -29]], [[4, -46], [30, -50], [60, -48], [80, -53], [108, -50]], [[128, -53], [148, -48.5], [158, -44], [158, -30], [166, -22], [166, -9]], [[30, -50], [36, -40], [36, -29]], [[75.5, -21], [75.5, -12]], [[107, -21], [107, -9]], [[134, -21], [134, -9]], [[-13, -1], [-13, 10], [1, 10]], [[-13, 10], [-14, 22], [-10, 32], [-10, 42]], [[-12, 28], [3, 27]], [[130, 37], [140, 34], [150, 30], [166, 26], [166, 19]], [[150, 30], [152, 41]], [[-13, 10], [-19, -1]], [[-38.5, -6], [-38.5, 10], [-34, 13], [-24, 9], [-13, 10]]];
   // running water: from the foot of the mountain, by the camp, to the pond behind the shops; the brook of the wood ends there too. [x, y, half width]
   const RIOS = [[[147.5, -52, .3], [146.6, -48, 1.2], [145.6, -42, 2.6], [145.6, -20, 2.6], [145.6, -15, 2.8]], [[113.4, -20.5, 1.2], [114, -17.5, 1.1], [119, -14.6, 1.1], [128, -15.4, 1.2], [138, -15, 1.6]]].flatMap(l => l.slice(1).map((q, i) => [l[i], q]));
   const rio = (x, y) => { if (y < -53 || y > -8 || x < 108 || x > 158) return 9; let m = 9; for (const [[a, b, r], [c, d, s]] of RIOS) { const u = Math.max(0, Math.min(1, ((x - a) * (c - a) + (y - b) * (d - b)) / ((c - a) ** 2 + (d - b) ** 2))); m = Math.min(m, Math.hypot(x - a - (c - a) * u, y - b - (d - b) * u) - r - (s - r) * u); } m = Math.min(m, (Math.hypot((x - 145) / 8.5, (y + 14.8) / 3.4) - 1) * 3.4); return m + (onda(x * 2, y * 2) - .5) * .5; };
@@ -42,10 +44,28 @@ const Terras = (() => {
   // only the lines that pass by this tile are measured, so the ground is painted fast
   const perto = (x, y) => { const k = Math.floor(x) * 1000 + Math.floor(y); let l = casas.get(k); if (!l) casas.set(k, l = SEG.filter(s => reta(s, Math.floor(x) + .5, Math.floor(y) + .5) < 4)); if (!l.length) return 9; let m = 9; for (const s of l) m = Math.min(m, reta(s, x, y)); return m + (onda(x * 2, y * 2) - .5) * .7; };
   const mar = x => 14.2 + Math.sin(x * .21) * .8 + Math.sin(x * .083) * 1.1; // where the water starts, along the seafront
+  /* ---------- the cul-de-sac: the avenue goes on to the west, gets narrower and ends in a circle with a garden ---------- */
+  // the house of the game faces the circle from the west (LAR, in bairro.js, 12 x 20 tiles); the other nine are lots for sale.
+  // each lot, clockwise from the entrance: [corner of the ground of the house from the centre of the circle, start of the drive when it is not in the circle], in tiles
+  const RX = -63, RY = -10, LW = 10, LD = 9, LX = -28, LAR = Casa.LAR, LOTES = [[13, -20], [1, -27], [-11, -27], [-23, -20], [-23, 11], [-11, 18], [1, 18], [13, 11], [26, 10, 31, 2.6]].map(([u, v, a, b], i) => {
+    const cx = u + LW / 2, qy = v < 0 ? v + LD : v, r = Math.hypot(cx, qy), n = 91 + Math.floor((RY + v + 20) / 20), de = a ? [a, b] : [cx / r * 13.9, qy / r * 13.9], m = Math.hypot(cx - de[0], qy - de[1]);
+    return { numero: i + 1, n, x: RX + u - MUNDO[n][0], y: RY + v - MUNDO[n][1], w: LW, d: LD, frente: v < 0 ? 'py' : 'ny', u, v, guia: [...de, (cx - de[0]) / m, (qy - de[1]) / m, m] }; });
+  const piche = k => k < .1 ? '#50555f' : k > .93 ? '#6b707b' : '#5b606b', laje = (x, y, k) => f(x, 1.5) < .05 || f(y, 1.5) < .06 ? '#a89b87' : k < .1 ? '#c9b99c' : '#d3c4a8';
+  // null where there is only grass
+  const bairro = (X, Y, k) => {
+    const u = X - RX, v = Y - RY, r = Math.hypot(u, v), e = Math.max(0, Math.min(1, (u - 16) / 14)), s = e * e * (3 - 2 * e), m = Math.abs(v + 3.5 * s), h = 2.8 + .7 * s, p = 2.2 + .7 * s; // e: 0 at the circle, 1 at the avenue
+    if (r < 5) return null; if (r < 5.25) return '#e4dccb'; if (r < 11.6 || u > 0 && m < h) { if (r < 11.6 ? Math.abs(r - 8.4) < .06 && f(Math.atan2(v, u), .3) < .17 : r > 12.4 && r < 13.6 ? f(v + 3.5 * s, .9) < .5 && m < h - .3 : r > 14.6 && m < .06 && f(u, 2) < 1.1) return '#e9e4d8'; return piche(k); }
+    if (u >= LX && u < LX + 12 && v >= -10 && v < 10) return LAR.floor(u - LX, v + 10); if (u < 0 && u >= LX + 12 && r > 14 && v > -10 && v < 2.2) return v < -1.4 ? LAR.floor(11 + f(u), v + 10) : v < 0 ? null : f(u, 2) < .06 ? '#aaa59c' : k < .1 ? '#bdb8ae' : '#c8c3b9';
+    if (r < 11.85 || u > 0 && m < h + .2) return '#e4dccb'; if (r < 14 || u > 0 && m < h + p) return laje(X, Y, k);
+    for (const l of LOTES) { const [a, b, c, d, q] = l.guia, z = (u - a) * c + (v - b) * d, lado = Math.abs((u - a) * d - (v - b) * c); // the drive, then the ground of the house, then the mown grass around it
+      if (z > 0 && z < q + .4 && lado < 1.5 && !(u >= l.u && u < l.u + LW && v >= l.v && v < l.v + LD)) return lado > 1.36 ? '#a7a199' : f(z, 2) < .06 ? '#aaa59c' : k < .1 ? '#bdb8ae' : '#c8c3b9';
+      const g = Math.min(u - l.u, l.u + LW - u, v - l.v, l.v + LD - v); if (g > 0) return g < .14 ? '#fffaf0' : g < .3 ? '#a9845a' : k < .1 ? '#b8905f' : k > .94 ? '#d9bb8a' : onda(X * 2, Y * 2) > .6 ? '#cfae7c' : '#c7a471'; if (g > -1) return k < .06 ? '#6da159' : f(X + Y, 2) < 1 ? '#7fb868' : '#74ad5f'; }
+    return null;
+  };
   const chao = (n, x, y) => {
     const [ox, oy, w, t] = MUNDO[n], X = x + ox, Y = y + oy, k = grao(x + n, y);
     if (COSTA[n]) { // how far from the land, with bays and capes, then rock or sand, foam and shallow water
-      const dx = Math.max(-26 - X, X - 174, 0), dy = Math.max(-100 - Y, Y - 60, 0); let d = Math.hypot(dx, dy) - onda(X * 1.3 + 40, Y * 1.3) * 3.6 + .5; const q = Y - 40 - mar(X); if (q > -1.3) d = Math.max(d, q < 0 ? .8 : q < .5 ? 1.3 : 1.4 + q * .45);
+      const fora = (a, b, c, e) => Math.hypot(Math.max(a - X, X - c, 0), Math.max(b - Y, Y - e, 0)); let d = Math.min(fora(-26, -100, 174, 60), fora(-95, -40, -26, 20)) - onda(X * 1.3 + 40, Y * 1.3) * 3.6 + .5; const q = Y - 40 - mar(X); if (q > -1.3) d = Math.max(d, q < 0 ? .8 : q < .5 ? 1.3 : 1.4 + q * .45);
       if (d > 3) return null; if (d > 2.1) return k < .5 && d > 2.6 ? null : '#5fb3ca'; if (d > 1.5) return k < .1 ? '#6cc0d0' : '#7cc9d6'; if (d > 1.25) return '#e9fafc'; if (d > (t === 'a' ? .95 : .55)) return t === 'n' ? k < .2 ? '#8f98a8' : k > .8 ? '#c3ccd8' : '#a7aebb' : k < .1 ? '#c9a970' : '#d4b67c'; return COR[t](X, Y, k); }
     if (t === 'a') { // the seafront, one line of sand and sea from side to side: promenade, sand, foam and sea
       const m = mar(X); if (y > 18.6 + onda(X, 3) * 1.4) return AGUA; if (y > m) return y < m + .5 ? '#e9fafc' : y < m + 1.3 ? '#9adbe3' : y < m + 2.6 ? k < .1 ? '#6cc0d0' : '#7cc9d6' : k < .06 || f(X + Math.sin(y * 2) * .5, 2.2) < .1 ? '#3f97b3' : '#4aa3bd';
@@ -53,6 +73,7 @@ const Terras = (() => {
     }
     const d = perto(X, Y), a = rio(X, Y);
     if (a < .75) { if (a < .3 && d < 1) return f(X, .5) < .07 ? '#5d3a28' : d > .86 ? '#7a4c33' : k < .12 ? '#b8794a' : '#a8673f'; if (a > .12) return t === 'm' && Y < -48 ? '#c9d5e3' : k < .2 ? '#b8a27a' : '#c9b48a'; if (a > 0) return '#cfe9e2'; const o = Math.sin(Y * 3.1 + Math.sin(X * 4) * 1.2); return a > -.35 ? '#6cc0d0' : o > .93 && k > .3 ? '#8fd0da' : k < .1 ? '#5fa8bf' : '#4f9ab3'; }
+    if (n >= 90 && n < 93) { const c = bairro(X, Y, k); if (c) return c; }
     if (RUAS[n]) { const c = beco(n, x, y, k); if (c) return c; }
     if (d < 1.15) return t === 'n' || t === 'm' && Y < -51 + onda(X, Y) * 5 ? k < .12 ? '#c9d5e3' : '#d6dfea' : k < .12 ? '#c9a566' : k > .92 ? '#ecd6a2' : '#dcbf86'; if (d < 1.32) return t === 'n' || t === 'm' && Y < -51 + onda(X, Y) * 5 ? '#bccbdc' : '#b8955a';
     return COR[t](X, Y, k);
@@ -65,7 +86,7 @@ const Terras = (() => {
     if (y < 9.4) return null; if (y < 9.6) return '#a89b87'; const l = Math.floor(y / .7), u = x + (l % 2) * .45; return y > 13.4 && y < 13.6 ? '#8d8373' : f(u, .9) < .07 || f(y, .7) < .08 ? '#a39986' : ['#c4b9a4', '#bbb09b', '#cbc1ad'][(Math.floor(u / .9) * 7 + l * 3) % 3]; };
   const funde = (n, x, y) => {
     const p = MUNDO[n], [ox, oy, w, t] = p; if (n === 2 && y > 17.8 && x > 14.8 && x < 21.2) return y < 18 ? '#e4dccb' : f(x, .8) < .06 || f(y, .8) < .07 ? '#b7a88f' : '#d9ccb2'; // the road ends on a pavement, at the park
-    if (n === 7 && x < 1.4 || n === 6 && x > w - 1.4) return f(x, .7) < .06 || f(y, .7) < .07 ? '#a89b87' : '#d3c4a8'; if (t === 'c' || t === 'm') return null; let m = 1.8, v = null; [[x, -1, 0], [w - x, 1, 0], [y, 0, -1], [20 - y, 0, 1]].forEach(([d, a, b]) => { if (d < m) { const q = em(ox + x + a * (d + .1), oy + y + b * (d + .1)), l = q && MUNDO[q][3]; if (l && l !== 'c' && l !== 'm' && (l !== t || !PECAS.includes(n) && PECAS.includes(q) && !RUAS[q] && rio(ox + x, oy + y) > 1.4)) { m = d; v = l; } } });
+    if (n === 6 && x > w - 1.4) return f(x, .7) < .06 || f(y, .7) < .07 ? '#a89b87' : '#d3c4a8'; if (t === 'c' || t === 'm') return null; let m = 1.8, v = null; [[x, -1, 0], [w - x, 1, 0], [y, 0, -1], [20 - y, 0, 1]].forEach(([d, a, b]) => { if (d < m) { const q = em(ox + x + a * (d + .1), oy + y + b * (d + .1)), l = q && MUNDO[q][3]; if (l && l !== 'c' && l !== 'm' && (l !== t || !PECAS.includes(n) && PECAS.includes(q) && !RUAS[q] && rio(ox + x, oy + y) > 1.4)) { m = d; v = l; } } });
     return v && liso((ox + x) * 1.7, (oy + y) * 1.7) > .5 + m * .28 ? COR[v](ox + x, oy + y, grao(x, y)) : null;
   };
 
@@ -79,7 +100,7 @@ const Terras = (() => {
   })], { noShadow: true });
 
   /* ---------- the pieces ---------- */
-  const PECAS = [], TEMA = { 6: 'delicias', 7: 'avenida', 43: 'natal', 44: 'natal', 45: 'natal', 46: 'natal', 53: 'natal', 54: 'caminho', 55: 'caminho', 56: 'delicias', 57: 'avenida', 47: 'caminho', 48: 'caminho', 49: 'caminho', 50: 'caminho', 51: 'praia', 52: 'praia', 42: 'arvore' };
+  const PECAS = [], TEMA = { 6: 'delicias', 7: 'avenida', 43: 'natal', 44: 'natal', 45: 'natal', 46: 'natal', 53: 'natal', 54: 'caminho', 55: 'caminho', 56: 'delicias', 57: 'avenida', 90: 'caminho', 91: 'caminho', 92: 'caminho', 47: 'caminho', 48: 'caminho', 49: 'caminho', 50: 'caminho', 51: 'praia', 52: 'praia', 42: 'arvore' };
   const flocos = Array.from({ length: 90 }, (_, i) => { const s = seeded(i + 3); return [s(), s(), .5 + s(), s() * 6]; }), nevando = (g, J) => { const { w, h } = J.vista, t = J.calmo ? 0 : performance.now() / 1000; g.fillStyle = '#ffffff'; flocos.forEach(([a, b, v, q], i) => { const s = i % 4 ? 1 : 2; g.fillRect(Math.round((a * w + Math.sin(t * v + q) * 9 + w) % w), Math.round((b * h + t * 22 * v) % h), s, s); }); };
   const seco = n => (x, y) => { const X = x + .5 + MUNDO[n][0], Y = y + .5 + MUNDO[n][1]; return rio(X, Y) > -.1 || perto(X, Y) < 1; };
   const molha = n => (x, y) => y < mar(x + MUNDO[n][0]) + .6; // people get their feet wet, and stop there
@@ -109,6 +130,31 @@ const Terras = (() => {
   peca(55, 'rotatoria', 'Rua do Lago', [tree('rtArv', 7, 6, 1), ...[2, 5, 10].map((x, i) => flowers('rtF' + i, [6, 8, 7][i], [7, 7, 5][i], 1, 1, [['#d9478a', '#f08bb4', '#fff1c4'], ['#e8b53a', '#f28c38', '#fff1c4']][i % 2])), ...beira(55, 55, 15), bench('rtB1', 16, 8, 'ny'), bench('rtB2', 34, 8, 'ny'), ...espalha(55, 16, 31, mata(55), 2.1, [[0, 0, 15, 14], [0, 9, 55, 11], [15, 7, 4, 2], [33, 7, 4, 2]])]);
   peca(56, 'beco', 'Beco das Delícias', [...beira(56, 57), bench('bcB1', 8, 8, 'ny'), bench('bcB2', 27, 9, 'ny'), ...espalha(56, 14, 32, mata(56), 2.1, [[0, 9, 57, 11], [7, 7, 4, 2], [26, 7, 4, 3]])]);
   peca(57, 'fundos', 'Beco da Avenida', [...beira(57, 88), bench('fdB1', 20, 8, 'ny'), bench('fdB2', 50, 8, 'ny'), ...espalha(57, 34, 33, mata(57), 2.1, [[0, 9, 88, 11], [19, 7, 4, 2], [49, 7, 4, 2]])]);
+
+  /* ---------- the new neighbourhood: maples, nine lots for sale, the house, a mailbox at each drive ---------- */
+  const bordo = (id, x, y, s, grande) => I(id, x, y, 1, 1, () => [P([.3, .3, 0, .4, .4, grande ? 104 : 80], p => { const q = seeded(s * 17 + 3), [a, b] = p.pt(.5, .5), z = grande ? 1.35 : 1, C = [['#a83a24', '#cf5530', '#ee8445'], ['#b8641e', '#dc8a2c', '#f6b94e'], ['#8f2a2c', '#b93e35', '#dd6a4a']][s % 3], T = Math.round(34 * z);
+    p.oval(a, b, 9 * z, 4 * z, '#5d4a35'); p.px(a - 3, b - T, 6, T, '#6d4c3a'); p.px(a + 1, b - T, 2, T, '#573b2d'); [[0, -44, 20, 13], [-12, -38, 12, 8], [12, -39, 12, 8], [-6, -57, 13, 10], [6, -55, 13, 9], [0, -66, 8, 7]].forEach(([i, j, w, h]) => p.oval(a + i * z, b + j * z, w * z, h * z, C[0])); [[-3, -48, 15, 9], [-12, -41, 8, 5], [9, -44, 8, 5], [-4, -60, 10, 7], [-1, -68, 5, 4]].forEach(([i, j, w, h]) => p.oval(a + i * z, b + j * z, w * z, h * z, C[1]));
+    for (let i = 0; i < 52 * z; i++) { const w = q() * 6.28, d = Math.sqrt(q()); p.px(a - 2 + Math.cos(w) * d * 18 * z, b - 50 * z + Math.sin(w) * d * 15 * z, 3, 2, q() < .6 ? C[2] : C[1]); } for (let i = 0; i < 9; i++) p.px(a - 16 + q() * 32, b - 5 + q() * 10, 2, 1, C[i % 2 + 1]); })]);
+  const letras = (p, t, cx, y, s, c) => Casa.kit.escreve((u, v, w, h, k) => p.px(Math.round(cx - (t.length * 4 - 1) * s / 2) + u, y + v, w, h, k), t, 0, 0, s, c);
+  const volta = (x, y) => [[x, y + 1, 'ny'], [x + 1, y, 'nx'], [x - 1, y, 'px'], [x, y - 1, 'py']];
+  const vende = (l, x, y) => I('lote' + l.numero, x, y, 1, 1, () => [P([.3, .3, 0, .4, .4, 52], p => { const [a, b] = p.pt(.5, .5); p.oval(a, b, 7, 3, '#8a6a42'); [-17, 15].forEach(i => { p.px(a + i, b - 34, 3, 34, '#8a5a3a'); p.px(a + i, b - 34, 1, 34, '#b87a4d'); }); p.px(a - 21, b - 49, 43, 28, INK); p.px(a - 20, b - 48, 41, 26, '#fffaf0'); p.px(a - 20, b - 48, 41, 11, '#c4362f'); letras(p, 'A VENDA', a, b - 45, 1, '#ffffff'); letras(p, String(l.numero), a, b - 35, 2, '#c4362f'); })], { label: 'Lote ' + l.numero, verb: 'Ler a placa', brinca: ['“Lote ' + l.numero + '. À venda. Traga a sua casa!”', 'Terreno plano, sol da manhã e vizinhança tranquila.'], use: volta(x, y) });
+  const correio = (l, x, y) => I('correio' + l.numero, x, y, 1, 1, () => [P([.3, .3, 0, .4, .4, 28], p => { const [a, b] = p.pt(.5, .5); p.oval(a, b, 4, 2, '#4f8446'); p.px(a - 1, b - 14, 3, 14, '#8a5a3a'); p.box(.24, .3, 13, .56, .4, 10, '#3d68b2', '#5b86cf'); p.px(a + 8, b - 25, 2, 8, '#c4362f'); p.px(a + 8, b - 25, 5, 3, '#c4362f'); })], { label: 'Caixa de correio ' + l.numero, verb: 'Olhar', brinca: ['Vazia. Ainda não mora ninguém aqui.', 'Um folheto de pizza. Eles são rápidos.'], use: volta(x, y) });
+  const hidrante = (id, x, y) => I(id, x, y, 1, 1, () => [P([.3, .3, 0, .4, .4, 20], p => { const [a, b] = p.pt(.5, .5); p.oval(a, b, 6, 3, '#565b66'); p.px(a - 4, b - 14, 9, 14, INK); p.px(a - 3, b - 13, 7, 13, '#d9402f'); p.px(a - 3, b - 13, 2, 13, '#f07a5c'); p.px(a - 6, b - 10, 13, 4, '#d9402f'); p.px(a - 2, b - 17, 5, 4, '#f2b13c'); })], { label: 'Hidrante', verb: 'Olhar', brinca: ['Vermelhinho e brilhando. A Lani aprovaria.', 'Só os bombeiros podem abrir.'], use: volta(x, y) });
+  const cesta = (id, x, y) => I(id, x, y, 1, 1, () => [P([.35, .35, 0, .3, .3, 70], p => { const [a, b] = p.pt(.5, .5); p.oval(a, b, 7, 3, '#343943'); p.px(a - 1, b - 50, 3, 50, '#565b66'); p.px(a - 14, b - 68, 29, 21, INK); p.px(a - 13, b - 67, 27, 19, '#fffaf0'); p.px(a - 5, b - 60, 11, 1, '#c4362f'); p.px(a - 5, b - 60, 1, 8, '#c4362f'); p.px(a + 5, b - 60, 1, 8, '#c4362f'); p.px(a - 6, b - 51, 13, 2, '#f2752c'); for (let i = 0; i < 4; i++) p.px(a - 5 + i * 3, b - 49, 1, 7, '#e8eaec'); p.px(a - 4, b - 45, 9, 1, '#e8eaec'); })], { label: 'Cesta de basquete', verb: 'Arremessar', brinca: ['Chuá! Só rede.', 'Bateu no aro… e entrou!', 'Quase. A rua inteira viu.', 'De três pontos!'], use: volta(x, y) });
+  const placaRua = (id, x, y, t) => I(id, x, y, 1, 1, () => [P([.35, .35, 0, .3, .3, 62], p => { const [a, b] = p.pt(.5, .5), w = t.length * 4 + 7; p.oval(a, b, 4, 2, '#2d4038'); p.px(a - 1, b - 56, 3, 56, '#565b66'); p.px(a - w / 2 - 1, b - 58, w + 2, 13, INK); p.px(a - w / 2, b - 57, w, 11, '#2f6b4f'); letras(p, t, a, b - 54, 1, '#ffffff'); })], { label: 'Placa da rua', verb: 'Ler', brinca: ['“Rua dos Bordos. Sem saída: só para quem mora, visita ou se perdeu.”'], use: volta(x, y) });
+  { // everything is given from the centre of the circle and goes to the piece it falls on
+    const l = { 90: [], 91: [], 92: [] }, em3 = (u, v, faz) => { const X = RX + u, Y = RY + v, n = 91 + Math.floor((Y + 20) / 20); l[n].push(faz(X - MUNDO[n][0], Y - MUNDO[n][1])); }, giro = (r, a) => [Math.round(Math.cos(a) * r - .5), Math.round(Math.sin(a) * r - .5)];
+    LOTES.forEach((o, i) => { const [a, b, c, d] = o.guia; em3(o.u + LW / 2 - 1, o.v + LD / 2 - .5, (x, y) => vende(o, x, y)); em3(Math.round(a + c * 1.3 - d * 2.4 - .5), Math.round(b + d * 1.3 + c * 2.4 - .5), (x, y) => correio(o, x, y)); });
+    em3(-1, -1, (x, y) => bordo('bdMeio', x, y, 0, true)); [[-3, 1, 0], [2, -3, 1], [1, 2, 2]].forEach(([u, v, i]) => em3(u, v, (x, y) => flowers('bdF' + i, x, y, 2, 1, [['#d9478a', '#f08bb4', '#fff1c4'], ['#e8b53a', '#f28c38', '#fff1c4'], ['#8c79b8', '#c7b3e6', '#f7ecd0']][i]))); em3(-1, 3, (x, y) => bench('bdB1', x, y, 'py')); em3(3, -1, (x, y) => bench('bdB2', x, y, 'px'));
+    [.42, 1.18, 1.96, 2.72, 3.56, 4.32, 5.1, 5.86].forEach((a, i) => { const [u, v] = giro(12.8, a); em3(u, v, (x, y) => post('tbBd' + i, x, y)); }); em3(20, 3, (x, y) => placaRua('bdPlaca', x, y, 'RUA DOS BORDOS')); em3(24, -8, (x, y) => post('tbBd8', x, y)); em3(27, 1, (x, y) => post('tbBd9', x, y)); em3(-15, 3, (x, y) => post('tbBd10', x, y)); l[91].push(...LAR.itens(RX + LX - MUNDO[91][0]));
+    { const [u, v] = giro(12.6, 2.36); em3(u, v, (x, y) => hidrante('bdHid', x, y)); const [a, b] = giro(12.4, 3.92); em3(a, b, (x, y) => cesta('bdCesta', x, y)); }
+    // maples between the lots and along the coast, away from the ground of the houses, the drives and the street
+    const r = seeded(77), postos = []; for (let i = 0; i < 900 && postos.length < 36; i++) { const u = Math.floor(r() * 66) - 31, v = Math.floor(r() * 58) - 29, a = Math.hypot(u + .5, v + .5); if (a < 16 || bairro(RX + u + .5, RY + v + .5, .5) || perto(RX + u + .5, RY + v + .5) < 1.8 || u < LX + 13 && v >= -13 && v < 11 || LOTES.some(({ guia: [a, b, c, d, m] }) => { const z = (u + .5 - a) * c + (v + .5 - b) * d; return z > -1 && z < m + 1 && Math.abs((u + .5 - a) * d - (v + .5 - b) * c) < 3.4; }) || LOTES.some(o => u >= o.u - 1 && u <= o.u + LW && v >= o.v - 1 && v <= o.v + LD) || [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([c, d]) => /^#(5b60|d3c4|c8c3)/.test(bairro(RX + u + .5 + c, RY + v + .5 + d, .5) || '')) || postos.some(([c, d]) => Math.hypot(c - u, d - v) < 3.6)) continue; postos.push([u, v]); }
+    postos.forEach(([u, v], i) => em3(u, v, (x, y) => i % 5 === 4 ? pinheiro('bdP' + i, x, y, { alto: 78 }) : i % 7 === 5 ? tree('bdA' + i, x, y, 0) : bordo('bdT' + i, x, y, i)));
+    const luzes = n => ({ lamps: l[n].filter(i => /^tbBd/.test(i.id)).map(i => [i.x, i.y, 95]) });
+    peca(90, 'bordosNorte', 'Rua dos Bordos, lado norte', l[90], { ...luzes(90), calada: true, entrada: [32, 18, 's'] }); const lx = RX + LX - MUNDO[91][0], naCasa = x => x >= lx && x < lx + 12;
+    peca(91, 'bordos', 'Rua dos Bordos', l[91], { lamps: [...luzes(91).lamps, ...LAR.lamps.map(([x, y, r]) => [x + lx, y, r])], entrada: [50, 10, 'nw'], walls: LAR.walls(91, lx), zones: { fachada: ['Frente da casa', '', [91 * UP + lx + 9, 10]], bordos: ['Rua dos Bordos', '', [91 * UP + 50, 10]] }, zone: x => naCasa(x) ? 'fachada' : 'bordos' }); peca(92, 'bordosSul', 'Rua dos Bordos, lado sul', l[92], { ...luzes(92), calada: true, entrada: [32, 2, 'n'] });
+  }
   const pato = (p, a, b, c) => { p.oval(a, b, 5, 3, c); p.oval(a + 4, b - 4, 2, 2, c); p.px(a + 6, b - 4, 3, 1, '#f28c38'); p.px(a + 4, b - 5, 1, 1, INK); p.px(a - 5, b + 3, 11, 1, '#c5ecf2'); };
   const lagoa = I('lagoa', 22, 13, 7, 3, (on, fr) => [P([.05, .05, 0, 6.9, 2.9, 14], p => { const [a, b] = p.pt(3.5, 1.5); p.quad([[.1, .1, 1], [6.9, .1, 1], [6.9, 2.9, 1], [.1, 2.9, 1]], '#a79b8a'); p.quad([[.3, .3, 1], [6.7, .3, 1], [6.7, 2.7, 1], [.3, 2.7, 1]], '#5fa8bf'); p.quad([[.8, .8, 1], [6.2, .8, 1], [6.2, 2.2, 1], [.8, 2.2, 1]], '#74bccf'); [[1, 1], [5.6, .9], [4.4, 2.2]].forEach(([x, y]) => { const [u, v] = p.pt(x, y, 1); p.oval(u, v, 6, 3, '#558f5a'); p.px(u - 1, v - 3, 3, 3, '#f08bb4'); }); const s = [0, 1, 2, 1][fr % 4]; pato(p, a - 26 + s * 2, b - 8 + s, '#fffaf0'); pato(p, a + 6 - s, b + 4, '#f2cf56'); pato(p, a + 34 + s, b + 14, '#fffaf0'); })], { label: 'Laguinho dos patos', verb: 'Dar comida', always: true, anim: 4, brinca: ['Quá! Os patos adoraram.', 'Um pato fez que sim com a cabeça.', 'O amarelinho chegou primeiro. De novo.'], use: [[23, 12, 'py'], [25, 12, 'py'], [27, 12, 'py'], [25, 16, 'ny']] });
   peca(50, 'campina', 'Campina', [lagoa, ...espalha(50, 26, 12, mata(50), 2.1, [[22, 12, 7, 5]])], { gente: [
@@ -121,5 +167,5 @@ const Terras = (() => {
   // the places in other files lose the painted sky at the back and the way out: the land goes on
   Casa.hooks.limpa = L => MUNDO[L.n] && !PECAS.includes(L.n) && !COSTA[L.n] ? { ...L, solta: true, ...(MUNDO[L.n][3] === 'a' ? { floor: (x, y) => chao(L.n, x, y), limite: molha(L.n) } : {}), walls: L.walls.filter(w => !/^(pr|ca|pq)(Fundo|Lado)/.test(w.id)), items: L.items.filter(i => !i.saida) } : null;
   Casa.hooks.borda = (n, x, y) => COSTA[n] ? null : funde(n, x, y);
-  return { MUNDO, FUNDO, PECAS, COSTA, TEMA, AGUA, mar, FOTO, naFoto, em };
+  return { MUNDO, FUNDO, PECAS, LOTES, PORTAO: [91 * UP + RX + LX - MUNDO[91][0] + 13, 10], COSTA, TEMA, AGUA, mar, FOTO, naFoto, em };
 })();
