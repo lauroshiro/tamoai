@@ -4,3 +4,5 @@ node_modules/
 *.jpeg
 *.png
 *.pdf
+.dev.vars
+.wrangler/

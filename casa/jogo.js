@@ -258,13 +258,13 @@
     if (asking) return; if (voz.ligado) { voz.desligar(); return say('Microfone desligado.'); }
     asking = true;
     try { await voz.ligar(); store.set('mic', -1); say(live ? 'Microfone ligado. Só quem está perto, no mesmo ambiente, ouve você.' : 'Microfone ligado, mas você ainda está sem conexão com outras pessoas.', 6000); }
-    catch (e) { if (toque && e?.name !== 'NotFoundError') { const q = document.createElement('p'); q.textContent = PELO_NAVEGADOR + ' Se já estiver no navegador, confira se o microfone está permitido para claude.ai.'; J.painel('Microfone bloqueado', q); } else say(e?.name === 'NotFoundError' ? 'Nenhum microfone foi encontrado neste aparelho.' : 'O microfone não foi liberado. Confira a permissão de microfone do navegador para claude.ai e tente de novo.', 9000); }
+    catch (e) { if (toque && e?.name !== 'NotFoundError') { const q = document.createElement('p'); q.textContent = PELO_NAVEGADOR + ' Se já estiver no navegador, confira se o microfone está permitido para ' + (SITE ? 'este site.' : 'claude.ai.'); J.painel('Microfone bloqueado', q); } else say(e?.name === 'NotFoundError' ? 'Nenhum microfone foi encontrado neste aparelho.' : 'O microfone não foi liberado. Confira a permissão de microfone do navegador para ' + (SITE ? 'este site' : 'claude.ai') + ' e tente de novo.', 9000); }
     asking = false; micPaint(); share();
   }
   // asks for the microphone on the way in and lets it go at once: it only opens for real with the button.
   // The first yes, the one Claude asks for, reloads the page and still counts as a refusal here; the browser asks on the next try.
   // casa.mic = refusals in a row, -1 once it worked; after two, only the button asks
-  const toque = matchMedia('(pointer:coarse)').matches, PELO_NAVEGADOR = 'O aplicativo do Claude no celular não libera o microfone. Para falar, abra o link do jogo no navegador, como Chrome ou Safari.';
+  const toque = matchMedia('(pointer:coarse)').matches, SITE = !!window.claude?.site, PELO_NAVEGADOR = SITE ? 'O navegador não liberou o microfone. Se você abriu o link dentro de outro aplicativo, abra no Chrome ou no Safari.' : 'O aplicativo do Claude no celular não libera o microfone. Para falar, abra o link do jogo no navegador, como Chrome ou Safari.';
   const podeMic = () => !!navigator.mediaDevices?.getUserMedia && store.get('mic', 0) < 2;
   async function pedeMic() { // 'sim', 'nao' or 'bloqueado' (refused before anybody could have answered)
     if (asking || voz.ligado || !podeMic()) return ''; asking = true; const t = performance.now(), n = Math.max(0, store.get('mic', 0)); store.set('mic.pediu', Date.now());
@@ -365,6 +365,7 @@
   // why there is no live connection, in words the player can send back
   let motivo = ''; async function porque(c) {
     const u = await window.claude?.use?.('user').catch(() => null), id = u && await u.id(), edita = u && await u.canEdit(), grava = u && await u.can('data.write');
+    if (SITE) { motivo = `A conexão falhou. Recarregue a página. (código: ${c})`; if (dlg.open && !$('p-online').hidden) peopleList(); return; }
     motivo = (c === 'revoked' ? 'O acesso mudou enquanto o jogo estava aberto. Feche e abra o link de novo.' : !id && !edita ? 'O Claude não reconheceu a sua conta aqui. Entre em claude.ai com o e-mail convidado e abra o link de novo.' : !edita ? 'A sua conta foi reconhecida, mas sem permissão de Editor. Peça ao dono para mudar o convite para Editor.' : 'A conexão falhou. Feche o jogo e abra de novo.') + ` (código: ${c}, conta ${id ? 'sim' : 'não'}, editor ${edita ? 'sim' : 'não'}, grava ${grava === null || !u ? '?' : grava ? 'sim' : 'não'})`;
     if (dlg.open && !$('p-online').hidden) peopleList();
   }
@@ -1048,7 +1049,7 @@
       if (r === 'sim') say('Microfone liberado e desligado. Para falar, clique em Microfone.', 6000); else if (r === 'bloqueado' && toque) say('Sem microfone neste aplicativo.', 6000);
     };
     const aviso = $('avisomic'), voltou = store.get('mic', 0) === 1 && Date.now() - store.get('mic.pediu', 0) < 60000;
-    aviso.textContent = voltou ? 'Falta só um passo: clique em Entrar e permita o microfone no navegador também.' : toque ? 'Para falar com voz, abra pelo navegador do celular e permita o microfone ao entrar. O aplicativo do Claude não libera.' : 'Ao entrar, vamos pedir para usar o microfone. Ele começa desligado.';
+    aviso.textContent = voltou ? 'Falta só um passo: clique em Entrar e permita o microfone no navegador também.' : toque && !SITE ? 'Para falar com voz, abra pelo navegador do celular e permita o microfone ao entrar. O aplicativo do Claude não libera.' : 'Ao entrar, vamos pedir para usar o microfone. Ele começa desligado.';
     aviso.hidden = store.get('mic', 0) < 0 || !toque && !podeMic();
     // the question is answered here on the cover, because a yes may reload the page; a second click enters without waiting
     let espera = false; $('jogar').onclick = async () => {

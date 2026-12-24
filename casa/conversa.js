@@ -43,7 +43,7 @@ const Conversa = (() => {
     function explicar() {
       if (!nota) return;
       nota.textContent = falhou ? 'Nesta visita, a conversa não fica guardada.' : !pronta ? 'Buscando a conversa anterior…'
-        : pode ? `As últimas ${GUARDA} mensagens ficam guardadas. Só quem foi convidado para editar ou colaborar pode ler.`
+        : pode ? `As últimas ${GUARDA} mensagens ficam guardadas. ${window.claude?.site ? 'Só quem tem a senha pode ler.' : 'Só quem foi convidado para editar ou colaborar pode ler.'}`
         : 'Você vê a conversa anterior. O que você escrever fica guardado se houver aqui alguém que possa gravar.';
     }
     const falha = () => { falhou = true; mudar(false); };

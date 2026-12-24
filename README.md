@@ -15,6 +15,7 @@ A cidade é uma ilha só, e dá para atravessá-la a pé. No norte ficam as mont
 - `casa/`: o jogo. `casa.js` tem o mapa e os móveis, `jogo.js` o movimento, os menus e as ações, `bairro.js` a rua e a biblioteca, `cidade.js` as ruas e as fachadas, `terras.js` a ilha que junta tudo, `mapa.webp` a imagem do mapa, tirada do próprio jogo, `avatar.js` os bonecos, `lani.js` a cachorra, `editor.js` a tela de personagem, `trilha.js` e `caixa.js` a música, `conversa.js` o chat, `ponte.js` o caminho reserva para jogar junto, `voz.js` a voz por proximidade, `segura.js` o filtro do chat e a conferência do que chega de outras pessoas, `missoes.js` as missões, `guia.js` o que o oráculo da pracinha sabe sobre o jogo.
 - `casa/lugares/`: um arquivo por lugar do bairro (zoológico, museu, pet shop, loja de roupas, escolinha e outros). `arcade.js` é a base do boliche, da sinuca, do lago, do estádio e do kart. `pincel.js` é a tela de desenho do museu e da lousa.
 - `casa/alpha/`: o visual novo, visto de cima, ainda em teste. Dá para escolher na tela inicial.
+- `site/`: o servidor da versão em site.
 - `editor/`: o editor de personagem em uma página só dele. O `avatar.js` daqui é a versão mais nova do desenho dos bonecos; o cabeçalho do arquivo descreve como usar.
 - `trilhas/`: tocador das músicas 8-bit.
 
@@ -24,6 +25,15 @@ A cidade é uma ilha só, e dá para atravessá-la a pé. No norte ficam as mont
 python3 -m http.server 8000
 ```
 
-Depois abra `http://localhost:8000/casa/`.
+Depois abra `http://localhost:8000/casa/`. Assim o jogo roda para uma pessoa só. Para jogar junto ele precisa dos recursos dos artefatos do Claude ou do servidor abaixo.
 
-Fora do claude.ai o jogo roda para uma pessoa só. Conversa, voz, presença de outras pessoas e personagem salvo na conta usam recursos dos artefatos do Claude.
+## Em site, para jogar junto
+
+`site/servidor.js` é um Worker da Cloudflare com um Durable Object. Ele confere a senha, junta as pessoas, passa a conversa e a voz e guarda as últimas mensagens. `casa/ao-vivo.js` é a parte da página: pede a senha e faz para o jogo o papel que o Claude faz lá.
+
+1. No painel da Cloudflare, em Workers & Pages, crie um projeto importando este repositório. Não é preciso mudar nada na tela.
+2. Nas configurações do projeto, em Variables and Secrets, crie um segredo chamado `SENHA`, com pelo menos 6 letras. Sem ele ninguém entra.
+
+A senha nunca fica no repositório. Trocar o segredo desconecta quem entrou com a antiga assim que a pessoa recarregar.
+
+Para testar no computador, ponha `SENHA=alguma-coisa` em um arquivo `.dev.vars` e rode `npx wrangler dev`.

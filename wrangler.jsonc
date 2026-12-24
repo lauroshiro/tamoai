@@ -1,0 +1,10 @@
+{
+  // O jogo em site: arquivos de casa/ e o servidor de site/servidor.js. A senha é o segredo SENHA, criado no painel da Cloudflare.
+  "name": "tamoai",
+  "main": "site/servidor.js",
+  "compatibility_date": "2026-12-01",
+  "assets": { "directory": "./casa", "binding": "ASSETS", "run_worker_first": ["/ao-vivo/*"] },
+  "durable_objects": { "bindings": [{ "name": "SALA", "class_name": "Sala" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Sala"] }],
+  "observability": { "enabled": false }
+}
