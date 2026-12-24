@@ -1,4 +1,4 @@
-/* A parte da página na versão em site: pede a senha e oferece ao jogo o mesmo window.claude.use(...) que ele usa dentro do Claude,
+/* A parte da página na versão em site: pede a senha, cuida da conta de cada pessoa (usuário e PIN) e oferece ao jogo o mesmo window.claude.use(...) que ele usa dentro do Claude,
    só que ligado ao servidor deste repositório (site/servidor.js). Existem 'room' (presença e canais) e 'db' (conversa e lugares).
    Sem servidor, como em um arquivo aberto do computador, o jogo segue para uma pessoa só. */
 (() => {
@@ -72,20 +72,81 @@
     colecoes.set(nome, c); if (ligado) c.busca(); return c.api;
   }
 
-  /* ---------- a porta: senha antes de entrar ---------- */
+  /* ---------- a conta: usuário e PIN, com o personagem, as moedas e as missões guardados no servidor ----------
+     O jogo lê e grava tudo no armazenamento do navegador, como sempre. Aqui esses itens vão para a conta e voltam dela. */
+  const ITEM = /^(eu|moedas|notas|missoes|senha\.[\w.-]{1,40}|lugar\.[\w.-]{1,60}|recorde\.[\w.-]{1,60})$/;
+  let sessao = guarda.get('sessao'), nomeConta = guarda.get('conta') || '', versao = +guarda.get('versao') || 0, salvo = '', salvando = false, parou = false;
+  const itens = () => { const o = {}; try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k.startsWith('casa.') && ITEM.test(k.slice(5))) o[k.slice(5)] = localStorage.getItem(k); } } catch { /* janela privada */ } return Object.fromEntries(Object.entries(o).sort(([p], [q]) => p < q ? -1 : 1)); };
+  const troca = d => { try { Object.keys(itens()).forEach(k => localStorage.removeItem('casa.' + k)); Object.entries(d || {}).forEach(([k, v]) => { if (ITEM.test(k) && typeof v === 'string') localStorage.setItem('casa.' + k, v); }); } catch { /* cheio */ } };
+  const iguais = (p, q) => { const f = o => JSON.stringify(Object.entries(o || {}).sort(([x], [y]) => x < y ? -1 : 1)); return f(p) === f(q); };
+  const conta = async (fazer, o = {}, mais = {}) => { try { const r = await fetch('/ao-vivo/conta', { method: 'POST', headers: { 'x-passe': guarda.get('passe') || '' }, body: JSON.stringify({ fazer, ...o }), signal: mais.keepalive ? undefined : AbortSignal.timeout(12000), ...mais }); return await r.json(); } catch { return { erro: 'rede' }; } };
+  const anota = (s, nome, v) => { sessao = s; nomeConta = nome || ''; versao = v || 0; guarda.set('sessao', s || null); guarda.set('conta', nome || null); guarda.set('versao', v ? String(v) : null); };
+  async function salva(fim) {
+    if (!sessao || parou || salvando && !fim) return; versao = +guarda.get('versao') || versao; const d = itens(), s = JSON.stringify(d); if (s === salvo) return; salvando = true;
+    const r = await conta('salvar', { s: sessao, dados: d, base: versao }, fim && s.length < 60000 ? { keepalive: true } : {}); salvando = false;
+    if (r.versao) { salvo = s; versao = r.versao; guarda.set('versao', String(versao)); } else if (r.erro === 'outra') { const l = await conta('ler', { s: sessao }); if (l.versao && iguais(l.dados, d)) { salvo = s; versao = l.versao; guarda.set('versao', String(versao)); return; } parou = true; folhaConta('outra'); } else if (r.erro === 'sessao') { parou = true; caiu(); }
+  }
+  // a sessão acabou (PIN trocado em outro lugar): o que é da conta sai deste aparelho
+  function caiu() { devolve(); anota(null); folhaConta('entrar', 'Sua conta foi desconectada neste aparelho. Entre de novo.'); }
+  const devolve = () => { let v = null; try { v = JSON.parse(guarda.get('visitante')); } catch { /* nada guardado */ } troca(v); guarda.set('visitante', null); };
+  function recebe(r, nova) { if (!sessao && !nova) guarda.set('visitante', JSON.stringify(itens())); if (!nova) troca(r.dados); anota(r.s, r.nome, r.versao); guarda.set('visita', null); }
+  setInterval(() => salva(), 5000); addEventListener('pagehide', () => salva(true)); document.addEventListener('visibilitychange', () => { if (document.hidden) salva(true); });
+  // ao abrir a página: o que está na conta vale mais, a não ser que só este aparelho tenha mudado
+  async function retoma() {
+    if (!sessao) { if (!guarda.get('visita')) folhaConta('escolha'); return; } const r = await conta('ler', { s: sessao }); if (r.erro === 'sessao') return caiu(); if (r.trocar) return folhaConta('novo'); if (!r.versao) return; // sem rede: segue com a cópia deste aparelho
+    nomeConta = r.nome; const d = itens(); if (iguais(r.dados, d)) { versao = r.versao; guarda.set('versao', String(versao)); salvo = JSON.stringify(d); return; } if (r.versao === versao) return salva(); troca(r.dados); guarda.set('versao', String(r.versao)); parou = true; location.reload();
+  }
+
+  /* ---------- as folhas: senha do site e conta ---------- */
+  const CSS = '.folha{border:2px solid #1d2130;background:#f3ece0;color:#1d2130;padding:22px 24px;width:min(400px,calc(100% - 24px));font:16px/1.45 "Atkinson Hyperlegible",Verdana,sans-serif}.folha::backdrop{background:rgba(20,24,40,.72)}.folha h2{font:600 30px/1.1 "Pixelify Sans","Courier New",monospace;margin:0 0 8px}.folha p{margin:0 0 12px}.folha label{display:block;font-weight:700;margin-bottom:4px}.folha label+input{margin-bottom:12px}.folha .l{display:flex;gap:8px}.folha .l input{margin:0}.folha input{flex:1;min-width:0;width:100%;font:inherit;padding:9px 10px;border:2px solid #1d2130;background:#fffaf0;color:inherit;border-radius:0}.folha button{font:700 16px "Atkinson Hyperlegible",Verdana,sans-serif;min-height:46px;padding:6px 16px;border:2px solid #1d2130;background:#fffaf0;color:inherit;cursor:pointer;border-radius:0}.folha button.forte{background:#f2b13c}.folha .b{display:grid;gap:8px}.folha button:disabled{opacity:.6}.folha :focus-visible{outline:3px solid #b0472a;outline-offset:2px}.folha [role=status]{margin:10px 0 0;min-height:1.45em;color:#8e2f1b}';
+  const naPagina = f => document.body ? f() : addEventListener('DOMContentLoaded', f, { once: true });
+  // fica fora do body, porque a capa deixa o resto do body inerte. presa: não fecha com Esc
+  function novaFolha(id, titulo, html, presa) {
+    if (!document.getElementById('folha-css')) { const s = document.createElement('style'); s.id = 'folha-css'; s.textContent = CSS; document.head.append(s); }
+    const d = document.createElement('dialog'); let vai = false; d.id = id; d.className = 'folha'; d.setAttribute('aria-labelledby', id + 't'); d.innerHTML = `<h2 id="${id}t">${titulo}</h2>${html}<p role="status"></p>`;
+    d.addEventListener('keydown', e => e.stopPropagation()); d.addEventListener('cancel', e => { if (presa) e.preventDefault(); }); d.addEventListener('close', () => { if (presa && !vai) d.showModal(); else { d.remove(); document.getElementById('jogar')?.focus(); } });
+    document.documentElement.append(d); d.showModal(); return { d, q: s => d.querySelector(s), diz: t => { d.querySelector('[role=status]').textContent = t; }, fecha() { vai = true; d.close(); } };
+  }
   let folha = null;
   function porta(aviso = '') {
-    if (!document.body) return addEventListener('DOMContentLoaded', () => porta(aviso), { once: true }); if (folha) { folha.querySelector('[role=status]').textContent = aviso; return; }
-    folha = document.createElement('dialog'); folha.id = 'porta'; folha.setAttribute('aria-labelledby', 'portat'); folha.innerHTML = `<style>#porta{border:2px solid #1d2130;background:#f3ece0;color:#1d2130;padding:22px 24px;width:min(380px,calc(100% - 24px));font:16px/1.45 "Atkinson Hyperlegible",Verdana,sans-serif}#porta::backdrop{background:rgba(20,24,40,.72)}#porta h2{font:600 30px/1.1 "Pixelify Sans","Courier New",monospace;margin:0 0 8px}#porta p{margin:0 0 12px}#porta label{display:block;font-weight:700;margin-bottom:4px}#porta .l{display:flex;gap:8px}#porta input{flex:1;min-width:0;font:inherit;padding:9px 10px;border:2px solid #1d2130;background:#fffaf0;color:inherit;border-radius:0}#porta button{font:700 16px "Atkinson Hyperlegible",Verdana,sans-serif;min-height:46px;padding:6px 16px;border:2px solid #1d2130;background:#f2b13c;color:inherit;cursor:pointer;border-radius:0}#porta button:disabled{opacity:.6}#porta :focus-visible{outline:3px solid #b0472a;outline-offset:2px}#porta [role=status]{margin:10px 0 0;min-height:1.45em;color:#8e2f1b}</style>
-<h2 id="portat">tamoAI</h2><p>Só entra quem tem a senha. Peça para quem mandou o link.</p><form><label for="portas">Senha</label><div class="l"><input id="portas" type="password" autocomplete="current-password" autocapitalize="none" spellcheck="false" required><button>Entrar</button></div><p role="status"></p></form>`;
-    folha.addEventListener('cancel', e => e.preventDefault()); folha.addEventListener('keydown', e => e.stopPropagation()); folha.addEventListener('close', () => { if (folha) folha.showModal(); }); document.documentElement.append(folha); /* fora do body: a capa deixa o resto do body inerte */ const diz = t => { folha.querySelector('[role=status]').textContent = t; }, bt = folha.querySelector('button'), ca = folha.querySelector('input'); diz(aviso); folha.showModal(); ca.focus();
-    folha.querySelector('form').onsubmit = async e => {
-      e.preventDefault(); bt.disabled = true; diz('Conferindo…'); let r = null, o = {}; try { r = await fetch('/ao-vivo/entrar', { method: 'POST', body: JSON.stringify({ senha: ca.value }) }); o = await r.json(); } catch { /* sem rede */ } bt.disabled = false;
-      if (o.passe) { guarda.set('passe', o.passe); const f = folha; folha = null; f.close(); f.remove(); document.getElementById('jogar')?.focus(); return abre(); }
-      diz(o.erro === 'senha' ? 'Essa senha não confere.' : o.erro === 'espere' ? 'Muitas tentativas. Espere dez minutos e tente de novo.' : o.erro === 'sem-senha' ? 'O dono do jogo ainda não escolheu a senha deste site.' : 'O servidor não respondeu. Tente de novo daqui a pouco.'); ca.select();
+    if (!document.body) return naPagina(() => porta(aviso)); if (folha) return folha.diz(aviso);
+    const f = folha = novaFolha('porta', 'tamoAI', '<p>Só entra quem tem a senha. Peça para quem mandou o link.</p><form><label for="portas">Senha</label><div class="l"><input id="portas" type="password" autocomplete="off" autocapitalize="none" spellcheck="false" required><button class="forte">Entrar</button></div></form>', true), bt = f.q('button'), ca = f.q('input'); f.diz(aviso); ca.focus();
+    f.q('form').onsubmit = async e => {
+      e.preventDefault(); bt.disabled = true; f.diz('Conferindo…'); let o = {}; try { o = await (await fetch('/ao-vivo/entrar', { method: 'POST', body: JSON.stringify({ senha: ca.value }) })).json(); } catch { /* sem rede */ } bt.disabled = false;
+      if (o.passe) { guarda.set('passe', o.passe); folha = null; f.fecha(); abre(); return retoma(); }
+      f.diz(o.erro === 'senha' ? 'Essa senha não confere.' : o.erro === 'espere' ? 'Muitas tentativas. Espere dez minutos e tente de novo.' : o.erro === 'sem-senha' ? 'O dono do jogo ainda não escolheu a senha deste site.' : 'O servidor não respondeu. Tente de novo daqui a pouco.'); ca.select();
     };
   }
+
+  const ERROS = { usuario: 'O usuário precisa ter de 3 a 16 letras ou números, sem espaço.', pin: 'O PIN precisa ter de 6 a 12 números.', 'pin-facil': 'Esse PIN é muito fácil de adivinhar. Escolha outro.', 'pin-igual': 'O PIN novo precisa ser diferente do atual.', existe: 'Esse usuário já existe. Escolha outro ou entre na sua conta.', cheio: 'Não cabem mais contas neste site.', espere: 'Muitas contas novas seguidas. Tente de novo em uma hora.', 'nao-confere': 'Usuário ou PIN não confere.', 'provisorio-velho': 'Esse PIN provisório venceu. Peça outro para o dono do jogo.', dados: 'Não deu para guardar o que está neste aparelho.', sessao: 'Sua conta foi desconectada. Entre de novo.', passe: 'A senha do site mudou. Recarregue a página.', rede: 'O servidor não respondeu. Tente de novo daqui a pouco.' };
+  const campoPin = (id, t, novo) => `<label for="${id}">${t}</label><input id="${id}" type="password" inputmode="numeric" maxlength="12" autocomplete="${novo ? 'new-password' : 'current-password'}" required>`, campoU = () => `<label for="contau">Usuário</label><input id="contau" maxlength="16" autocomplete="username" autocapitalize="none" spellcheck="false" required>`;
+  let aberta = null;
+  function folhaConta(tela, aviso = '') {
+    if (!document.body) return naPagina(() => folhaConta(tela, aviso)); aberta?.fecha(); let f; const ir = t => folhaConta(t), fecha = () => { aberta = null; f.fecha(); }, abreFolha = (t, h, presa) => { f = aberta = novaFolha('conta', t, h, presa); f.diz(aviso); f.d.addEventListener('close', () => { if (aberta === f) aberta = null; }); f.q('form input, .b button')?.focus(); };
+    const envia = (f_, feito) => { f.q('form').onsubmit = async e => { e.preventDefault(); const b = f.q('form .forte'), o = f_(); if (typeof o === 'string') return f.diz(o); b.disabled = true; f.diz('Um instante…'); const r = await conta(...o); b.disabled = false; if (r.erro) return f.diz(r.erro === 'travada' ? `Muitos erros seguidos. Tente de novo em ${r.min} min.` : r.erro === 'nao-confere' && o[0] === 'trocar' ? 'O PIN atual não confere.' : ERROS[r.erro] || 'Não deu certo. Tente de novo.'); feito(r); }; };
+    const volta = r => { recebe(r); parou = true; f.diz('Pronto! Abrindo o seu jogo…'); location.reload(); }, val = i => f.q('#' + i).value.trim(), liga = (i, g) => { const b = f.q('#' + i); if (b) b.onclick = g; };
+    if (tela === 'escolha') {
+      abreFolha('Quem vai jogar?', '<p>Com uma conta, seu personagem, suas moedas e suas missões voltam em qualquer aparelho.</p><div class="b"><button id="centrar" class="forte" type="button">Entrar na minha conta</button><button id="ccriar" type="button">Criar uma conta</button><button id="cvisita" type="button">Jogar como visitante</button></div>', !guarda.get('visita'));
+      liga('centrar', () => ir('entrar')); liga('ccriar', () => ir('criar')); liga('cvisita', () => { guarda.set('visita', '1'); if (parou) return location.reload(); fecha(); });
+    } else if (tela === 'entrar') {
+      abreFolha('Entrar na conta', `<form>${campoU()}${campoPin('contap', 'PIN')}<div class="b"><button class="forte">Entrar</button><button id="cvolta" type="button">Voltar</button></div></form><p style="margin:12px 0 0">Esqueceu o PIN? Peça um provisório para quem te convidou para o jogo.</p>`, true); liga('cvolta', () => ir('escolha'));
+      envia(() => ['entrar', { u: val('contau'), pin: val('contap') }], r => { if (!r.trocar) return volta(r); const p = val('contap'); provisoria = { s: r.s, pin: p }; ir('novo'); });
+    } else if (tela === 'criar') {
+      abreFolha('Criar uma conta', `<p>O que você já tem neste aparelho vai junto. Não use o PIN do banco nem o do celular.</p><form>${campoU()}${campoPin('contap', 'PIN, de 6 a 12 números', 1)}${campoPin('contaq', 'Repita o PIN', 1)}<div class="b"><button class="forte">Criar</button><button id="cvolta" type="button">Voltar</button></div></form>`, true); liga('cvolta', () => ir('escolha'));
+      envia(() => val('contap') !== val('contaq') ? 'Os dois PINs estão diferentes.' : ['criar', { u: val('contau'), pin: val('contap'), dados: itens() }], r => { recebe(r, true); salvo = ''; fecha(); });
+    } else if (tela === 'novo' || tela === 'trocar') {
+      const pede = tela === 'trocar' || !provisoria; if (tela === 'novo') aviso ||= '';
+      abreFolha(tela === 'novo' ? 'Escolha um PIN novo' : 'Trocar o PIN', `${tela === 'novo' ? '<p>Você entrou com um PIN provisório. Agora escolha um que só você saiba.</p>' : ''}<form>${pede ? campoPin('contaa', tela === 'novo' ? 'PIN provisório' : 'PIN atual') : ''}${campoPin('contap', 'PIN novo, de 6 a 12 números', 1)}${campoPin('contaq', 'Repita o PIN novo', 1)}<div class="b"><button class="forte">Trocar</button>${tela === 'trocar' ? '<button id="cvolta" type="button">Voltar</button>' : ''}</div></form>`, tela === 'novo'); liga('cvolta', () => ir('menu'));
+      envia(() => val('contap') !== val('contaq') ? 'Os dois PINs estão diferentes.' : ['trocar', { s: provisoria?.s || sessao, pin: pede ? val('contaa') : provisoria.pin, novo: val('contap') }], r => { const nova = !!provisoria || tela === 'novo'; provisoria = null; if (nova) return volta(r); anota(r.s, r.nome, r.versao); fecha(); folhaConta('menu', 'PIN trocado. Outros aparelhos vão precisar entrar de novo.'); });
+    } else if (tela === 'menu') {
+      if (!sessao) return folhaConta('escolha'); abreFolha('Sua conta', '<p>Você está na conta <b id="cnome"></b>. Tudo é guardado sozinho.</p><div class="b"><button id="ctroca" type="button">Trocar o PIN</button><button id="csair" type="button">Sair da conta</button><button id="cfecha" class="forte" type="button">Voltar ao jogo</button></div>'); f.q('#cnome').textContent = nomeConta;
+      liga('ctroca', () => ir('trocar')); liga('cfecha', fecha); liga('csair', async () => { f.diz('Guardando…'); await salva(); if (parou) return; if (JSON.stringify(itens()) !== salvo) return f.diz('Não deu para guardar agora. Tente de novo daqui a pouco.'); parou = true; await conta('sair', { s: sessao }); devolve(); anota(null); location.reload(); });
+    } else if (tela === 'outra') {
+      abreFolha('Conta aberta em outro lugar', '<p>Você jogou com esta conta em outro aparelho ou aba. Para continuar daqui, carregue o jogo de novo com o que ficou guardado por último.</p><div class="b"><button id="cre" class="forte" type="button">Carregar de novo</button></div>', true); liga('cre', async () => { const r = await conta('ler', { s: sessao }); if (r.versao) { troca(r.dados); guarda.set('versao', String(r.versao)); } location.reload(); });
+    }
+  }
+  let provisoria = null;
   const site = /^https?:$/.test(location.protocol) ? fetch('/ao-vivo/ola', { cache: 'no-store' }).then(async r => { const o = await r.json(); return typeof o.erro === 'string'; }).catch(() => false) : Promise.resolve(false);
-  site.then(ok => { if (!ok) return pronto(false); guarda.get('passe') ? abre() : porta(); });
-  window.claude = { site: true, async use(q) { if (q !== 'room' && q !== 'db' || !await site) return null; await primeira; return q === 'room' ? room : { collection: colecao }; } };
+  site.then(ok => { if (!ok) return pronto(false); if (guarda.get('passe')) { abre(); retoma(); } else porta(); });
+  window.claude = { site: true, conta: { get nome() { return sessao ? nomeConta : ''; }, abre: () => folhaConta(sessao ? 'menu' : 'escolha') }, async use(q) { if (q !== 'room' && q !== 'db' || !await site) return null; await primeira; return q === 'room' ? room : { collection: colecao }; } };
 })();

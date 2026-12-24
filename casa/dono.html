@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>tamoAI, contas</title>
+<!-- Página do dono do jogo: lista os usuários e dá um PIN provisório a quem esqueceu o seu. A senha é o segredo DONO do servidor; ela não fica guardada aqui. -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Pixelify+Sans:wght@600&display=swap">
+<style>
+*{box-sizing:border-box}body{margin:0;padding:24px 16px;background:#1d2130;color:#1d2130;font:16px/1.45 "Atkinson Hyperlegible",Verdana,sans-serif}[hidden]{display:none!important}
+main{max-width:620px;margin:auto;background:#f3ece0;border:2px solid #000;padding:22px 24px}h1{font:600 32px/1.1 "Pixelify Sans","Courier New",monospace;margin:0 0 10px}p{margin:0 0 12px}label{display:block;font-weight:700;margin-bottom:4px}
+.l{display:flex;gap:8px}input{flex:1;min-width:0;font:inherit;padding:9px 10px;border:2px solid #1d2130;background:#fffaf0}button{font:700 16px "Atkinson Hyperlegible",Verdana,sans-serif;min-height:44px;padding:6px 14px;border:2px solid #1d2130;background:#fffaf0;color:inherit;cursor:pointer}button.forte{background:#f2b13c}button:disabled{opacity:.6}:focus-visible{outline:3px solid #b0472a;outline-offset:2px}
+ul{list-style:none;margin:0;padding:0}li{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;padding:10px 0;border-top:2px solid #1d213026}li div{flex:1 1 200px;min-width:0;overflow-wrap:anywhere}li small{display:block;font-size:14px;color:#5d5344}#pin{background:#fff1c4;border:2px solid #1d2130;padding:12px 14px;margin:0 0 14px}#pin b{font-size:24px;letter-spacing:2px;user-select:all}#diz{min-height:1.45em;margin:10px 0 0;color:#8e2f1b}
+</style></head><body><main>
+<h1>Contas do tamoAI</h1>
+<form id="f"><p>Só para quem cuida do jogo.</p><label for="s">Senha do dono</label><div class="l"><input id="s" type="password" autocomplete="current-password" required><button class="forte">Abrir</button></div></form>
+<section id="v" hidden><p>Alguém esqueceu o PIN? Clique em Novo PIN e passe o número para a pessoa. Ao entrar com ele, ela escolhe um PIN só dela.</p><div id="pin" role="status" hidden></div><ul id="u"></ul></section>
+<p id="diz" role="status"></p>
+</main><script>
+const $ = i => document.getElementById(i), ERROS = { senha: 'Essa senha não confere.', espere: 'Muitas tentativas. Espere dez minutos.', 'sem-dono': 'Falta criar o segredo DONO no painel da Cloudflare, com pelo menos 10 letras.', 'sem-senha': 'Falta criar o segredo SENHA no painel da Cloudflare.', 'nao-existe': 'Essa conta não existe mais.' };
+let dono = ''; const pede = async o => { try { return await (await fetch('/ao-vivo/dono', { method: 'POST', body: JSON.stringify({ dono, ...o }) })).json(); } catch { return { erro: 'rede' }; } }, diz = r => { $('diz').textContent = r?.erro ? ERROS[r.erro] || 'O servidor não respondeu. Tente de novo.' : ''; return !r?.erro; };
+const dia = t => new Date(t).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric' });
+async function lista() {
+  const r = await pede({ fazer: 'lista' }); if (!diz(r)) return false;
+  $('u').replaceChildren(...(r.contas.length ? r.contas.map(c => {
+    const li = document.createElement('li'), d = document.createElement('div'), n = document.createElement('b'), s = document.createElement('small'), b = document.createElement('button'); n.textContent = c.nome; s.textContent = 'Criada em ' + dia(c.criada) + ', entrou por último em ' + dia(c.vista) + (c.prov ? '. PIN provisório, vale até ' + dia(c.prov) : '') + (c.trava > Date.now() ? '. Travada por erros de PIN' : ''); d.append(n, s); b.type = 'button'; b.textContent = 'Novo PIN'; let certo = 0;
+    b.onclick = async () => { if (Date.now() > certo) { certo = Date.now() + 5000; b.textContent = 'Trocar mesmo?'; setTimeout(() => { b.textContent = 'Novo PIN'; }, 5000); return; } b.disabled = true; const r = await pede({ fazer: 'pin', u: c.nome }); b.disabled = false; if (!diz(r)) return; const p = $('pin'), k = document.createElement('b'); k.textContent = r.pin; p.replaceChildren('PIN provisório de ' + r.nome + ': ', k, document.createElement('br'), 'Vale por 7 dias e só aparece agora.'); p.hidden = false; p.scrollIntoView({ block: 'nearest' }); lista(); };
+    li.append(d, b); return li;
+  }) : [Object.assign(document.createElement('li'), { textContent: 'Ninguém criou conta ainda.' })])); return true;
+}
+$('f').onsubmit = async e => { e.preventDefault(); dono = $('s').value; if (await lista()) { $('f').hidden = true; $('v').hidden = false; } $('s').value = ''; };
+</script></body></html>

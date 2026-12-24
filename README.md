@@ -12,7 +12,7 @@ A cidade é uma ilha só, e dá para atravessá-la a pé. No norte ficam as mont
 
 ## Pastas
 
-- `casa/`: o jogo. `casa.js` tem o mapa e os móveis, `jogo.js` o movimento, os menus e as ações, `bairro.js` a rua e a biblioteca, `cidade.js` as ruas e as fachadas, `terras.js` a ilha que junta tudo, `mapa.webp` a imagem do mapa, tirada do próprio jogo, `avatar.js` os bonecos, `lani.js` a cachorra, `editor.js` a tela de personagem, `trilha.js` e `caixa.js` a música, `conversa.js` o chat, `ponte.js` o caminho reserva para jogar junto, `voz.js` a voz por proximidade, `segura.js` o filtro do chat e a conferência do que chega de outras pessoas, `missoes.js` as missões, `guia.js` o que o oráculo da pracinha sabe sobre o jogo.
+- `casa/`: o jogo. `casa.js` tem o mapa e os móveis, `jogo.js` o movimento, os menus e as ações, `bairro.js` a rua e a biblioteca, `cidade.js` as ruas e as fachadas, `terras.js` a ilha que junta tudo, `mapa.webp` a imagem do mapa, tirada do próprio jogo, `avatar.js` os bonecos, `lani.js` a cachorra, `editor.js` a tela de personagem, `trilha.js` e `caixa.js` a música, `conversa.js` o chat, `ponte.js` o caminho reserva para jogar junto, `voz.js` a voz por proximidade, `segura.js` o filtro do chat e a conferência do que chega de outras pessoas, `missoes.js` as missões, `icones.js` os ícones dos botões, `guia.js` o que o oráculo da pracinha sabe sobre o jogo.
 - `casa/lugares/`: um arquivo por lugar do bairro (zoológico, museu, pet shop, loja de roupas, escolinha e outros). `arcade.js` é a base do boliche, da sinuca, do lago, do estádio e do kart. `pincel.js` é a tela de desenho do museu e da lousa.
 - `casa/alpha/`: o visual novo, visto de cima, ainda em teste. Dá para escolher na tela inicial.
 - `site/`: o servidor da versão em site.
@@ -29,11 +29,17 @@ Depois abra `http://localhost:8000/casa/`. Assim o jogo roda para uma pessoa só
 
 ## Em site, para jogar junto
 
-`site/servidor.js` é um Worker da Cloudflare com um Durable Object. Ele confere a senha, junta as pessoas, passa a conversa e a voz e guarda as últimas mensagens. `casa/ao-vivo.js` é a parte da página: pede a senha e faz para o jogo o papel que o Claude faz lá.
+`site/servidor.js` é um Worker da Cloudflare com um Durable Object. Ele confere a senha, junta as pessoas, passa a conversa e a voz e guarda as últimas mensagens e as contas. `casa/ao-vivo.js` é a parte da página: pede a senha e faz para o jogo o papel que o Claude faz lá.
 
 1. No painel da Cloudflare, em Workers & Pages, crie um projeto importando este repositório. Não é preciso mudar nada na tela.
 2. Nas configurações do projeto, em Variables and Secrets, crie um segredo chamado `SENHA`, com pelo menos 6 letras. Sem ele ninguém entra.
 
 A senha nunca fica no repositório. Trocar o segredo desconecta quem entrou com a antiga assim que a pessoa recarregar.
+
+### Contas
+
+Depois da senha, cada pessoa pode criar uma conta com usuário e PIN. O personagem, as moedas, as missões e as coleções ficam no servidor e voltam em qualquer aparelho. Quem não quer conta joga como visitante, e tudo fica só no aparelho. O servidor não pede e-mail e não guarda o PIN, só um resumo dele.
+
+Para ajudar quem esquece o PIN, crie outro segredo, chamado `DONO`, com pelo menos 10 letras, diferente da `SENHA`. Depois abra `/dono.html` no site e entre com ele: a página lista os usuários e dá um PIN provisório, que a pessoa troca ao entrar.
 
 Para testar no computador, ponha `SENHA=alguma-coisa` em um arquivo `.dev.vars` e rode `npx wrangler dev`.

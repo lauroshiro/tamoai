@@ -1,11 +1,15 @@
 /* O servidor do tamoAI em site: Cloudflare Worker com um Durable Object, a "Sala", que liga todo mundo.
    POST /ao-vivo/entrar {senha}   confere a senha (segredo SENHA) e devolve um passe
+   POST /ao-vivo/conta {fazer, ...}   contas de jogador, só com o passe (cabeçalho x-passe):
+     criar {u, pin, dados}, entrar {u, pin}, trocar {s, pin, novo}, ler {s}, salvar {s, dados, base}, sair {s}
+   POST /ao-vivo/dono {dono, fazer: 'lista' | 'pin', u}   só com o segredo DONO: vê os usuários e dá um PIN provisório
    GET  /ao-vivo/sala             WebSocket; subprotocolos "tamo" e o passe
    O resto são os arquivos do jogo, servidos direto. Mudar a SENHA invalida todos os passes.
 
    Mensagens (JSON). Da página: oi {s: segredo da aba, a: segredo do aparelho}, p {p: o que mudou na presença, t: 1 se é inteira},
    j/l {c: canal}, e {c, t, v: pacote}, bl {n, c: coleção}, bs {n, c, d, v}, ba {n, c, d}.
    Do servidor: ola {eu, g: [[peer, aparelho, presença]]}, p {d, a?, p, t}, sai {d}, e {d, c, t, v}, r {n, v | erro}, bd {c, d, v}, rep.
+   O PIN nunca é guardado: fica só o resumo dele (PBKDF2, com sal próprio). Cinco erros seguidos travam a conta por um tempo.
    A Sala dorme quando ninguém manda nada; ao acordar, pede a presença de todos de novo (rep). */
 import { DurableObject } from 'cloudflare:workers';
 
@@ -17,6 +21,14 @@ async function passe(senha) { const k = await crypto.subtle.importKey('raw', new
 const igual = async (a, b) => { const [x, y] = await Promise.all([resumo(a), resumo(b)]); let d = 0; for (let i = 0; i < x.length; i++) d |= x.charCodeAt(i) ^ y.charCodeAt(i); return !d; };
 const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
 const objeto = v => !!v && typeof v === 'object' && !Array.isArray(v);
+
+const USUARIO = /^[\p{L}\p{N}_.-]{3,16}$/u, PIN = /^\d{6,12}$/, SESSAO = /^[0-9a-f]{48}$/, ITEM = /^(eu|moedas|notas|missoes|senha\.[\w.-]{1,40}|lugar\.[\w.-]{1,60}|recorde\.[\w.-]{1,60})$/;
+const CONTAS = 300, DADOS = 60000, DIA = 864e5, VALE = 180 * DIA, PROVISORIO = 7 * DIA;
+const sorteio = n => hex(crypto.getRandomValues(new Uint8Array(n))), chaveDe = u => u.normalize('NFKC').toLowerCase();
+const embaralha = async (pin, sal) => hex(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: new TextEncoder().encode(sal), iterations: 100000 }, await crypto.subtle.importKey('raw', new TextEncoder().encode(pin), 'PBKDF2', false, ['deriveBits']), 256));
+const facil = p => /^(\d)\1+$/.test(p) || '01234567890123456789'.includes(p) || '98765432109876543210'.includes(p);
+// o que a página pode guardar na conta: textos curtos com nomes conhecidos
+const dadosDe = v => { if (!objeto(v)) return null; const l = Object.entries(v); if (l.length > 200 || !l.every(([k, x]) => ITEM.test(k) && typeof x === 'string')) return null; const s = JSON.stringify(v); return s.length > DADOS ? null : s; };
 
 export default {
   async fetch(req, env) {
@@ -30,6 +42,7 @@ export class Sala extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env); this.sql = ctx.storage.sql; this.vivos = new Map(); this.erros = new Map(); this.limites = new WeakMap(); // vivos: peer -> presença
     this.sql.exec('CREATE TABLE IF NOT EXISTS docs (c TEXT, d TEXT, t INTEGER, v TEXT, PRIMARY KEY (c, d))'); this.sql.exec('CREATE INDEX IF NOT EXISTS docs_t ON docs (c, t)');
+    this.sql.exec('CREATE TABLE IF NOT EXISTS contas (u TEXT PRIMARY KEY, nome TEXT, sal TEXT, pin TEXT, prov INTEGER, criada INTEGER, vista INTEGER, erros INTEGER, trava INTEGER, versao INTEGER, dados TEXT)'); this.sql.exec('CREATE TABLE IF NOT EXISTS sessoes (s TEXT PRIMARY KEY, u TEXT, t INTEGER)');
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong')); const l = ctx.getWebSockets(); if (l.length) l.forEach(w => this.manda(w, { k: 'rep' }));
   }
   manda(w, o) { try { w.send(typeof o === 'string' ? o : JSON.stringify(o)); } catch { /* já fechou */ } }
@@ -45,11 +58,55 @@ export class Sala extends DurableObject {
       let s = ''; try { const t = await req.text(); s = t.length < 500 ? String(JSON.parse(t).senha ?? '') : ''; } catch { return json({ erro: 'pedido' }, 400); }
       return await igual(s.trim(), senha.trim()) ? json({ passe: await passe(senha) }) : errou();
     }
+    if (u.pathname === '/ao-vivo/dono' && req.method === 'POST') {
+      const chave = (this.env.DONO || '').trim(); if (chave.length < 10) return json({ erro: 'sem-dono' }, 503); if (e.length >= 10) return json({ erro: 'espere' }, 429);
+      const m = await this.pedido(req, 1000); if (!m) return json({ erro: 'pedido' }, 400); return await igual(String(m.dono ?? '').trim(), chave) ? json(await this.dono(m)) : errou();
+    }
+    if (u.pathname === '/ao-vivo/conta' && req.method === 'POST') {
+      if (!await igual(req.headers.get('x-passe') || '', await passe(senha))) return json({ erro: 'passe' }, 403);
+      const m = await this.pedido(req, DADOS + 2000); if (!m) return json({ erro: 'pedido' }, 400); const f = { criar: 1, entrar: 1, trocar: 1, ler: 1, salvar: 1, sair: 1 }; return json(Object.hasOwn(f, m.fazer) ? await this['conta_' + m.fazer](m, ip) : { erro: 'pedido' });
+    }
     if (u.pathname !== '/ao-vivo/sala' || req.headers.get('Upgrade') !== 'websocket') return json({ erro: 'nada-aqui' }, 404);
     const [, meu = ''] = (req.headers.get('Sec-WebSocket-Protocol') || '').split(',').map(s => s.trim()), [a, b] = Object.values(new WebSocketPair());
     const recusa = (c, r) => { b.accept(); b.close(c, r); return new Response(null, { status: 101, webSocket: a, headers: { 'Sec-WebSocket-Protocol': 'tamo' } }); };
     if (!await igual(meu, await passe(senha))) { return recusa(4001, 'senha'); } if (this.ctx.getWebSockets().length >= PESSOAS) return recusa(4002, 'cheia');
     this.ctx.acceptWebSocket(b); return new Response(null, { status: 101, webSocket: a, headers: { 'Sec-WebSocket-Protocol': 'tamo' } });
+  }
+
+  /* ---------- contas ---------- */
+  async pedido(req, max) { if (+req.headers.get('content-length') > max * 3) return null; try { const t = await req.text(), m = t.length <= max ? JSON.parse(t) : null; return objeto(m) ? m : null; } catch { return null; } }
+  conta(u) { return typeof u === 'string' && u.length < 40 ? this.sql.exec('SELECT * FROM contas WHERE u = ?', chaveDe(u.trim())).toArray()[0] : undefined; }
+  async sessao(u) { const s = sorteio(24), t = Date.now(); this.sql.exec('DELETE FROM sessoes WHERE t < ?', t - VALE); this.sql.exec('INSERT INTO sessoes (s, u, t) VALUES (?, ?, ?)', await resumo(s), u, t); return s; }
+  async dona(s) { if (typeof s !== 'string' || !SESSAO.test(s)) return null; const l = this.sql.exec('SELECT * FROM sessoes WHERE s = ? AND t > ?', await resumo(s), Date.now() - VALE).toArray()[0]; return l ? this.conta(l.u) || null : null; }
+  // o erro é contado antes de conferir, para muitas tentativas ao mesmo tempo não passarem do limite
+  async confere(c, pin) {
+    const t = Date.now(); c = this.conta(c.u); if (c.trava > t) return { erro: 'travada', min: Math.ceil((c.trava - t) / 6e4) }; const n = c.erros + 1; this.sql.exec('UPDATE contas SET erros = ?, trava = ? WHERE u = ?', n, n >= 5 ? t + Math.min(60, 15 * 2 ** (n - 5)) * 6e4 : 0, c.u);
+    if (typeof pin !== 'string' || !PIN.test(pin) || !await igual(await embaralha(pin, c.sal), c.pin)) return { erro: 'nao-confere' }; if (c.prov && t > c.prov) return { erro: 'provisorio-velho' };
+    this.sql.exec('UPDATE contas SET erros = 0, trava = 0, vista = ? WHERE u = ?', t, c.u); return null;
+  }
+  async conta_criar({ u, pin, dados }, ip) {
+    u = typeof u === 'string' ? u.trim().normalize('NFKC') : ''; if (!USUARIO.test(u)) return { erro: 'usuario' }; if (typeof pin !== 'string' || !PIN.test(pin)) return { erro: 'pin' }; if (facil(pin)) return { erro: 'pin-facil' }; const d = dadosDe(dados ?? {}); if (!d) return { erro: 'dados' };
+    const t = Date.now(), k = 'nova ' + ip, l = (this.erros.get(k) || []).filter(x => t - x < 36e5); if (l.length >= 10) return { erro: 'espere' }; if (this.conta(u)) return { erro: 'existe' }; if (this.sql.exec('SELECT COUNT(*) AS n FROM contas').one().n >= CONTAS) return { erro: 'cheio' };
+    this.erros.set(k, [...l, t]); const sal = sorteio(16), h = await embaralha(pin, sal); if (this.conta(u)) return { erro: 'existe' }; this.sql.exec('INSERT INTO contas VALUES (?, ?, ?, ?, 0, ?, ?, 0, 0, 1, ?)', chaveDe(u), u, sal, h, t, t, d); return { s: await this.sessao(chaveDe(u)), nome: u, versao: 1 };
+  }
+  async conta_entrar({ u, pin }) { const c = this.conta(u); if (!c) { await embaralha(String(pin).slice(0, 12), 'ninguem'); return { erro: 'nao-confere' }; } const e = await this.confere(c, pin); if (e) return e; const s = await this.sessao(c.u); return c.prov ? { s, nome: c.nome, trocar: 1 } : { s, nome: c.nome, versao: c.versao, dados: JSON.parse(c.dados) }; }
+  async conta_trocar({ s, pin, novo }) {
+    const c = await this.dona(s); if (!c) return { erro: 'sessao' }; if (typeof novo !== 'string' || !PIN.test(novo)) return { erro: 'pin' }; if (facil(novo)) return { erro: 'pin-facil' }; if (novo === pin) return { erro: 'pin-igual' };
+    const e = await this.confere(c, pin); if (e) return e; await this.poePin(c.u, novo, 0); const v = this.conta(c.u); return { s: await this.sessao(c.u), nome: v.nome, versao: v.versao, dados: JSON.parse(v.dados) };
+  }
+  // PIN novo derruba quem estava com a conta aberta
+  async poePin(u, pin, prov) { const sal = sorteio(16), h = await embaralha(pin, sal); this.sql.exec('UPDATE contas SET sal = ?, pin = ?, prov = ?, erros = 0, trava = 0 WHERE u = ?', sal, h, prov, u); this.sql.exec('DELETE FROM sessoes WHERE u = ?', u); }
+  async conta_ler({ s }) { const c = await this.dona(s); return !c ? { erro: 'sessao' } : c.prov ? { nome: c.nome, trocar: 1 } : { nome: c.nome, versao: c.versao, dados: JSON.parse(c.dados) }; }
+  // base: a versão de onde a página partiu; se outra página gravou depois, esta não passa por cima
+  async conta_salvar({ s, dados, base }) {
+    const d = dadosDe(dados); if (!d) return { erro: 'dados' }; const c = await this.dona(s); if (!c || c.prov) return { erro: 'sessao' }; if (d === c.dados) return { versao: c.versao }; if (base !== c.versao) return { erro: 'outra' };
+    this.sql.exec('UPDATE contas SET dados = ?, versao = ?, vista = ? WHERE u = ?', d, c.versao + 1, Date.now(), c.u); return { versao: c.versao + 1 };
+  }
+  async conta_sair({ s }) { if (typeof s === 'string' && SESSAO.test(s)) this.sql.exec('DELETE FROM sessoes WHERE s = ?', await resumo(s)); return {}; }
+  async dono({ fazer, u }) {
+    if (fazer === 'lista') return { contas: this.sql.exec('SELECT nome, criada, vista, prov, trava FROM contas ORDER BY vista DESC').toArray() };
+    if (fazer !== 'pin') return { erro: 'pedido' }; const c = this.conta(u); if (!c) return { erro: 'nao-existe' };
+    let pin; do { pin = String(crypto.getRandomValues(new Uint32Array(1))[0] % 1e6).padStart(6, '0'); } while (facil(pin)); await this.poePin(c.u, pin, Date.now() + PROVISORIO); return { nome: c.nome, pin };
   }
 
   // até 40 mensagens por segundo por pessoa, com folga de 80; quem insiste cai
