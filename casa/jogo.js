@@ -87,7 +87,7 @@
   const same = (a, b) => !!a && a.x === b.x && a.y === b.y, taken = s => npcs.some(p => same(p.seat, s)) || [...folk.values()].some(p => !p.mine && (same(p.seat, s) || same(p.sitting, s))), crowded = (x, y) => [...folk.values()].some(p => !p.mine && p.goal && p.goal[0] === x && p.goal[1] === y);
   const swings = Casa.ITEMS.filter(i => i.swing), swingOf = s => { for (const i of swings) { const k = i.seats.indexOf(s); if (k >= 0) return [i, k]; } return null; };
   const THRONES = new Set(Casa.ITEMS.filter(i => i.label === 'Vaso').flatMap(i => i.seats));
-  const VERSAO = '1.5'; // goes up with every update of the game
+  const VERSAO = '1.6'; // goes up with every update of the game
   let mark = null, climbing = false, cover = false;
   // A new order in mid step finishes the step first, so nobody slides back to the last tile
   const heading = p => p.route.length && !p.seat ? [Math.sign(p.route[0][0] - p.x), Math.sign(p.route[0][1] - p.y)] : [0, 0];
@@ -517,11 +517,13 @@
     return false;
   }
   function leaveBy(then) { climbing = 'porta'; held.clear(); tapUntil = 0; me.free = false; mark = null; fade(then); }
+  // big places take a moment to be drawn the first time
+  const espera = p => { const t = setTimeout(() => say('Abrindo os portões… só um instante!', 5000), 600); return p.finally(() => clearTimeout(t)); };
   function cross(it, then) {
     const n = it.para ?? DOORS[it.id][0], L = Lugares.por[n]; if (trancado(L)) return go(it.use, () => { held.clear(); tapUntil = 0; me.free = false; if (!dlg.open) pedeSenha(L, () => cross(it, then)); }); const ready = Lugares.carregar(n);
     return go(it.use, async () => {
       const u = it.use.find(q => q[0] === me.x && q[1] === me.y) || it.use[0], [ux, uy] = { px: [1, 0], nx: [-1, 0], py: [0, 1], ny: [0, -1] }[u[2]] || [0, 0]; if (MUNDO[n] && emenda(u[0], u[1], ux, uy, then)) return; me.dir = Casa.FACE[u[2]]; climbing = 'porta'; held.clear(); tapUntil = 0; me.free = false;
-      if (!await ready) { climbing = false; return say('Esse lugar não abriu agora. Tente de novo daqui a pouco.'); } adopt(n);
+      if (!await espera(ready)) { climbing = false; return say('Esse lugar não abriu agora. Tente de novo daqui a pouco.'); } adopt(n);
       const [, [x, y], dir] = landing(it); leaveBy(() => appear(x, y, dir, then));
     });
   }
@@ -533,7 +535,7 @@
     f.onsubmit = e => { e.preventDefault(); if (i.value.normalize('NFD').replace(/[^a-z]/gi, '').toLowerCase() === L.senha) { store.set('senha.' + L.id, 1); fecha(); entra(); } else { p.textContent = ++errou > 2 ? 'Psiu… começa com J e é um docinho de goma.' : 'Não é essa. ' + L.dica; i.select(); } }; const fecha = J.painel('Qual é a senha?', f); i.focus();
   }
   async function ride(n) {
-    if (climbing) return; const L = Lugares.por[n]; if (trancado(L)) return pedeSenha(L); me.route = []; me.done = null; climbing = 'porta'; held.clear(); if (!await Lugares.carregar(n)) { climbing = false; return say('Esse lugar não abriu agora. Tente de novo daqui a pouco.'); }
+    if (climbing) return; const L = Lugares.por[n]; if (trancado(L)) return pedeSenha(L); me.route = []; me.done = null; climbing = 'porta'; held.clear(); if (!await espera(Lugares.carregar(n))) { climbing = false; return say('Esse lugar não abriu agora. Tente de novo daqui a pouco.'); }
     climbing = false; adopt(n); const e = Casa.PLACES[n].entrada; travel(e[0] + n * UP, e[1], e[2], n === 40 ? 'Que altura! Cuidado com o degrau.' : 'Chegamos: ' + L.nome + '!', n === 40 ? 'Subindo a escada de corda…' : 'Bi-bi! Todos a bordo.');
   }
   function travel(x, y, dir, t, go = 'Vrum, vrum!') { say(go); leaveBy(() => appear(x, y, dir, () => say(t))); }
