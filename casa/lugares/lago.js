@@ -38,6 +38,11 @@ const Lago = A => {
     const f = PEIXES[i], u = (r() + r()) / 2; return { i, cm: Math.round(f.cm[0] + (f.cm[1] - f.cm[0]) * u) };
   }
 
+  /* dificuldade de 0 a 1, só pelo tamanho do bicho que está na linha: 6 cm dá 0 e 19 m dá 1, em escala de proporção
+     (dobrar de tamanho pesa sempre igual). Bota e garrafa não brigam. `briga` na tabela só decide o jeito dos arranques. */
+  const dificil = ({ i, cm }) => PEIXES[i].objeto ? 0 : num(Math.log(cm / 6) / Math.log(1900 / 6), 0, 1);
+  const PORTES = [[0, 'pequeno', '#4f9e5e'], [.3, 'médio', '#3d68b2'], [.42, 'grande', '#d98a2b'], [.6, 'enorme', '#cf4632'], [.75, 'gigante', '#7c3f9a']], porte = d => PORTES.reduce((a, b) => d >= b[0] ? b : a);
+
   /* ---------- desenho dos peixes, 56x32, olhando para a esquerda ---------- */
   function criatura(f, r, ponto) {
     const bola = (cx, cy, rx, ry, cor) => { for (let y = -ry; y <= ry; y++) { const w = Math.round(rx * Math.sqrt(Math.max(0, 1 - (y / (ry + .4)) ** 2))); r(cx - w, cy + y, w * 2 + 1, 1, cor); } }, olho = (x, y, q = 2) => { bola(x, y, q, q, '#ffffff'); r(x - 1, y, 2, q, INK); };
@@ -98,8 +103,9 @@ const Lago = A => {
   const medida = c => c >= 300 ? (c / 100).toFixed(1).replace('.', ',') + ' m' : c + ' cm';
   function criar(amb, { hora = () => 'Dia' } = {}) {
     const { som } = amb, col = (() => { const v = amb.ler('peixes', {}), o = {}; for (const f of PEIXES) { const q = v?.[f.id]; if (Array.isArray(q) && int(q[0], 1, 1e6) && Number.isFinite(q[1])) o[f.id] = [q[0], q[1]]; } return o; })();
-    let fase = 'calmo', tinta = 0, acordou = '', t = 0, T = 0, forca = 0, d = 0, alvo = null, segura = false, tensao = 0, puxou = 0, arranque = 0, prox = 0, toques = 0, nota = '', total = 0, ultimo = null, novo = false, livro = false, bip = 0, recado = 0;
+    let fase = 'calmo', tinta = 0, acordou = '', t = 0, T = 0, forca = 0, d = 0, alvo = null, segura = false, tensao = 0, puxou = 0, arranque = 0, prox = 0, dif = 0, vem = 0, toques = 0, nota = '', total = 0, ultimo = null, novo = false, livro = false, bip = 0, recado = 0;
     const outros = new Map(), nada = Array.from({ length: 7 }, (_, i) => ({ i: [0, 2, 1, 5, 6, 9, 3][i], x: Math.random(), y: .15 + i * .11, v: (.018 + Math.random() * .03) * (i % 2 ? 1 : -1) }));
+    const aviso = () => .72 - dif * .36, frouxa = () => .05 + dif * .1; // abaixo disto a linha está frouxa e o bicho foge
     const vai = f => { fase = f; t = 0; }, meus = () => Object.keys(col).length;
     { const f = PEIXES.find(f => f.pede <= meus() && !col[f.id]); if (f) nota = `${f.nome} à solta no lago!`; }
     const lancaLinha = () => { d = .5 - .5 * Math.cos(forca * Math.PI); vai('voa'); nota = ''; som.nota(500, .25, 'triangle', .05, 0, 180); };
@@ -112,28 +118,31 @@ const Lago = A => {
     function aperta() {
       if (livro) { livro = false; return; } segura = true;
       if (fase === 'calmo' || ((fase === 'pegou' || fase === 'escapou') && t > .5)) { vai('forca'); forca = 0; } else if (fase === 'espera') { if (t > .4) { nota = 'Linha recolhida.'; vai('calmo'); segura = false; } } else if (fase === 'belisca') escapa('Cedo demais! Espere a boia afundar.');
-      else if (fase === 'fisgada') { vai('briga'); tensao = .25; puxou = .25; arranque = 0; prox = .6; som.nota(700, .1); }
+      else if (fase === 'fisgada') { vai('briga'); tensao = .3; puxou = .25; arranque = 0; vem = 0; prox = .9; som.nota(700, .1); }
     }
     const solta = () => { if (!segura) return; segura = false; if (fase === 'forca') lancaLinha(); };
     return {
-      get briga() { return { tensao, puxou }; }, solto: true, titulo: 'Pescaria. Segure para lançar, solte, e puxe quando a boia afundar.',
+      get briga() { return { fase, tensao, puxou, arranque, vem, dif, alvo }; }, prova(i, cm) { alvo = { i, cm }; dif = dificil(alvo); vai('fisgada'); }, solto: true, titulo: 'Pescaria. Segure para lançar, solte, e puxe quando a boia afundar.',
       estado: () => ({ f: FASES.indexOf(fase), d: Math.round(d * 100), p: ultimo }),
       vale: j => int(j.f, 0, 8) && int(j.d, 0, 100) ? { f: j.f, d: j.d / 100, p: Array.isArray(j.p) && int(j.p[0], 0, PEIXES.length - 1) && int(j.p[1], 1, 2000) && int(j.p[2], 1, 1e6) ? j.p.slice(0, 3) : null } : null,
       chega(id, p) { const a = outros.get(id); if (!a && outros.size >= 6) return; const mostra = a && p.j.p && p.j.p[2] !== a.j.p?.[2] ? 5 : a?.mostra || 0; outros.set(id, { ...p, mostra, d: a?.d ?? p.j.d }); }, sai(id) { outros.delete(id); },
       passo(dt) {
         t += dt; T += dt; tinta = Math.max(0, tinta - dt); outros.forEach(o => { o.mostra = Math.max(0, o.mostra - dt); o.d += (o.j.d - o.d) * Math.min(1, dt * 4); }); for (const n of nada) { n.x += n.v * dt; if (n.x < -.15 || n.x > 1.15) n.v *= -1, n.x = Math.min(1.14, Math.max(-.14, n.x)); }
-        if (fase === 'forca') forca = 1 - Math.abs(1 - (t / 1.1) % 2); if (fase === 'voa' && t > .7) { vai('espera'); prox = 1.6 + Math.random() * 4; toques = Math.random() * 3 | 0; alvo = sorteia(d, hora() === 'Noite', Math.random, meus(), f => col[f.id]?.[0] || 0); som.chiado(.18, 900, .07); }
+        if (fase === 'forca') forca = 1 - Math.abs(1 - (t / 1.1) % 2); if (fase === 'voa' && t > .7) { vai('espera'); prox = 1.6 + Math.random() * 4; alvo = sorteia(d, hora() === 'Noite', Math.random, meus(), f => col[f.id]?.[0] || 0); dif = dificil(alvo); toques = Math.random() * (2.5 + dif * 2) | 0; som.chiado(.18, 900, .07); }
         if (fase === 'espera' && t > prox) { if (toques > 0) { vai('belisca'); toques--; som.nota(900, .04, 'triangle', .04); } else { vai('fisgada'); som.nota(880, .12); som.nota(1180, .16, 'square', .05, .12); } }
-        if (fase === 'belisca' && t > .5) { vai('espera'); prox = .7 + Math.random() * 1.8; } if (fase === 'fisgada' && t > 1.15) escapa('Escapou! Toque assim que a boia afundar.');
+        if (fase === 'belisca' && t > .5) { vai('espera'); prox = .7 + Math.random() * 1.8; } if (fase === 'fisgada' && t > 1.3 - dif * .45) escapa('Escapou! Toque assim que a boia afundar.');
         if (fase === 'briga') {
-          const f = PEIXES[alvo.i], b = f.briga; prox -= dt; if (prox < 0) { arranque = arranque ? 0 : 1; prox = arranque ? .35 + b * .6 : .7 + Math.random() * 1.3 - b * .3; if (arranque && f.tinta && !tinta && Math.random() < .6) { tinta = 1.4; som.chiado(.25, 500, .08); } }
-          tensao += dt * (segura ? .42 + b * .16 + arranque * (.2 + b * .42) : -.75 + arranque * b * .35); tensao = Math.max(0, tensao); puxou += dt * (segura ? .3 - b * .13 - arranque * b * .12 : tensao < .08 ? -.16 - b * .1 : -.03 - b * .03);
+          // quanto maior: a linha estica mais depressa, o bicho chega mais devagar, foge com menos folga e dá arranques mais fortes e mais seguidos.
+          // todo arranque avisa antes (vem), para dar tempo de soltar
+          const f = PEIXES[alvo.i], b = f.briga, D = dif; prox -= dt; vem = !arranque && D > .12 && prox < aviso() ? 1 : 0;
+          if (prox < 0) { arranque = arranque || D <= .12 ? 0 : 1; prox = arranque ? .3 + D * .45 + b * .2 : 1.55 - D * .55 + Math.random() * 1.3; if (arranque) { som.nota(150, .18, 'sawtooth', .035, 0, 90); if (f.tinta && !tinta && Math.random() < .6) { tinta = 1.4; som.chiado(.25, 500, .08); } } }
+          tensao += dt * (segura ? .36 + D * .42 + arranque * (.45 + D * 1.05) : -.85 + arranque * D * .35); tensao = Math.max(0, tensao); puxou += dt * (segura ? .36 - D * .17 - arranque * D * .1 : tensao < frouxa() ? -.1 - D * .08 : -.02 - D * .012);
           bip -= dt; if (segura && bip < 0) { bip = .09; som.nota(240 + tensao * 420, .03, 'square', .02); } if (tensao >= 1) escapa('A linha arrebentou! Solte quando ela ficar vermelha.'); else if (puxou <= 0) escapa('Ele fugiu! Puxe um pouco mais.'); else if (puxou >= 1) pegou();
         }
       },
       aviso() {
         if (livro) return `Coleção: ${meus()} de ${PEIXES.length} achados.`; const f = alvo && PEIXES[alvo.i];
-        return { calmo: nota ? nota + ' Segure para lançar de novo.' : 'Segure para dar força e solte para lançar. Mais longe, mais fundo.', forca: 'Solte para lançar!', voa: 'Lá vai…', espera: 'Espere a boia afundar.', belisca: 'Só beliscou… calma!', fisgada: 'Afundou! Toque agora!', briga: 'Segure para puxar e solte quando a linha ficar vermelha.', escapou: nota,
+        return { calmo: nota ? nota + ' Segure para lançar de novo.' : 'Segure para dar força e solte para lançar. Mais longe, mais fundo.', forca: 'Solte para lançar!', voa: 'Lá vai…', espera: 'Espere a boia afundar.', belisca: 'Só beliscou… calma!', fisgada: 'Afundou! Toque agora!', briga: vem || arranque ? 'Ele vai puxar! Solte!' : 'Segure para puxar e solte quando a linha ficar vermelha.' + (dif > .3 ? ' Não deixe a linha frouxa.' : ''), escapou: nota,
           pegou: f && (f.id === 'garrafa' ? 'Tinha um bilhete: “' + RECADOS[recado] + '”' : f.objeto ? 'Uma bota velha. O lago agradece a limpeza.' : `${f.nome}, ${medida(alvo.cm)}!` + (novo ? ' Novo na coleção.' : col[f.id]?.[1] === alvo.cm && col[f.id][0] > 1 ? ' O maior que você já pegou.' : '')) + (acordou ? ` Algo enorme se mexeu no fundo: ${acordou} à solta!` : '') }[fase];
       },
       botoes: () => [{ id: 'livro', texto: `Coleção ${meus()}/${PEIXES.length}`, on: livro }],
@@ -166,7 +175,7 @@ const Lago = A => {
       if (fase === 'forca') barra(p, W * .5, ag * .55, W * .42, forca, 'Distância', OURO);
       if (tinta > 0) { const q = Math.min(1, tinta / .5), g = p.g; g.globalAlpha = q; [[.5, .72, 20], [.62, .6, 13], [.42, .86, 14], [.7, .82, 17], [.56, .9, 10], [.8, .68, 9]].forEach(([a, b, c], i) => p.disco(W * a, H * b + (1.4 - tinta) * 8, c * (1 + i % 2 * .2), c * .8, '#1d1a33')); g.globalAlpha = 1; }
       if (fase === 'briga' && PEIXES[alvo.i].braco) for (let k = 0; k < 3; k++) { const c = PEIXES[alvo.i].braco, X = xe(d) + (k - 1) * 17 - puxou * (xe(d) - mx) * .8, h = 20 + k * 5 % 9 + Math.sin(T * 3 + k * 2) * 6; for (let i = 0; i < h; i++) { const w = Math.max(2, Math.round(6 - i / h * 4)), x = X + Math.sin(i * .16 + T * 4 + k * 2) * i * .3; p.px(x - w / 2 - 1, ag + 2 - i, w + 2, 1, INK); p.px(x - w / 2, ag + 2 - i, w, 1, c); if (i % 5 === 2) p.px(x - w / 2, ag + 2 - i, 2, 1, '#fff0e0'); } p.disco(X, ag + 2, 8, 2, '#ffffff'); }
-      if (fase === 'briga') { barra(p, W * .38, 14 + 14 / p.k, W * .56, tensao, 'Linha', tensao > .72 ? '#cf4632' : tensao > .45 ? OURO : '#4f9e5e'); barra(p, W * .38, 14 + 58 / p.k, W * .56, puxou, 'Peixe chegando', '#3d68b2'); }
+      if (fase === 'briga') { barra(p, W * .38, 14 + 14 / p.k, W * .56, tensao, vem || arranque ? 'Solte!' : 'Linha', tensao > .72 || arranque ? '#cf4632' : tensao > .45 ? OURO : tensao < frouxa() ? '#a9bfd4' : '#4f9e5e'); barra(p, W * .38, 14 + 58 / p.k, W * .56, puxou, 'Peixe ' + porte(dif)[1], porte(dif)[2]); if (vem || arranque) p.etiqueta('!', xe(d) - puxou * (xe(d) - mx) * .8, ag - 24, { tam: 26, titulo: true, fundo: arranque ? '#ff8a6b' : OURO }); }
       if (fase === 'pegou') { const f = PEIXES[alvo.i], u = Math.min(1, t * 4), w = Math.min(W - 16, 150), h = Math.min(H - 14, 96), cx = (W - w) / 2, cy = H * .5 - h / 2 + (1 - u) * 12; p.caixa(cx, cy, w, h); const s = Math.max(1, Math.floor(Math.min((w - 12) / 56, (h - 40 / p.k) / 32) * 2) / 2); p.px(cx + 5, cy + 5, w - 10, h - 10 - 38 / p.k, '#cfe6ea'); p.g.drawImage(figura(alvo.i), Math.round(W / 2 - 28 * s), Math.round(cy + (h - 38 / p.k) / 2 - 16 * s), 56 * s, 32 * s); p.texto(f.nome, W / 2, cy + h - 30 / p.k, { tam: 22, titulo: true, lado: 'center' }); p.texto(f.objeto ? 'não é peixe, mas conta' : medida(alvo.cm), W / 2, cy + h - 11 / p.k, { tam: 14, lado: 'center' }); if (novo) p.etiqueta('Novo!', cx + w - 14, cy + 2, { tam: 16, titulo: true, fundo: OURO }); }
     }
     function barra(p, x, y, w, v, s, cor) { const h = 14 / p.k; p.texto(s, x, y - 10 / p.k, { tam: 13, cor: '#fffaf0' }); const l = p.largura(s, 13); p.caixa(x - 3 / p.k, y - 19 / p.k, l + 6 / p.k, 18 / p.k, PAPEL); p.texto(s, x, y - 10 / p.k, { tam: 13 }); p.caixa(x, y, w, h + 4 / p.k); p.g.fillStyle = cor; p.g.fillRect(x + 2 / p.k, y + 2 / p.k, (w - 4 / p.k) * num(v, 0, 1), h); }
@@ -176,14 +185,14 @@ const Lago = A => {
     function linhaDe(p, x0, y0, x1, ag, f, cor, k) {
       const por = f === 'briga', sx = por ? x1 + Math.sin(T * 5 + k) * 6 * (1 - puxou * .5) - (k === 9 ? puxou * (x1 - x0) * .8 : 0) : x1, sy = ag + (f === 'fisgada' ? 7 : f === 'belisca' ? 2 + Math.sin(T * 22) * 2 : por ? 4 : Math.sin(T * 2.2 + k) * 1), n = 14; let a = x0, b = y0;
       for (let i = 1; i <= n; i++) { const u = i / n, x = x0 + (sx - x0) * u, y = y0 + (sy - y0) * u + (por ? 0 : Math.sin(u * Math.PI) * 10); p.linha(a, b, x, y, cor); a = x; b = y; } const fy = Math.min(ag + 14 + (p.H - ag) * .5 * num((x1 - p.W * .3) / (p.W * .7), 0, 1), p.H - 14); p.linha(sx, sy, sx, fy, cor === '#ffffff' ? '#cfe6ea' : cor); p.px(sx - 1, fy, 3, 2, '#e0554a'); if (por) p.disco(sx, ag + 1, 7 + Math.sin(T * 14) * 2, 2, '#ffffff'); if (!por || puxou < .9) boia(p, sx, sy);
-      if (k === 9 && alvo && ['espera', 'belisca', 'fisgada', 'briga'].includes(f)) { const perto = f === 'espera' ? num(1 - (prox - t) / 1.6, 0, 1) : 1; if (perto > 0) peixe(p, PEIXES[alvo.i].objeto ? 0 : alvo.i, sx + (1 - perto) * 60 + 13, fy + 3 + Math.sin(T * 3) * 2, Math.min(2.4, .6 + PEIXES[alvo.i].cm[1] / 400), false, '#17324a'); }
+      if (k === 9 && alvo && ['espera', 'belisca', 'fisgada', 'briga'].includes(f)) { const perto = f === 'espera' ? num(1 - (prox - t) / 1.6, 0, 1) : 1; if (perto > 0) peixe(p, PEIXES[alvo.i].objeto ? 0 : alvo.i, sx + (1 - perto) * 60 + 13, fy + 3 + Math.sin(T * 3) * 2, Math.min(2.4, .6 + (PEIXES[alvo.i].objeto ? 10 : alvo.cm) / 400), false, '#17324a'); }
     }
     function caderno(p) {
       const W = p.W, H = p.H, C = W > H * 1.35 ? 8 : 4, L = Math.ceil(PEIXES.length / C), w = (W - 8) / C, h = (H - 8) / L; p.px(0, 0, W, H, '#c9a26a'); p.px(3, 3, W - 6, H - 6, PAPEL);
       PEIXES.forEach((f, i) => { const x = 4 + i % C * w, y = 4 + (i / C | 0) * h, q = col[f.id], s = Math.max(.5, Math.floor(Math.min((w - 6) / 56, (h - 40 / p.k) / 30) * 4) / 4); p.g.fillStyle = q ? f.pede ? '#f7e3b0' : '#dcecec' : f.pede ? '#d3cbe0' : '#e4dac6'; p.g.fillRect(x + 1, y + 1, w - 2, h - 2); p.g.drawImage(figura(i, q ? '' : '#a89b87'), Math.round(x + w / 2 - 28 * s), Math.round(y + (h - 34 / p.k) / 2 - 16 * s), 56 * s, 32 * s); p.texto(q ? p.largura(f.nome, 13) > w - 4 && f.curto || f.nome : f.pede > meus() ? `Junte ${f.pede}` : '???', x + w / 2, y + h - 25 / p.k, { tam: 13, lado: 'center', max: w - 2 }); if (q) p.texto(f.objeto ? `${q[0]}x` : medida(q[1]), x + w / 2, y + h - 10 / p.k, { tam: 12, lado: 'center', cor: '#5c5245' }); });
     }
   }
-  return { criar, PEIXES, sorteia, figura };
+  return { criar, PEIXES, sorteia, dificil, porte, figura };
 };
 if (typeof module !== 'undefined') module.exports = Lago;
 
@@ -211,7 +220,7 @@ if (typeof Casa !== 'undefined') {
   itens.push(banco('lagBan1', 6, 14), banco('lagBan2', 17, 15));
   itens.push(I('lagBarraca', 8, 16, 3, 1, () => [P([.05, .1, 0, 2.9, .8, 17], p => { p.box(.05, .1, 0, 2.9, .8, 15, '#8a4a2e', '#e9c48a'); for (let i = 1; i < 6; i++) p.quad([[i * .5, .9, 1], [i * .5 + .03, .9, 1], [i * .5 + .03, .9, 14], [i * .5, .9, 14]], '#543a2c'); const [a, b] = p.pt(1.6, .5, 15).map(Math.round); p.px(a - 10, b - 6, 8, 6, INK); p.px(a - 9, b - 5, 6, 4, '#4f9e5e'); p.px(a + 4, b - 8, 5, 8, INK); p.px(a + 5, b - 7, 3, 6, '#e0554a'); }), P([.05, .1, 17, 2.9, .8, 50], p => { [[.1, .15], [2.75, .15], [.1, .8], [2.75, .8]].forEach(([a, b]) => p.box(a, b, 17, .1, .1, 28, '#6d4c3a')); for (let i = 0; i < 6; i++) p.quad([[-.1 + i * .52, -.1, 50], [-.1 + (i + 1) * .52, -.1, 50], [-.1 + (i + 1) * .52, 1.1, 42], [-.1 + i * .52, 1.1, 42]], i % 2 ? '#f3ece0' : '#2f9c95'); for (let i = 0; i < 6; i++) p.quad([[-.1 + i * .52, 1.1, 42], [-.1 + (i + 1) * .52, 1.1, 42], [-.1 + (i + 1) * .52, 1.1, 37], [-.1 + i * .52, 1.1, 37]], i % 2 ? '#cfc3ae' : '#22756f'); })],
     { label: 'Barraca do lago', verb: 'Pedir', use: [[8, 17, 'ny'], [9, 17, 'ny'], [10, 17, 'ny']], loja: [{ nome: 'Peixe na brasa', preco: 9, tipo: 'peixe', frase: 'Esse você não precisou pescar.' }, { nome: 'Água de coco', preco: 5, tipo: 'coco', frase: 'Geladinha!' }, { nome: 'Pão de queijo', preco: 4, tipo: 'paodequeijo', frase: 'Quentinho. Os peixes também querem.' }] }));
-  itens.push(I('lagPlaca', 15, 15, 1, 1, () => [P([.3, .3, 0, .4, .4, 44], p => { p.box(.42, .42, 0, .14, .14, 34, '#6d4c3a'); const [a, b] = p.pt(.5, .5, 20).map(Math.round); p.px(a - 15, b - 20, 30, 19, INK); p.px(a - 14, b - 19, 28, 17, '#e9c48a'); Casa.kit.escreve((x, y, w, h, c) => p.px(a - 11 + x, b - 16 + y, w, h, c), 'LAGO', 3, 0, 1, INK); p.oval(a, b - 7, 7, 3, '#3d68b2'); p.px(a + 6, b - 10, 3, 6, '#3d68b2'); p.px(a - 5, b - 8, 1, 1, '#ffffff'); })], { label: 'Placa', verb: 'Ler', use: [[15, 16, 'ny'], [14, 15, 'px']], brinca: ['Regra do lago: devolva a bota onde a encontrou. Mentira, leve embora.', 'No raso mora o lambari. No fundo, dizem que mora um pirarucu.', 'De noite o bagre acorda.', 'Cuidado: quem junta 4 achados na coleção acorda a lula gigante.', 'Dizem que há seis criaturas no fundo. Uma delas usa cartola.'] }));
+  itens.push(I('lagPlaca', 15, 15, 1, 1, () => [P([.3, .3, 0, .4, .4, 44], p => { p.box(.42, .42, 0, .14, .14, 34, '#6d4c3a'); const [a, b] = p.pt(.5, .5, 20).map(Math.round); p.px(a - 15, b - 20, 30, 19, INK); p.px(a - 14, b - 19, 28, 17, '#e9c48a'); Casa.kit.escreve((x, y, w, h, c) => p.px(a - 11 + x, b - 16 + y, w, h, c), 'LAGO', 3, 0, 1, INK); p.oval(a, b - 7, 7, 3, '#3d68b2'); p.px(a + 6, b - 10, 3, 6, '#3d68b2'); p.px(a - 5, b - 8, 1, 1, '#ffffff'); })], { label: 'Placa', verb: 'Ler', use: [[15, 16, 'ny'], [14, 15, 'px']], brinca: ['Regra do lago: devolva a bota onde a encontrou. Mentira, leve embora.', 'No raso mora o lambari. No fundo, dizem que mora um pirarucu.', 'De noite o bagre acorda.', 'Quanto maior o peixe, mais ele briga. Quando aparecer um !, solte a linha.', 'Cuidado: quem junta 4 achados na coleção acorda a lula gigante.', 'Dizem que há seis criaturas no fundo. Uma delas usa cartola.'] }));
   itens.push(I('lagSaida', 12, 19, 2, 1, () => [P([.1, .1, 0, 1.8, .8, 1], p => { for (let i = 0; i < 4; i++) p.flat(.12 + i * .46, .15, .38, .7, 1, i % 2 ? '#8a4a2e' : '#a8673f'); })], { label: 'Saída', verb: 'Sair', saida: true, noSolid: true, noShadow: true, use: [[12, 19, 'py'], [13, 19, 'py']] }));
   const S = (x, y) => (Math.sin(x * 12.9898 + y * 78.233) * 43758.5453 % 1 + 1) % 1;
   const chao = (x, y) => {
