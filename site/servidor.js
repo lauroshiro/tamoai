@@ -2,8 +2,9 @@
    POST /ao-vivo/entrar {senha}   confere a senha (segredo SENHA) e devolve um passe
    POST /ao-vivo/conta {fazer, ...}   contas de jogador, só com o passe (cabeçalho x-passe):
      criar {u, pin, dados}, entrar {u, pin}, trocar {s, pin, novo}, ler {s}, salvar {s, dados, base}, sair {s}
-   POST /ao-vivo/dono {dono, fazer: 'lista' | 'criar' | 'pin' | 'alfa', u, v}   só com o segredo DONO: vê os usuários, cria conta, dá PIN provisório
+   POST /ao-vivo/dono {dono, fazer: 'lista' | 'criar' | 'pin' | 'alfa' | 'lar', u, v}   só com o segredo DONO: vê os usuários, cria conta, dá PIN provisório
      e escolhe quem vê o visual novo na tela de início (alfa, v: 1 ou 0)
+     e quem é dono da casa original da rua (lar, v: 1 ou 0)
    GET  /ao-vivo/sala             WebSocket; subprotocolos "tamo" e o passe
    O resto são os arquivos do jogo, servidos direto. Mudar a SENHA invalida todos os passes.
 
@@ -11,6 +12,7 @@
    j/l {c: canal}, e {c, t, v: pacote}, bl {n, c: coleção}, bs {n, c, d, v}, ba {n, c, d}.
    zc {n, s: sessão da conta} liga esta aba a uma conta; z {n, f: lista | gente | cria | poe | abre | manda | lida | sai, ...} são as conversas privadas (WhatsUp).
    t {n, f: compra | grava | devolve, l: número do lote, v} são os terrenos: a Sala decide quem comprou primeiro, um por conta, e só o dono muda o seu.
+     O lote 0 é a casa original: só tem grava, e só para as contas com lar.
    x {n, f, ...} é o xadrez que vale rating, e xm o aviso de volta: ver xadrez-juiz.js.
    Conversa privada: a Sala só responde e só entrega a quem está no grupo, conferindo a sessão a cada pedido. Ela não é cifrada: quem cuida do servidor consegue ler.
    Do servidor: zm {g, m}, zg {} (os grupos mudaram), ola {eu, g: [[peer, aparelho, presença]]}, p {d, a?, p, t}, sai {d}, e {d, c, t, v}, r {n, v | erro}, bd {c, d, v}, rep.
@@ -57,6 +59,7 @@ export class Sala extends DurableObject {
     this.sql.exec('CREATE TABLE IF NOT EXISTS docs (c TEXT, d TEXT, t INTEGER, v TEXT, PRIMARY KEY (c, d))'); this.sql.exec('CREATE INDEX IF NOT EXISTS docs_t ON docs (c, t)');
     this.sql.exec('CREATE TABLE IF NOT EXISTS contas (u TEXT PRIMARY KEY, nome TEXT, sal TEXT, pin TEXT, prov INTEGER, criada INTEGER, vista INTEGER, erros INTEGER, trava INTEGER, versao INTEGER, dados TEXT)'); this.sql.exec('CREATE TABLE IF NOT EXISTS sessoes (s TEXT PRIMARY KEY, u TEXT, t INTEGER)');
     if (!this.sql.exec('PRAGMA table_info(contas)').toArray().some(c => c.name === 'alfa')) this.sql.exec('ALTER TABLE contas ADD COLUMN alfa INTEGER DEFAULT 0');
+    if (!this.sql.exec('PRAGMA table_info(contas)').toArray().some(c => c.name === 'lar')) this.sql.exec('ALTER TABLE contas ADD COLUMN lar INTEGER DEFAULT 0');
     this.sql.exec('CREATE TABLE IF NOT EXISTS grupos (g TEXT PRIMARY KEY, nome TEXT, t INTEGER)'); this.sql.exec('CREATE TABLE IF NOT EXISTS membros (g TEXT, u TEXT, desde INTEGER, lida INTEGER, PRIMARY KEY (g, u))'); this.sql.exec('CREATE INDEX IF NOT EXISTS membros_u ON membros (u)');
     this.sql.exec('CREATE TABLE IF NOT EXISTS recados (i INTEGER PRIMARY KEY AUTOINCREMENT, g TEXT, u TEXT, t INTEGER, s TEXT)'); this.sql.exec('CREATE INDEX IF NOT EXISTS recados_g ON recados (g, i)');
     const abas = () => ctx.getWebSockets().map(w => this.ficha(w)).filter(f => f.peer && this.daConta(f));
@@ -122,14 +125,15 @@ export class Sala extends DurableObject {
   }
   async conta_sair({ s }) { if (typeof s === 'string' && SESSAO.test(s)) this.sql.exec('DELETE FROM sessoes WHERE s = ?', await resumo(s)); return {}; }
   async dono({ fazer, u, v }) {
-    if (fazer === 'lista') return { contas: this.sql.exec('SELECT nome, criada, vista, prov, trava, alfa FROM contas ORDER BY vista DESC').toArray() };
+    if (fazer === 'lista') return { contas: this.sql.exec('SELECT nome, criada, vista, prov, trava, alfa, lar FROM contas ORDER BY vista DESC').toArray() };
     if (fazer === 'criar') {
       // nasce vazia e com PIN provisório; no primeiro acesso a página traz o que a pessoa já tinha no aparelho
       u = typeof u === 'string' ? u.trim().normalize('NFKC') : ''; if (!USUARIO.test(u)) return { erro: 'usuario' }; if (this.conta(u)) return { erro: 'existe' }; if (this.sql.exec('SELECT COUNT(*) AS n FROM contas').one().n >= CONTAS) return { erro: 'cheio' };
       this.sql.exec("INSERT INTO contas (u, nome, sal, pin, prov, criada, vista, erros, trava, versao, dados) VALUES (?, ?, '', '', 1, ?, 0, 0, 0, 1, '{}')", chaveDe(u), u, Date.now()); fazer = 'pin';
     }
-    if (fazer !== 'pin' && fazer !== 'alfa') return { erro: 'pedido' }; const c = this.conta(u); if (!c) return { erro: 'nao-existe' };
+    if (fazer !== 'pin' && fazer !== 'alfa' && fazer !== 'lar') return { erro: 'pedido' }; const c = this.conta(u); if (!c) return { erro: 'nao-existe' };
     if (fazer === 'alfa') { this.sql.exec('UPDATE contas SET alfa = ? WHERE u = ?', v ? 1 : 0, c.u); return { nome: c.nome, alfa: v ? 1 : 0 }; }
+    if (fazer === 'lar') { this.sql.exec('UPDATE contas SET lar = ? WHERE u = ?', v ? 1 : 0, c.u); return { nome: c.nome, lar: v ? 1 : 0 }; }
     let pin; do { pin = String(crypto.getRandomValues(new Uint32Array(1))[0] % 1e6).padStart(6, '0'); } while (facil(pin)); await this.poePin(c.u, pin, Date.now() + PROVISORIO); return { nome: c.nome, pin };
   }
 
@@ -147,7 +151,7 @@ export class Sala extends DurableObject {
     if (m.k === 'p') { if (!objeto(m.p)) return; const v = this.vivos.get(f.peer), t = m.t || !v; if (!m.t && !v) return this.manda(w, { k: 'rep' }); const p = t ? m.p : { ...v, ...m.p }; for (const k in p) if (p[k] === null) delete p[k]; if (JSON.stringify(p).length > TEXTO) return; this.vivos.set(f.peer, p); return this.todos({ k: 'p', d: f.peer, ...(v ? {} : { a: f.ap }), p: m.p, t: t ? 1 : 0 }, w); }
     if (m.k === 'j' || m.k === 'l') { if (!CANAL.test(m.c)) return; const c = f.c.filter(x => x !== m.c); if (m.k === 'j') c.push(m.c); return w.serializeAttachment({ ...f, c: c.slice(-6) }); }
     if (m.k === 'e') { if (f.c.includes(m.c) && CANAL.test(m.t)) this.todos({ k: 'e', d: f.peer, c: m.c, t: m.t, v: m.v }, w, o => o.c?.includes(m.c)); return; }
-    if (m.k === 'zc') { const c = await this.dona(m.s); if (!c || c.prov) return this.manda(w, { k: 'r', n: m.n, erro: 'sessao' }); w.serializeAttachment({ ...this.ficha(w), u: c.u, sh: await resumo(m.s) }); return this.manda(w, { k: 'r', n: m.n, v: c.nome, id: await this.idDono(c.u) }); }
+    if (m.k === 'zc') { const c = await this.dona(m.s); if (!c || c.prov) return this.manda(w, { k: 'r', n: m.n, erro: 'sessao' }); w.serializeAttachment({ ...this.ficha(w), u: c.u, sh: await resumo(m.s) }); return this.manda(w, { k: 'r', n: m.n, v: c.nome, id: await this.idDono(c.u), lar: c.lar ? 1 : 0 }); }
     if (m.k === 'z') return this.manda(w, { k: 'r', n: m.n, ...(!this.daConta(f) ? { erro: 'sessao' } : Object.hasOwn(ZAP, m.f) ? this['zap_' + m.f](f.u, m, f) : { erro: 'pedido' }) });
     if (m.k === 't') return this.manda(w, { k: 'r', n: m.n, ...(this.daConta(f) ? await this.terra(w, f.u, m) : { erro: 'sessao' }) });
     if (m.k === 'x') return this.manda(w, { k: 'r', n: m.n, ...(this.daConta(f) ? this.juiz.pede(f.u, m.f, objeto(m.o) ? m.o : {}) : { erro: 'sessao' }) });
@@ -156,12 +160,18 @@ export class Sala extends DurableObject {
   /* ---------- terrenos: documentos lote-1 a lote-9 da coleção "lugares", no formato de nuvem.js ({ v: texto, t }) ---------- */
   // o que os outros veem como dono é um resumo da conta, nunca o usuário
   async idDono(u) { return 'c' + (await resumo('dono de terreno ' + u)).slice(0, 16); }
+  // a casa original, no formato de lar.js: r conta as mudanças, e quem partiu de uma versão velha refaz a sua em cima da nova
+  lar(w, conta, f, v) {
+    if (f !== 'grava' || !objeto(v) || !Array.isArray(v.m) || !Array.isArray(v.t)) return { erro: 'pedido' }; if (!this.conta(conta)?.lar) return { erro: 'fora' }; const r = (this.lote(0)?.r || 0) + 1; if (v.r !== r) return { erro: 'outra' };
+    const novo = { u: 'lar', r, p: v.p ? 1 : 0, m: v.m, t: v.t }, s = JSON.stringify(novo); if (s.length > 6000) return { erro: 'pedido' }; return this.poeLote(w, 0, novo, s);
+  }
+  poeLote(w, l, novo, s) { const t = Date.now(), d = 'lote-' + l, doc = { v: s, t }; this.sql.exec("INSERT OR REPLACE INTO docs (c, d, t, v) VALUES ('lugares', ?, ?, ?)", d, t, JSON.stringify(doc)); this.todos({ k: 'bd', c: 'lugares', d, v: doc }, w); return { v: novo, doc }; }
   lote(l) { const o = this.sql.exec("SELECT v FROM docs WHERE c = 'lugares' AND d = ?", 'lote-' + l).toArray()[0]; try { const v = JSON.parse(JSON.parse(o.v).v); return objeto(v) && v.u ? v : null; } catch { return null; } }
   async terra(w, conta, { f, l, v }) {
-    if (!Object.hasOwn(TERRA, f) || !Number.isInteger(l) || l < 1 || l > LOTES) return { erro: 'pedido' }; const id = await this.idDono(conta), tem = this.lote(l); let novo; // daqui em diante não há espera: ninguém entra no meio
+    if (!Object.hasOwn(TERRA, f) || !Number.isInteger(l) || l < 0 || l > LOTES) return { erro: 'pedido' }; if (!l) return this.lar(w, conta, f, v); const id = await this.idDono(conta), tem = this.lote(l); let novo; // daqui em diante não há espera: ninguém entra no meio
     if (f === 'compra') { if (tem) return { erro: 'vendido' }; for (let i = 1; i <= LOTES; i++) if (this.lote(i)?.u === id) return { erro: 'ja-tem' }; novo = { u: id, n: String(v?.n ?? '').replace(LIMPA, ' ').trim().slice(0, 16) }; }
     else { if (tem?.u !== id) return { erro: 'fora' }; if (f === 'devolve') novo = { u: '' }; else { if (!objeto(v) || !planta(v.a) || !fachada(v.f)) return { erro: 'pedido' }; novo = { ...v, u: id }; } }
-    const s = JSON.stringify(novo); if (s.length > 6000) return { erro: 'pedido' }; const t = Date.now(), d = 'lote-' + l, doc = { v: s, t }; this.sql.exec("INSERT OR REPLACE INTO docs (c, d, t, v) VALUES ('lugares', ?, ?, ?)", d, t, JSON.stringify(doc)); this.todos({ k: 'bd', c: 'lugares', d, v: doc }, w); return { v: novo, doc };
+    const s = JSON.stringify(novo); if (s.length > 6000) return { erro: 'pedido' }; return this.poeLote(w, l, novo, s);
   }
   /* ---------- WhatsUp: conversas privadas ---------- */
   // a aba ainda é da conta? Sair ou trocar o PIN apaga a sessão, e a partir daí ela não lê nem recebe mais nada

@@ -55,7 +55,8 @@
     ns.forEach(n => {
       Casa.ITEMS.forEach(i => { if (Casa.isle(i.x) !== n) return; byId[i.id] = i; if (i.label === 'Vaso') i.seats.forEach(q => THRONES.add(q)); if (Moradia.portaDe[i.id]) { DOORS[i.id] = Moradia.portaDe[i.id]; } if (i.movel && (i.estados || Array.isArray(i.verb))) { SHARED[i.id] = i.estados || [true]; HOME[i.id] = n; } });
       const its = Casa.ITEMS.filter(i => Casa.isle(i.x) === n);
-      if (!MUNDO[n]) { adopted.add(n); const l = Math.floor(n / 10) % 10, d = n % 10; FROM[n] = l ? 100 + d : Terras.LOTES[d - 1].n; delete porIlha[n]; delete sheets[n]; delete darks[n]; addNodes(Casa.buildWalls(Casa.WALLS.filter(w => Casa.wallIsle(w) === n)).map(Casa.place), its); }
+      if (n < 2) { delete porIlha[n]; delete darks[n]; delete sheets[1]; addNodes(wallSprites.filter(w => Casa.wallIsle(w.wall) === n), its); if (!n) sheets[0] = Casa.bakeFloor(true); } // the house of the game (lar.js); the upper floor shows the ground floor below it
+      else if (!MUNDO[n]) { adopted.add(n); const l = Math.floor(n / 10) % 10, d = n % 10; FROM[n] = l ? 100 + d : Terras.LOTES[d - 1].n; delete porIlha[n]; delete sheets[n]; delete darks[n]; addNodes(Casa.buildWalls(Casa.WALLS.filter(w => Casa.wallIsle(w) === n)).map(Casa.place), its); }
       else if (!feitas.has(n)) { obras.delete(n); delete sheets[n]; delete porIlha[n]; }
       else { const w = porIlha[n].filter(o => o.wall).map(o => o.get()); delete porIlha[n]; addNodes(w, its); const f = Casa.bakeSteps(n); repinta.set(n, f); const vai = () => { if (repinta.get(n) !== f) return; const t = performance.now(); do { const r = f.next(); if (r.done) { if (feitas.has(n)) sheets[n] = r.value; repinta.delete(n); return; } } while (performance.now() - t < 5); setTimeout(vai, 16); }; vai(); }
       // whoever stood where a house has just gone up steps out to the closest open floor
@@ -118,7 +119,7 @@
   const same = (a, b) => !!a && a.x === b.x && a.y === b.y, taken = s => npcs.some(p => same(p.seat, s)) || [...folk.values()].some(p => !p.mine && (same(p.seat, s) || same(p.sitting, s))), crowded = (x, y) => [...folk.values()].some(p => !p.mine && p.goal && p.goal[0] === x && p.goal[1] === y);
   const swings = Casa.ITEMS.filter(i => i.swing), swingOf = s => { for (const i of swings) { const k = i.seats.indexOf(s); if (k >= 0) return [i, k]; } return null; };
   const THRONES = new Set(Casa.ITEMS.filter(i => i.label === 'Vaso').flatMap(i => i.seats));
-  const VERSAO = '3.1.5'; // goes up with every update of the game
+  const VERSAO = '3.1.6'; // goes up with every update of the game
   let mark = null, climbing = false, cover = false;
   // A new order in mid step finishes the step first, so nobody slides back to the last tile
   const heading = p => p.route.length && !p.seat ? [Math.sign(p.route[0][0] - p.x), Math.sign(p.route[0][1] - p.y)] : [0, 0];
@@ -158,7 +159,7 @@
   let myPeer = 'eu';
   function options(it, p) {
     if (it === dogItem) return dogOptions();
-    if (it.id === 'casinha') return [['Chamar a Lani para dormir', () => go(it.use, () => { me.dir = 'nw'; sendDog(2, 4, 'lie', 40000); say('Boa noite, Lani Catarina.'); })]];
+    if (it.id === 'casinha') return [['Chamar a Lani para dormir', () => go(it.use, () => { me.dir = 'nw'; sendDog(it.x + 2, it.y, 'lie', 40000); say('Boa noite, Lani Catarina.'); })]];
     if (it.id === 'bolaCristal') return npcOptions(npcs.find(p => p.id === 'm-haiku')); if (it.who) return it.who.npc ? npcOptions(it.who) : genteOptions(it.who); if (it.id === 'hora') return [['Automático (relógio)', () => setHora(null), fixa === null], ...HORAS.map((h, i) => [h.nome, () => setHora(i), i === fixa])];
     const mine = J.opcoes(it, p); if (mine) return mine;
     if (it.sleep) { const open = l => { const f = l.filter(s => !taken(s)); return f.length ? f : l; }; return [['Deitar', () => sit(nearest(open(it.lie), p || me), () => say('Zzz…', 5000))], ['Sentar na cama', () => sit(nearest(open(it.seats), p || me))]]; }
@@ -244,7 +245,7 @@
     if (what === 'vem') { if (gap2(dog, me) > 3) say(pick(['Lani Catarina ouviu e está vindo!', 'Lá vem ela, correndo!'])); return heel(); }
     if (what === 'carinho') { dados.soma('carinhos'); return stay('happy', 6000); }
     if (what === 'bola') return dogOptions().find(o => o[0] === 'Jogar a bolinha')[1]();
-    tagUntil = 0; if (what === 'casa') sendDog(2, 4, 'lie', 40000); else if (what === 'deita') stay('lie', 20000); else if (what === 'senta') stay('sit', 15000); else { say('Lani Catarina foi passear.'); dogNext = 0; }
+    tagUntil = 0; if (what === 'casa') sendDog(byId.casinha.x + 2, byId.casinha.y, 'lie', 40000); else if (what === 'deita') stay('lie', 20000); else if (what === 'senta') stay('sit', 15000); else { say('Lani Catarina foi passear.'); dogNext = 0; }
   }
   let cupT = 0; const menu = $('menu');
   function closeMenu() { if (menu.hidden) return; const had = menu.contains(document.activeElement); menu.hidden = true; if (had) $('palco').focus({ preventScroll: true }); }

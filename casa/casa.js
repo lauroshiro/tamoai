@@ -227,15 +227,19 @@ const Casa = (() => {
     const p = Math.floor(y * 3), s = f(p * .37 + x, 2); return f(y * 3) < .12 || s < .04 ? '#8d5f40' : ['#b58059', '#bd8a62', '#ae7851'][(p * 7 + Math.floor(p * .37 + x)) % 3];
   }
   const SCENE = { w: 1600, h: 980, ox: 340, oy: 156 };
-  function bakeFloor() {
+  // guarda: the ground without the furniture is kept, so that arranging the house (lar.js) does not paint every tile again
+  let chao0 = null; function bakeFloor(guarda) {
     const c = cv(SCENE.w, SCENE.h), p = new Pen(c, SCENE.ox, SCENE.oy);
+    if (chao0) c.getContext('2d').drawImage(chao0, 0, 0); else { chaoVazio(p); if (guarda) { chao0 = cv(SCENE.w, SCENE.h); chao0.getContext('2d').drawImage(c, 0, 0); } }
+    ITEMS.forEach(i => { if (!i.noShadow && isle(i.x) === 0) p.flat(i.x + .1, i.y + .14, i.w + .12, i.d + .06, 0, 'rgba(42,35,80,.2)'); });
+    WALLS.forEach(w => { if (wallIsle(w)) return; const s = 'rgba(42,35,80,.16)'; for (let t = w.a; t < w.b; t++) if (!(w.doors || []).includes(t)) w.ax === 'Y' ? p.flat(t, w.c, 1, .3, 0, s) : p.flat(w.c, t, .3, 1, 0, s); });
+    return outline(c, INK);
+  }
+  function chaoVazio(p) {
     p.box(-.3, -.3, -14, GX + .6, GY + .6, 8, '#7a5b46'); p.box(-.3, -.3, -6, GX + .6, GY + .6, 6, '#8f8b84');
     for (let sy = 0; sy < (GX + GY) * 8; sy++) for (let sx = -GY * 16; sx < GX * 16; sx++) { const a = (sx + .5) / 16, b = (sy + .5) / 8, x = (a + b) / 2, y = (b - a) / 2; if (x >= 0 && y >= 0 && x < GX && y < GY) p.px(SCENE.ox + sx, SCENE.oy + sy, 1, 1, floorColor(x, y)); }
     // sun coming through the glass
     [[7, 10], [7.2, 13]].forEach(([x, y]) => p.quad([[x, y, 0], [x, y + 1.6, 0], [x + 1.6, y + 2.2, 0], [x + 1.6, y + .6, 0]], 'rgba(255,246,214,.35)'));
-    ITEMS.forEach(i => { if (!i.noShadow && isle(i.x) === 0) p.flat(i.x + .1, i.y + .14, i.w + .12, i.d + .06, 0, 'rgba(42,35,80,.2)'); });
-    WALLS.forEach(w => { if (wallIsle(w)) return; const s = 'rgba(42,35,80,.16)'; for (let t = w.a; t < w.b; t++) if (!(w.doors || []).includes(t)) w.ax === 'Y' ? p.flat(t, w.c, 1, .3, 0, s) : p.flat(w.c, t, .3, 1, 0, s); });
-    return outline(c, INK);
   }
   // Sheet of a place added by juntar(): slab, floor pixel by pixel, soft shadows
   // canvas of an island: the others share the size of the house, the small ones save memory
