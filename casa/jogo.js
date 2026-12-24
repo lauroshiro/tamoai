@@ -116,7 +116,7 @@
   const same = (a, b) => !!a && a.x === b.x && a.y === b.y, taken = s => npcs.some(p => same(p.seat, s)) || [...folk.values()].some(p => !p.mine && (same(p.seat, s) || same(p.sitting, s))), crowded = (x, y) => [...folk.values()].some(p => !p.mine && p.goal && p.goal[0] === x && p.goal[1] === y);
   const swings = Casa.ITEMS.filter(i => i.swing), swingOf = s => { for (const i of swings) { const k = i.seats.indexOf(s); if (k >= 0) return [i, k]; } return null; };
   const THRONES = new Set(Casa.ITEMS.filter(i => i.label === 'Vaso').flatMap(i => i.seats));
-  const VERSAO = '3.1.1'; // goes up with every update of the game
+  const VERSAO = '3.1.2'; // goes up with every update of the game
   let mark = null, climbing = false, cover = false;
   // A new order in mid step finishes the step first, so nobody slides back to the last tile
   const heading = p => p.route.length && !p.seat ? [Math.sign(p.route[0][0] - p.x), Math.sign(p.route[0][1] - p.y)] : [0, 0];

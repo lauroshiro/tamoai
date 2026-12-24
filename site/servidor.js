@@ -39,7 +39,7 @@ const dadosDe = v => { if (!objeto(v)) return null; const l = Object.entries(v);
 // a planta da casa (planta.js): duas, uma por andar, cada uma null ou [traço, cômodos]
 const TRACO = /^[012]{356}[01]{28}$/, planta = a => a === undefined || Array.isArray(a) && a.length === 2 && a.every(p => p === null || Array.isArray(p) && p.length === 2 && typeof p[0] === 'string' && TRACO.test(p[0]) && Array.isArray(p[1]) && p[1].length <= 24 && p[1].every(q => Array.isArray(q) && q.length === 3 && Number.isInteger(q[0]) && q[0] >= 0 && q[0] < 16 && Number.isInteger(q[1]) && q[1] >= 0 && q[1] < 12 && typeof q[2] === 'string' && /^[a-z]{1,12}$/.test(q[2])));
 // a fachada (fachada.js): nove valores, ou null
-const LIMITES = [6, 3, 0, 3, 3, 3, 3, 1, 1], fachada = f => f === undefined || f === null || Array.isArray(f) && f.length === 9 && f.every((q, i) => i === 2 ? typeof q === 'string' && /^[01]{25}$/.test(q) : Number.isInteger(q) && q >= 0 && q <= LIMITES[i]);
+const LIMITES = [6, 3, 0, 3, 4, 4, 4, 1, 1], fachada = f => f === undefined || f === null || Array.isArray(f) && f.length === 9 && f.every((q, i) => i === 2 ? typeof q === 'string' && /^[01]{25}$/.test(q) : Number.isInteger(q) && q >= 0 && q <= LIMITES[i]);
 const LOTES = 9, TERRA = { compra: 1, grava: 1, devolve: 1 };
 const GRUPO = 10, GRUPOS = 40, RECADOS = 300, ZAP = { lista: 1, gente: 1, cria: 1, poe: 1, abre: 1, manda: 1, lida: 1, sai: 1 }, LIMPA = /[\u0000-\u001f\u007f-\u009f\u061c\u200b\u200e\u200f\u2028-\u202e\u2060-\u206f\ufeff]/g;
 
