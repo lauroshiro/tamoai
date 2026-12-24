@@ -44,7 +44,7 @@ const Estadio = A => {
         if (o) ox += (o.pc ? 0 : -(o.x ?? o.gx) - ox) * Math.min(1, dt * 9);
         if (fase === 'mira') { if (!minhaVez()) return vai('pausa'); mira.x = num(mira.x + seta[0] * dt * 2.2, -3.2, 3.2); mira.f = num(mira.f + seta[1] * dt * .6, .1, 1); return; }
         if (fase === 'pausa') {
-          if (acabou()) { if (!fim) { fim = true; if (!pago) { pago = true; const g = feitos() > c; som.nota(2100, .5, 'square', .04); amb.resultado({ jogo: 'estadio', pontos: g ? 8 : 3, texto: g ? `Vitória por ${feitos()} a ${c}` : 'Bom jogo, mesmo perdendo' }); if (g) amb.avisar(`${amb.eu.nome} ganhou de ${outro().nome} por ${feitos()} a ${c}!`); } } return; }
+          if (acabou()) { if (!fim) { fim = true; if (!pago) { pago = true; const g = feitos() > c; som.nota(2100, .5, 'square', .04); amb.resultado({ jogo: 'estadio', gente: !!adv, venceu: g, pontos: g ? 8 : 3, texto: g ? `Vitória por ${feitos()} a ${c}` : 'Bom jogo, mesmo perdendo' }); if (g) amb.avisar(`${amb.eu.nome} ganhou de ${outro().nome} por ${feitos()} a ${c}!`); } } return; }
           if (!o) return; if ((o.k?.[0] || 0) > s[0]) { chute = { meu: false, q: o.k }; res = null; return vai('voo'); }
           if (minhaVez() && o.s[0] === minhas() && t > .3) { mira.c = 0; return vai('mira'); }
           if (!adv && !minhaVez() && t > 1.3) { const f = .22 + Math.random() * .36; pc.k = [dele() + 1, r2((Math.random() * 2 - 1) * 2.9), r2(.2 + Math.pow(f, 1.6) * 2.7 * (.6 + Math.random() * .55)), r2(f), r2((Math.random() - .5) * .9)]; }

@@ -22,7 +22,7 @@ const igual = async (a, b) => { const [x, y] = await Promise.all([resumo(a), res
 const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
 const objeto = v => !!v && typeof v === 'object' && !Array.isArray(v);
 
-const USUARIO = /^[\p{L}\p{N}_.-]{3,16}$/u, PIN = /^\d{6,12}$/, SESSAO = /^[0-9a-f]{48}$/, ITEM = /^(eu|moedas|notas|missoes|senha\.[\w.-]{1,40}|lugar\.[\w.-]{1,60}|recorde\.[\w.-]{1,60})$/;
+const USUARIO = /^[\p{L}\p{N}_.-]{3,16}$/u, PIN = /^\d{6,12}$/, SESSAO = /^[0-9a-f]{48}$/, ITEM = /^(eu|moedas|notas|missoes|dados|onde|senha\.[\w.-]{1,40}|lugar\.[\w.-]{1,60}|recorde\.[\w.-]{1,60})$/;
 const CONTAS = 300, DADOS = 60000, DIA = 864e5, VALE = 180 * DIA, PROVISORIO = 7 * DIA;
 const sorteio = n => hex(crypto.getRandomValues(new Uint8Array(n))), chaveDe = u => u.normalize('NFKC').toLowerCase();
 const embaralha = async (pin, sal) => hex(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: new TextEncoder().encode(sal), iterations: 100000 }, await crypto.subtle.importKey('raw', new TextEncoder().encode(pin), 'PBKDF2', false, ['deriveBits']), 256));

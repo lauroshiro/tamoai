@@ -94,7 +94,7 @@ const Kart = A => {
       passo(dt) {
         T += dt; ajuda = Math.max(0, ajuda - (t > 0 ? dt : 0)); if (fase !== 'corrida') return; t += dt; const c = Math.ceil(-t); if (t < 0) { if (c < cont && c <= 3 && c > 0) { cont = c; som.nota(440, .16); } return; } if (cont > 0) { cont = 0; som.nota(880, .4); }
         let r = dt; while (r > 0) { const q = Math.min(r, .025); dirige(q); r -= q; }
-        if (fim && !pago) { const L = classe(), p = L.findIndex(m => m.eu); if (t > fim / 1000 + .3) { pago = true; amb.resultado({ jogo: 'kart', pontos: [10, 7, 5, 3][p], texto: `${p + 1}º lugar, ${tempo(fim)}` }); amb.avisar(`${amb.eu.nome} chegou em ${p + 1}º no kart: ${tempo(fim)}`); } }
+        if (fim && !pago) { const L = classe(), p = L.findIndex(m => m.eu); if (t > fim / 1000 + .3) { pago = true; const gente = L.filter(m => !m.eu && m.pc === undefined && !m.saiu); amb.resultado({ jogo: 'kart', gente: !!gente.length, venceu: gente.length ? !gente.some(m => L.indexOf(m) < p) : p === 0, pontos: [10, 7, 5, 3][p], texto: `${p + 1}º lugar, ${tempo(fim)}` }); amb.avisar(`${amb.eu.nome} chegou em ${p + 1}º no kart: ${tempo(fim)}`); } }
       },
       aviso() {
         const M = G.membros(); if (fase === 'sala') return (M.length > 1 ? `Na largada: ${M.map(m => m.eu ? 'você' : m.nome).join(', ')}. ` : 'Você e três pilotos do computador. ') + (correndo().length ? `${correndo()[0].nome} ainda está na pista.` : host() ? 'Toque em Largar quando quiser.' : `${M[0].nome} dá a largada.`) + (R.volta ? ` Sua melhor volta: ${tempo(R.volta)}.` : '');

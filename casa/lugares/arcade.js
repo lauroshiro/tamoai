@@ -170,7 +170,7 @@ Arcade.mesa = (id, titulo, criar, premio = () => 0) => {
       fechaTela = J.quadro(titulo, el, { aoFechar: () => limpa(J), aoTeclar: (e, desceu) => !!m?.tecla(e, desceu) });
       m = Arcade.montar(el, a => criar(a, op), {
         eu: { id: J.meuId || 'eu', nome: J.eu.name || 'Você', look: J.eu.look }, publicar: s => J.divulga(s && { ...s, jg: id }), avisar: s => J.anuncia(s), audio: () => J.som,
-        ler: (k, d) => J.lembra(k, d), guardar: (k, v) => J.guarda(k, v), resultado: r => { const n = Math.round(premio(r)); if (n > 0) J.ganha(n, r.texto + '.'); }
+        ler: (k, d) => J.lembra(k, d), guardar: (k, v) => J.guarda(k, v), resultado: r => { if (r.venceu !== undefined) J.placar?.(id, r); const n = Math.round(premio(r)); if (n > 0) J.ganha(n, r.texto + '.'); }
       });
       J.outros().forEach(p => passa({ ...p, dados: p.dados })); m.foco();
     },

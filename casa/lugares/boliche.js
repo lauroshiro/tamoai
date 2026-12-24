@@ -105,7 +105,7 @@ const Boliche = A => {
     }
     function acabou(T) {
       if (contado) return; contado = true; const eu = T.find(p => p.eu), rec = amb.ler('boliche', 0); if (eu.s.total > rec) amb.guardar('boliche', eu.s.total); fim = eu.s.total > rec ? 2 : 1; som.festa();
-      amb.resultado({ jogo: 'boliche', pontos: eu.s.total, texto: `${amb.eu.nome} fez ${eu.s.total} pontos no boliche` });
+      const rival = T.filter(p => !p.eu), topo = Math.max(...rival.map(p => p.s.total)); amb.resultado({ jogo: 'boliche', gente: rival.some(p => !p.pc), venceu: eu.s.total > topo, empate: eu.s.total === topo, pontos: eu.s.total, texto: `${amb.eu.nome} fez ${eu.s.total} pontos no boliche` });
     }
     const confirma = () => { const { v } = vez(); if (!v?.eu || (fase !== 'mira' && fase !== 'seta' && fase !== 'forca')) return; if (fase === 'mira') { fase = 'seta'; rel = 0; som.nota(330, .07); } else if (fase === 'seta') { fase = 'forca'; rel = 0; som.nota(440, .07); } else meuLance(); };
 

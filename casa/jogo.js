@@ -2,6 +2,8 @@
 {
   const $ = i => document.getElementById(i), S = Casa.SCENE, calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
   const store = { get(k, d) { try { return JSON.parse(localStorage.getItem('casa.' + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('casa.' + k, JSON.stringify(v)); } catch { /* storage may be blocked */ } } };
+  // what each person has done so far, shown in "Seus dados" (dados.js)
+  const PASSEIOS = new Set([0, 2, 3, 6, 7, ...Lugares.LISTA.map(l => l.n).filter(n => n < 99)]), dados = Dados.criar({ lembra: (k, d) => store.get(k, d), guarda: (k, v) => store.set(k, v), missoes: () => missoes.feitas?.() || [0, 10], lugares: PASSEIOS.size, nome: () => me.name, look: () => me.look, roupa: () => dog.roupa, bip: (f, d, em) => J.bip(f, d, 'square', .03, em), calmo: matchMedia('(prefers-reduced-motion:reduce)').matches, parado: () => !!window.claude?.conta?.parou, onde: () => window.claude?.conta?.nome ? 'Vai junto com a sua conta.' : 'Fica guardado neste navegador.', novidade: t => { $('bdados').classList.add('nova'); say(t, 7000); [659, 784, 988, 1319].forEach((f, i) => J.bip(f, .14, 'square', .04, i * .09)); } });
   const pick = a => a[Math.random() * a.length | 0];
   const randomLook = () => { const o = { v: 1, name: 'Você' }; for (const k in Avatar.PARTS) o[k] = (k === 'face' || k === 'head' || k === 'beard') && Math.random() < .65 ? 'nada' : pick(Avatar.PARTS[k])[0]; for (const k in Avatar.COLORS) o[k] = pick(k === 'skin' ? Avatar.COLORS.skin.slice(0, 6) : Avatar.COLORS[k]); o.age = pick(['adolescente', 'adulto', 'adulto', 'velho']); return Avatar.clean(o); };
   const byId = Object.fromEntries(Casa.ITEMS.map(i => [i.id, i]));
@@ -102,7 +104,7 @@
   const same = (a, b) => !!a && a.x === b.x && a.y === b.y, taken = s => npcs.some(p => same(p.seat, s)) || [...folk.values()].some(p => !p.mine && (same(p.seat, s) || same(p.sitting, s))), crowded = (x, y) => [...folk.values()].some(p => !p.mine && p.goal && p.goal[0] === x && p.goal[1] === y);
   const swings = Casa.ITEMS.filter(i => i.swing), swingOf = s => { for (const i of swings) { const k = i.seats.indexOf(s); if (k >= 0) return [i, k]; } return null; };
   const THRONES = new Set(Casa.ITEMS.filter(i => i.label === 'Vaso').flatMap(i => i.seats));
-  const VERSAO = '2.2'; // goes up with every update of the game
+  const VERSAO = '2.3'; // goes up with every update of the game
   let mark = null, climbing = false, cover = false;
   // A new order in mid step finishes the step first, so nobody slides back to the last tile
   const heading = p => p.route.length && !p.seat ? [Math.sign(p.route[0][0] - p.x), Math.sign(p.route[0][1] - p.y)] : [0, 0];
@@ -156,7 +158,7 @@
     if (it.look) return [['Trocar de roupa', at(who)]];
     if (it.toy) return [[it.verb, at(() => say(it.id === 'urso' ? 'Que abraço fofinho.' : pick(['As bonecas estão tomando chá.', 'Hoje tem festa na casinha.'])))]];
     if (it.book) return [[it.verb, at(() => say(pick(BOOKS), 7000))]];
-    if (it.id === 'geladeira') return DRINKS.map(([n, c, t]) => [n, at(() => { set('geladeira', true); me.cup = c; share(); say(t); clearTimeout(cupT); cupT = setTimeout(() => { me.cup = null; share(); }, 25000); setTimeout(() => set('geladeira', false), 1400); })]);
+    if (it.id === 'geladeira') return DRINKS.map(([n, c, t]) => [n, at(() => { set('geladeira', true); me.cup = c; share(); say(t); clearTimeout(cupT); cupT = setTimeout(() => { me.cup = null; share(); }, 25000); dados.comeu(['agua', 'suco', 'refri', 'suco'][DRINKS.findIndex(d => d[0] === n)]); setTimeout(() => set('geladeira', false), 1400); })]);
     if (it.id === 'tv') return [['Futebol', 'futebol', 'Começou o jogo!'], ['Desenho', 'desenho', 'Esse episódio é ótimo.'], ['Pititico', 'pititico', pick(['É hora do Pititico!', 'Canta comigo, Pititico!'])], ['Praia', 'praia', 'Que vontade de viajar.']].map(([n, v, t]) => [n, at(() => { set('tv', v); say(t); }), on.tv === v]).concat([['Desligar', at(() => { set('tv', false); say('TV desligada.'); }), !on.tv]]);
     if (it.id === 'vitrola') return DISCS.map(d => [d.nome, at(() => playDisc(d.id)), on.vitrola === d.id]).concat([['Aleatória', at(() => playDisc(''))], ['Desligar', at(() => playDisc(null)), !on.vitrola]]);
     const two = [0, 1].map(i => [it.verb[i], at(() => { set(it.like || it.id, !i); say(it.say[i]); }), i ? !on[it.like || it.id] : !!on[it.like || it.id]]);
@@ -197,7 +199,7 @@
   }
   // throws the ball; volta: where she may bring it back to
   function joga(alvo, volta) {
-    sendDog(...alvo, '', 12000, 1); say('Busca, Lani!');
+    dados.soma('bolas'); dados.soma('lanim', Math.hypot(alvo[0] - dog.x, alvo[1] - dog.y) * 2 * Dados.METRO); sendDog(...alvo, '', 12000, 1); say('Busca, Lani!');
     const t = setInterval(() => { if (world.lani[0][4] !== 1) return clearInterval(t); if (dog.run !== 2) return; clearInterval(t); const s = volta.find(q => Casa.free(...q)) || tileOf(dog); sendDog(...s, 'happy', 6000, 2); }, 150);
   }
   // from a chair: a spot in the same room, ahead when there is one, that she can reach and come back from
@@ -209,7 +211,7 @@
   function dogOptions() {
     const by = (f, wait = 9000) => () => { tagUntil = 0; const [x, y] = dog.route[0] || tileOf(dog); sendDog(x, y, 'sit', wait); go(around(x, y), () => { face(me, x - me.x, y - me.y); f(x, y); }); };
     return [...missoes.lani().map(([t, f]) => [t, by((x, y) => { if (f()) sendDog(x, y, 'happy', 6000); })]),
-      ['Fazer carinho', by((x, y) => { face(dog, me.x - dog.x, me.y - dog.y); sendDog(x, y, 'happy', 5000); say(pick(['Lani Catarina abanou o rabo!', 'Ganhou uma lambida.', 'Ela quer mais.'])); })],
+      ['Fazer carinho', by((x, y) => { face(dog, me.x - dog.x, me.y - dog.y); sendDog(x, y, 'happy', 5000); dados.soma('carinhos'); say(pick(['Lani Catarina abanou o rabo!', 'Ganhou uma lambida.', 'Ela quer mais.'])); })],
       ['Jogar a bolinha', me.seat ? () => { tagUntil = 0; const b = Casa.beside(me.seat.x, me.seat.y), alvo = arremesso(b); if (!alvo) return say('Aqui está apertado para jogar a bolinha.'); joga(alvo, b); } : by(() => {
         // throws ahead of the character, or to the clearest side
         let best = []; for (const d of [me.dir, ...CLOCK]) { const [dx, dy] = AHEAD[d], way = []; let [x, y] = tileOf(); while (way.length < 7 && Casa.can(x, y, dx, dy)) way.push([x += dx, y += dy]); if (way.length > best.length + 1) { best = way; me.dir = d; } }
@@ -226,7 +228,7 @@
   function callDog(s) {
     const what = Chamado.entender(s, performance.now() - calledAt < 60000), stay = (m, ms) => sendDog(...(dog.route[0] || tileOf(dog)), m, ms); if (!what) return; calledAt = performance.now();
     if (what === 'vem') { if (gap2(dog, me) > 3) say(pick(['Lani Catarina ouviu e está vindo!', 'Lá vem ela, correndo!'])); return heel(); }
-    if (what === 'carinho') return stay('happy', 6000);
+    if (what === 'carinho') { dados.soma('carinhos'); return stay('happy', 6000); }
     if (what === 'bola') return dogOptions().find(o => o[0] === 'Jogar a bolinha')[1]();
     tagUntil = 0; if (what === 'casa') sendDog(2, 4, 'lie', 40000); else if (what === 'deita') stay('lie', 20000); else if (what === 'senta') stay('sit', 15000); else { say('Lani Catarina foi passear.'); dogNext = 0; }
   }
@@ -375,7 +377,7 @@
   function count() { const n = folk.size; whoIsIn(); $('gente').className = state; $('gtxt').textContent = state === 'wait' ? 'Conectando…' : state === 'off' ? 'Sem conexão ao vivo' : state === 'down' ? 'Reconectando…' : (n === 1 ? '1 pessoa online' : n + ' pessoas online') + (entrada.size ? ', ' + entrada.size + ' na entrada' : ''); if (dlg.open && !$('p-online').hidden) peopleList(); }
   const talkLog = Conversa.criar({ lista: $('linhas'), nota: $('notaconversa'), limpar: $('limpar') }); talkLog.aoMudar = () => share(); talkLog.calado = id => !!folk.get(id)?.mudo;
   const EMOJI = /^(?:\p{Extended_Pictographic}|\p{Emoji_Modifier}|\u200d|\ufe0f|\s){1,12}$/u;
-  function talk(p, t, i, save) { if (p.mudo) return; bubble(p, Segura.texto(t, talkLog.filtro), 8000, EMOJI.test(t) ? 'grande' : ''); talkLog.nova({ id: (p.mine ? myPeer : p.id) + '-' + i, nome: p.name, texto: t, minha: p.mine, gravo: save }); if (!p.mine && janela.hidden) { novas++; pintaConv(); } if (!p.mine && damas.aberto && p.id === rivalId) damas.fala(Segura.texto(t, talkLog.filtro)); }
+  function talk(p, t, i, save) { if (p.mudo) return; if (p.mine) dados.soma('msgs'); bubble(p, Segura.texto(t, talkLog.filtro), 8000, EMOJI.test(t) ? 'grande' : ''); talkLog.nova({ id: (p.mine ? myPeer : p.id) + '-' + i, nome: p.name, texto: t, minha: p.mine, gravo: save }); if (!p.mine && janela.hidden) { novas++; pintaConv(); } if (!p.mine && damas.aberto && p.id === rivalId) damas.fala(Segura.texto(t, talkLog.filtro)); }
   // why there is no live connection, in words the player can send back
   let motivo = ''; async function porque(c) {
     const u = await window.claude?.use?.('user').catch(() => null), id = u && await u.id(), edita = u && await u.canEdit(), grava = u && await u.can('data.write');
@@ -642,8 +644,8 @@
   }
   function npcOptions(p) {
     const m = p.npc, near = f => () => { p.stopT = performance.now() + 9000; const [x, y] = tileOf(p); go(m.atende ? m.atende.map(([a, b]) => [a + isle(p) * UP, b]) : p.seat ? Casa.beside(x, y) : [[x, y], ...around(x, y)].slice(1), () => { face(me, Math.round(p.x) - me.x, Math.round(p.y) - me.y); share(); f(); }); };
-    const chat = () => { p.talk = true; Papo.abrir({ guia: m.guia ? Guia : null, modelo: m.modelo, id: m.id, nome: p.name, look: p.look, quem: me.name, lugar: whereIs(p), falas: m.falas, aoFalar: t => talkTo(p, t.length > 150 ? t.slice(0, 147) + '…' : t, 9000), aoFechar: () => { p.talk = false; if (!dlg.open) $('palco').focus({ preventScroll: true }); } }); };
-    return [...missoes.opcoes(m.id).map(([t, f]) => [t, near(() => f(p))]), [m.guia ? 'Perguntar sobre o jogo' : 'Conversar', near(chat)], ...(m.loja ? J.loja(m.loja, near) : []), ...(m.acoes?.(J, p) || []).map(([n, f, v]) => [n, near(f), ...(v === undefined ? [] : [v])]), ...(m.id === 'zeca' ? SNACKS.map(([n, c, t]) => ['Pedir ' + n.toLowerCase(), near(() => { hold(c); talkTo(p, pick(['Saindo no capricho!', 'Para você é por conta da casa!'])); })]) : []),
+    const chat = () => { p.talk = true; dados.soma('papos'); Papo.abrir({ guia: m.guia ? Guia : null, modelo: m.modelo, id: m.id, nome: p.name, look: p.look, quem: me.name, lugar: whereIs(p), falas: m.falas, aoFalar: t => talkTo(p, t.length > 150 ? t.slice(0, 147) + '…' : t, 9000), aoFechar: () => { p.talk = false; if (!dlg.open) $('palco').focus({ preventScroll: true }); } }); };
+    return [...missoes.opcoes(m.id).map(([t, f]) => [t, near(() => f(p))]), [m.guia ? 'Perguntar sobre o jogo' : 'Conversar', near(chat)], ...(m.loja ? J.loja(m.loja, near) : []), ...(m.acoes?.(J, p) || []).map(([n, f, v]) => [n, near(f), ...(v === undefined ? [] : [v])]), ...(m.id === 'zeca' ? SNACKS.map(([n, c, t], i) => ['Pedir ' + n.toLowerCase(), near(() => { hold(c); dados.comeu(i < 2 ? 'pipoca' : 'coco'); talkTo(p, pick(['Saindo no capricho!', 'Para você é por conta da casa!'])); })]) : []),
       ['Dar joinha', near(() => { act(me, 'joia'); send('joia', ''); act(p, 'joia'); talkTo(p, pick(['Joia!', 'Valeu!', 'Tamo junto!']), 2500); setTimeout(() => { me.actT = p.actT = 0; send('', ''); }, 1800); })]];
   }
 
@@ -653,7 +655,7 @@
   function hold(c, ms = 25000) { me.cup = c; share(); clearTimeout(cupT); cupT = setTimeout(() => { me.cup = null; share(); }, ms); }
   // Draughts: the two stools are the two sides of the table. The match itself lives in damas.js and travels in presence.j
   const STOOLS = ['ban1', 'ban2'].map(id => byId[id].seats[0]); let rivalId = null, rivalSaw, leftBoard = false;
-  const damas = Damas.criar({ divulgar: j => { match = j; share(); }, aoFechar: () => { leftBoard = true; volta = null; if (!janela.contains(document.activeElement)) $('palco').focus({ preventScroll: true }); } });
+  const damas = Damas.criar({ divulgar: j => { match = j; share(); }, aoFim: r => dados.placar('damas', r), aoFechar: () => { leftBoard = true; volta = null; if (!janela.contains(document.activeElement)) $('palco').focus({ preventScroll: true }); } });
   const rival = () => { const k = STOOLS.indexOf(me.seat); return k < 0 ? null : [...folk.values()].find(p => !p.mine && p.sitting === STOOLS[1 - k]) || null; };
   function playBoard(s) {
     const mine = STOOLS.includes(me.seat) ? me.seat : null, open = STOOLS.filter(q => !taken(q)); if (!mine && !open.length) return say('A mesa está cheia. Já, já é a sua vez!');
@@ -668,7 +670,7 @@
   }
   function places(it, at) {
     if (it.tema) return Livros.de(it.tema).map(b => [b.titulo, at(() => openBook(b))]);
-    if (it.snack) return SNACKS.map(([n, c, t]) => [n, at(() => { hold(c); say(t); })]);
+    if (it.snack) return SNACKS.map(([n, c, t], i) => [n, at(() => { hold(c); dados.comeu(i < 2 ? 'pipoca' : 'coco'); say(t); })]);
     if (it.wish) return [[it.verb, at(() => { spark = { x: it.x + 1.5, y: it.y + 1, t: performance.now() }; say(pick(['Fez um pedido. Não conta para ninguém!', 'Plim! A moeda foi lá para o fundo.', 'Pedido anotado pela fonte.'])); })]];
     if (it.board) return [['Jogar damas', () => playBoard()]];
     if (it.mail) return [[it.verb, at(() => say(pick(['Um cartão de Natal para a família!', 'Só propaganda de pizza.', 'Uma carta para a Lani Catarina. Tem cheiro de osso.'])))]];
@@ -694,18 +696,18 @@
   function send(k, to = '') { myAct = [k, to, Date.now()]; share(); }
   function dash() {
     const now = performance.now(); if (me.seat || climbing || now - dashAt < 700) return;
-    if (me.route.length && !me.free) { dashAt = now; me.fast = now + ACTS.dash; act(me, 'dash'); send('dash'); return; } // on the way to a click: sprint and carry on to it
+    if (me.route.length && !me.free) { dashAt = now; me.fast = now + ACTS.dash; dados.soma('dashes'); act(me, 'dash'); send('dash'); return; } // on the way to a click: sprint and carry on to it
     if (icy(me) && !pressed() && !me.route.length) { dashAt = now; return spin(); } // standing on the ice: a pirouette
     const from = tileOf(), [dx, dy] = pressed() || AHEAD[me.dir], way = []; let [x, y] = from;
     for (let i = 0; i < 3 && Casa.can(x, y, dx, dy) && !crowded(x + dx, y + dy); i++) way.push([x += dx, y += dy]); while (way.length && Casa.isSoft(...way.at(-1))) way.pop();
-    if (!way.length) return; dashAt = now; me.route = way; me.done = null; mark = null; me.fast = true; act(me, 'dash'); dest = way.at(-1); send('dash');
+    if (!way.length) return; dashAt = now; me.route = way; me.done = null; mark = null; me.fast = true; dados.soma('dashes'); act(me, 'dash'); dest = way.at(-1); send('dash');
   }
   function thumb(down) {
-    if (down) { if (climbing || thumbAt) return; thumbAt = performance.now(); slapped = false; act(me, 'joia'); send('joia'); return; }
+    if (down) { if (climbing || thumbAt) return; thumbAt = performance.now(); slapped = false; dados.soma('joias'); act(me, 'joia'); send('joia'); return; }
     if (!thumbAt) return; const left = 700 - (performance.now() - thumbAt); thumbAt = 0; if (me.act === 'joia') { me.actT = performance.now() + Math.max(0, left); setTimeout(() => { if (!doing(me)) send(''); }, Math.max(0, left) + 30); }
   }
   // two people turn to each other and clap; the drawings lean together until the hands meet, the tiles stay
-  function clap(a, b) { face(a, b.x - a.x, b.y - a.y); act(a, 'toca'); act(b, 'toca'); if (!b.seat) b.dir = OPP[a.dir]; a.mate = b; b.mate = a; spark = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, t: performance.now() }; }
+  function clap(a, b) { if (a === me || b === me) dados.soma('toques'); face(a, b.x - a.x, b.y - a.y); act(a, 'toca'); act(b, 'toca'); if (!b.seat) b.dir = OPP[a.dir]; a.mate = b; b.mate = a; spark = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, t: performance.now() }; }
   let spark = null;
   // F salutes, P throws a punch with a boxing glove. Whoever is in front only blocks it
   const signOf = p => { const k = doing(p); if (k === 'sim' || k === 'nao') { const i = Math.floor((ACTS[k] - (p.actT - performance.now())) / 163); return k === 'sim' ? i % 3 === 0 ? 'baixo' : undefined : [, 'viraE', , 'viraD', , 'viraE', , 'viraD'][i]; } if (k !== 'soco') return { joia: 'joia', toca: 'highfive', continencia: 'continencia' }[k]; const t = ACTS.soco - (p.actT - performance.now()); return t > 70 && t < 280 ? 'soco' : 'guarda'; };
@@ -714,7 +716,7 @@
   function salute() { if (!free()) return; act(me, 'continencia'); send('continencia'); npcs.filter(p => isle(p) === isle(me) && gap2(p, me) < 3).slice(0, 1).forEach(p => { act(p, 'continencia'); talkTo(p, pick(['Sim, senhor!', 'Descansar!', 'À vontade!']), 2500); }); }
   function nod(k) { if (!free()) return; act(me, k); send(k); } // Y says yes with the head, N says no
   function punch() {
-    if (!free() || doing(me) === 'soco') return; act(me, 'soco'); send('soco'); pow(me); J.bip(150, .09, 'square', .05, .08);
+    if (!free() || doing(me) === 'soco') return; act(me, 'soco'); dados.soma('socos'); send('soco'); pow(me); J.bip(150, .09, 'square', .05, .08);
     const [a, b] = AHEAD[me.dir] || [0, 0], p = npcs.find(q => isle(q) === isle(me) && Math.hypot(q.x - me.x - a, q.y - me.y - b) < 1.1); if (p) talkTo(p, pick(['Bloqueei!', 'Opa, quase!', 'Boa, campeão!', 'Epa! Sem luva não vale!']), 2500);
   }
   function reach() {
@@ -773,6 +775,7 @@
   }
   // everybody of the group stands in a row around the middle point, seen in profile, the smallest one in the middle of three
   function embrace(kind, all) {
+    if (all.includes(me)) dados.soma(kind === 'beijo' ? 'beijos' : kind === 'abraco' || kind === 'familia' ? 'abracos' : 'saudou');
     const X = p => Casa.toScreen(p.x, p.y), left = all.slice().sort((a, b) => X(a)[0] - X(b)[0]); if (left.length === 3) { const i = left.findIndex(p => kin(p) === 'fam3'); left.splice(1, 0, ...left.splice(i, 1)); }
     const mid = [0, 1].map(i => left.reduce((s, p) => s + X(p)[i], 0) / left.length), xs = left.length === 3 ? [-11, 0, 11] : kind === 'beijo' ? [-6.5, 6.5] : [-5, 5];
     left.forEach((p, i) => { act(p, kind); p.dir = left.length === 3 && i === 1 ? 's' : i ? 'w' : 'e'; p.hug = [mid[0] + xs[i], mid[1] + (left.length === 3 && i === 1 ? 2 : i * .01), left]; });
@@ -805,6 +808,7 @@
   Icone.poe(); document.querySelector('.damas .d-topo button').insertAdjacentHTML('beforebegin', '<button class="ic bconv" type="button" aria-label="Conversa" aria-expanded="false">' + Icone('conversa') + '</button>');
   trilha = Trilha.criar(); trilha.botao($('som'));
   $('bmic').onclick = toggleMic; micPaint();
+  $('bdados').onclick = () => { const el = dados.painel(); $('bdados').classList.remove('nova'); J.painel('Seus dados', el, { aoFechar: el.fecha }); };
   $('bplanta').onclick = () => panel('plan'); $('bmissoes').onclick = () => J.painel('Missões', missoes.painel());
   // what each person wants on the screen; arrows and gestures start on only where there is touch
   const TELA = [['setas', 'Joystick para andar', 'Com ele ligado, tocar no chão não faz andar', TOUCH], ['gestos', 'Botões de gestos', 'Dash, Soco, Joia, Salute, Sim, Não e Saudar', TOUCH], ['zoom', 'Aproximar e afastar', 'Os botões + e −', true], ['mapinha', 'Mini mapa', 'Você, as pessoas e as portas em volta', true], ['nomes', 'Nomes das pessoas', 'As plaquinhas em cima de cada um', true], ['filtro', 'Filtro da conversa', 'Esconde links, contatos e palavrões nas mensagens novas', true]], mostra = { ...Object.fromEntries(TELA.map(([k, , , v]) => [k, v])), ...store.get('tela', {}) };
@@ -891,7 +895,17 @@
     }
     [p.tx, p.ty] = tileOf(p);
   }
-  function update(dt) { if (veil?.fn && performance.now() - veil.t > 240) { const f = veil.fn; veil.fn = null; f(); } folk.forEach(p => advance(p, dt)); advance(dog, dt); dogLife(); room(); hear(); voice(); reach(); tableLife(); npcLife(dt); if (isle(me) > 3) lugar()?.passo?.(J, dt); if (me.name && !cover && !climbing) missoes.passo(isle(me), me.x - isle(me) * UP, me.y); }
+  // for "Seus dados": how far this step went, and whether it was a run. Seats, doors and travels are not steps
+  const passos = (x, y) => { const d = Math.hypot(me.x - x, me.y - y); if (d > 0 && d < 1.5 && !me.seat && me.name && !cover) dados.soma(me.fast || shift || (VEL[mostra.vel] || 1) > 1 || icy(me) ? 'correu' : 'andou', d * Dados.METRO); };
+  // where the person is, to come back to the same spot next time
+  let ondeT = 0, ondeN = null; const anotaOnde = () => { if (!me.name || cover || window.claude?.conta?.parou) return; const n = isle(me), [x, y] = tileOf(), v = [n, x - n * UP, y, me.dir]; ondeT = performance.now(); ondeN = n; if (JSON.stringify(v) !== JSON.stringify(store.get('onde', 0))) store.set('onde', v); };
+  addEventListener('pagehide', anotaOnde, true); document.addEventListener('visibilitychange', () => { if (document.hidden) anotaOnde(); }, true);
+  let relogioT = performance.now(), noTrono = null, tronoT = 0;
+  setInterval(() => {
+    const now = performance.now(), dt = Math.min(2, (now - relogioT) / 1000); relogioT = now; if (document.hidden || !me.name || cover) return; dados.soma('tempo', dt); if (me.afk) dados.soma('afk', dt); const n = isle(me) === 1 ? 0 : isle(me); if (PASSEIOS.has(n)) dados.visita(n); if (climbing !== 'porta' && (isle(me) !== ondeN || now - ondeT > 45000)) anotaOnde();
+    if (!me.seat || !THRONES.has(me.seat)) noTrono = null; else if (noTrono !== me.seat) { noTrono = me.seat; tronoT = now; } else if (tronoT && now - tronoT > 3500) { tronoT = 0; dados.soma('cocos'); say(pick(['Ploft!', 'Alívio…', 'Missão cumprida. Não esqueça a descarga!', 'Mais um para a conta!'])); }
+  }, 1000);
+  function update(dt) { if (veil?.fn && performance.now() - veil.t > 240) { const f = veil.fn; veil.fn = null; f(); } const [x0, y0] = [me.x, me.y]; folk.forEach(p => advance(p, dt)); passos(x0, y0); advance(dog, dt); dogLife(); room(); hear(); voice(); reach(); tableLife(); npcLife(dt); if (isle(me) > 3) lugar()?.passo?.(J, dt); if (me.name && !cover && !climbing) missoes.passo(isle(me), me.x - isle(me) * UP, me.y); }
   const coisasDe = n => { const f = Casa.PLACES[n]?.coisas; if (!f) return []; if (n === isle(me)) return f(J) || []; try { foco = n; return f(J) || []; } catch { return []; } finally { foco = null; } };
   function sortVisible(top = isle(me)) {
     const z = here(), vis = [], seen = new Set(), out = [], box = { sx: cam.x, sy: cam.y, img: { width: view.w, height: view.h } };
@@ -1028,15 +1042,15 @@
     aoVivo: () => !!live && state === 'on',
     divulga: d => { const s = JSON.stringify(d ?? null); if (s.length > 700) throw Error('divulga: no máximo 700 letras'); if (s === shared) return; shared = s; mineNow = d ?? null; share(); },
     vivo: () => mineNow === null && !(news && Date.now() - news[1] < 8000) ? undefined : { i: isle(me), d: mineNow, t: news && Date.now() - news[1] < 8000 ? news : undefined },
-    pose: p => { me.pose = p || ''; share(); }, segura: (c, ms) => hold(c, ms), solta: () => { me.cup = null; share(); },
-    get moedas() { return purse; }, ganha: (n, t) => { purse = Math.min(9999, purse + Math.max(0, Math.round(n))); store.set('moedas', purse); purseLine(); if (t) say(t); },
-    paga: n => { if (purse < n) { say('Faltam ' + (n - purse) + ' moedas. Dá para ganhar na sala de jogos!'); return false; } purse -= n; store.set('moedas', purse); purseLine(); return true; },
+    pose: p => { me.pose = p || ''; share(); }, segura: (c, ms) => { if (c) dados.comeu(c); hold(c, ms); }, conta: (k, n) => dados.soma(k, n), placar: (k, r) => dados.placar(k, r), solta: () => { me.cup = null; share(); },
+    get moedas() { return purse; }, ganha: (n, t) => { dados.soma('ganhou', Math.round(n)); purse = Math.min(9999, purse + Math.max(0, Math.round(n))); store.set('moedas', purse); purseLine(); if (t) say(t); },
+    paga: n => { if (purse < n) { say('Faltam ' + (n - purse) + ' moedas. Dá para ganhar na sala de jogos!'); return false; } purse -= n; dados.soma('gastou', n); store.set('moedas', purse); purseLine(); return true; },
     guarda: (k, v) => store.set('lugar.' + k, v), lembra: (k, d) => store.get('lugar.' + k, d), recorde: (k, v) => { const r = store.get('recorde.' + k, 0); if (v > r) store.set('recorde.' + k, v); return Math.max(r, v || 0); },
     estado: id => on[id], muda: (id, v) => set(id, v), senta: (it, i = 0, f) => sit((typeof it === 'string' ? byId[it] : it).seats[i], f), levanta: stand, ocupado: s => taken(s), quemSenta: s => [...folk.values()].find(p => same(p.seat, s) || same(p.sitting, s)) || null,
     vai: (x, y, f) => go([[x + isle(me) * UP, y]], f), surge: (x, y, dir) => { me.seat = null; me.route = []; me.done = null; me.free = false; me.x = me.tx = x + isle(me) * UP; me.y = me.ty = y; if (dir) me.dir = dir; share([me.x, y]); }, prende: v => { climbing = v ? 'lugar' : false; held.clear(); }, viaja: n => ride(n),
     painel(t, el, { aoFechar, largo } = {}) { if (dlg.open) { dlg.close(); J.fechou(); } $('p-lugar').replaceChildren(el); panel('lugar'); $('ptitulo').textContent = t; dlg.classList.toggle('largo', !!largo); closing = aoFechar || null; return () => dlg.close(); },
     fechou: () => { const f = closing; closing = null; $('p-lugar').replaceChildren(); dlg.classList.remove('largo'); f?.(); },
-    loja: (l, near) => l.map(o => [`${o.nome}, ${o.preco} ${o.preco === 1 ? 'moeda' : 'moedas'}`, near(() => { if (!J.paga(o.preco)) return; if (o.tipo) hold(o.tipo, 45000); o.faz?.(J); say(o.frase || 'Bom apetite!'); })]),
+    loja: (l, near) => l.map(o => [`${o.nome}, ${o.preco} ${o.preco === 1 ? 'moeda' : 'moedas'}`, near(() => { if (!J.paga(o.preco)) return; if (o.tipo) { hold(o.tipo, 45000); if (o.nome !== 'Biscoito de osso') dados.comeu(/^(Suco|Limonada)/.test(o.nome) ? 'suco' : o.tipo); } o.faz?.(J); say(o.frase || 'Bom apetite!'); })]),
     veste: l => { me.look = Avatar.clean({ ...me.look, ...l, name: me.name }); store.set('eu', { name: me.name, look: me.look }); share(); return conta.gravar(me.look); }, espelho: () => who(),
     get som() { return voz.som; }, bip(f = 660, d = .08, tipo = 'square', v = .04, em = 0) { const c = voz.som; if (!c || c.state !== 'running') return; const o = c.createOscillator(), a = c.createGain(), t = c.currentTime + em; o.type = tipo; o.frequency.value = f; a.gain.setValueAtTime(v, t); a.gain.exponentialRampToValueAtTime(.0001, t + d); o.connect(a).connect(c.destination); o.start(t); o.stop(t + d); }, abaixaTrilha: v => trilha?.abaixar(v), calaTrilha: v => trilha?.calar(v), microfone: { get ligado() { return voz.ligado; }, alterna: () => toggleMic() },
     tela: (x, y, z = 0) => { const [a, b] = Casa.toScreen(x + base() * UP, y, z); return [Math.round(a - cam.x), Math.round(b - cam.y)]; }, get vista() { return view; }, lani: { get x() { return dog.x - isle(me) * UP; }, get y() { return dog.y; }, get aqui() { return isle(dog) === isle(me); }, vem: heel, manda: (x, y, m = '', ms = 5000) => sendDog(x + isle(me) * UP, y, m, ms), opcoes: dogOptions, get roupa() { return dog.roupa; }, vestir: o => Nuvem.gravar('lani', o) }, nuvem: Nuvem,
@@ -1096,9 +1110,16 @@
       const r = await pedeMic(); clearTimeout(t); if (r === 'nao') await new Promise(ok => setTimeout(ok, 1200)); store.set('mic.pediu', 0); entra(r);
     };
   }
+  // the spot of the last visit, when the place still opens and there is room there
+  async function antes() {
+    const v = store.get('onde', null); if (!Array.isArray(v) || ![0, 1, 2].every(i => Number.isInteger(v[i])) || v[0] < 0 || v[1] < 0 || v[1] >= UP || !(v[0] < 4 || MUNDO[v[0]] || Lugares.por[v[0]]) || trancado(Lugares.por[v[0]])) return null; const [n, a, y, dir] = v, x = a + n * UP;
+    if (n > 1 && !await Promise.race([prontifica(n), new Promise(ok => setTimeout(() => ok(false), 9000))])) return null; if (n > 3) adopt(n);
+    const l = [[x, y], ...Casa.beside(x, y)].find(q => Casa.free(...q)); if (l && Object.hasOwn(AHEAD, dir)) me.dir = dir; return l || null;
+  }
   const start = async d => {
     const goTo = Lugares.LISTA.find(l => l.id === new URLSearchParams(location.search).get('lugar')), far = Number.isInteger(d?.x) ? Casa.isle(d.x) : goTo ? goTo.n : 0; if (far > 3 && await prontifica(far)) {  adopt(far); if (goTo) { const e = Casa.PLACES[far].entrada; d = { x: e[0] + far * UP, y: e[1] }; } }
-    if (d && Number.isInteger(d.x) && Casa.free(d.x, d.y)) { me.x = me.tx = d.x; me.y = me.ty = d.y; on = { ...d.on, vitrola: false }; bakeDark(); } else { const spots = [[24, 11], [23, 12], [24, 13], [26, 11], [22, 13], [16, 11], [17, 10]]; [me.x, me.y] = [me.tx, me.ty] = pick(spots); }
+    const volta = !Number.isInteger(d?.x) && !goTo && me.name && await antes(); if (volta) { [me.x, me.y] = [me.tx, me.ty] = volta; }
+    else if (d && Number.isInteger(d.x) && Casa.free(d.x, d.y)) { me.x = me.tx = d.x; me.y = me.ty = d.y; on = { ...d.on, vitrola: false }; bakeDark(); } else { const spots = [[24, 11], [23, 12], [24, 13], [26, 11], [22, 13], [16, 11], [17, 10]]; [me.x, me.y] = [me.tx, me.ty] = pick(spots); }
     zoom = store.get('zoom', 0) || (innerWidth < 560 ? 2 : Math.max(2, Math.min(4, Math.round(Math.min(innerWidth / 420, innerHeight / 290))))); fit(); if (d?.msg) $('msg').value = d.msg; requestAnimationFrame(loop); connect(); lugar()?.chegou?.(J); [0, 1].forEach(n => setTimeout(() => sheet(n), 600 + n * 500)); if (d && Number.isInteger(d.x)) { if (!me.name) who(); } else openCover(() => me.name ? say('Que bom te ver de novo!') : who());
   };
   window.claude?.hot?.snapshot?.(() => ({ x: me.tx, y: me.ty, on, msg: $('msg').value })); window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});

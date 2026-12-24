@@ -74,7 +74,7 @@
 
   /* ---------- a conta: usuário e PIN, com o personagem, as moedas e as missões guardados no servidor ----------
      O jogo lê e grava tudo no armazenamento do navegador, como sempre. Aqui esses itens vão para a conta e voltam dela. */
-  const ITEM = /^(eu|moedas|notas|missoes|senha\.[\w.-]{1,40}|lugar\.[\w.-]{1,60}|recorde\.[\w.-]{1,60})$/;
+  const ITEM = /^(eu|moedas|notas|missoes|dados|onde|senha\.[\w.-]{1,40}|lugar\.[\w.-]{1,60}|recorde\.[\w.-]{1,60})$/;
   let sessao = guarda.get('sessao'), nomeConta = guarda.get('conta') || '', versao = +guarda.get('versao') || 0, salvo = '', salvando = false, parou = false;
   const itens = () => { const o = {}; try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k.startsWith('casa.') && ITEM.test(k.slice(5))) o[k.slice(5)] = localStorage.getItem(k); } } catch { /* janela privada */ } return Object.fromEntries(Object.entries(o).sort(([p], [q]) => p < q ? -1 : 1)); };
   const troca = d => { try { Object.keys(itens()).forEach(k => localStorage.removeItem('casa.' + k)); Object.entries(d || {}).forEach(([k, v]) => { if (ITEM.test(k) && typeof v === 'string') localStorage.setItem('casa.' + k, v); }); } catch { /* cheio */ } };
@@ -148,5 +148,17 @@
   let provisoria = null;
   const site = /^https?:$/.test(location.protocol) ? fetch('/ao-vivo/ola', { cache: 'no-store' }).then(async r => { const o = await r.json(); return typeof o.erro === 'string'; }).catch(() => false) : Promise.resolve(false);
   site.then(ok => { if (!ok) return pronto(false); if (guarda.get('passe')) { abre(); retoma(); } else porta(); });
-  window.claude = { site: true, conta: { get nome() { return sessao ? nomeConta : ''; }, abre: () => folhaConta(sessao ? 'menu' : 'escolha') }, async use(q) { if (q !== 'room' && q !== 'db' || !await site) return null; await primeira; return q === 'room' ? room : { collection: colecao }; } };
+  /* Página aberta há muito tempo: quando sai uma versão nova, aparece um aviso com o botão de atualizar. */
+  let etiqueta = null, conferi = 0, avisei = false;
+  async function versaoNova() {
+    if (avisei || document.hidden || Date.now() - conferi < 60000) return; conferi = Date.now();
+    const r = await fetch('jogo.js', { method: 'HEAD', cache: 'no-store' }).catch(() => null), e = r?.ok && r.headers.get('etag'); if (!e) return; if (!etiqueta) { etiqueta = e; return; } if (e === etiqueta) return;
+    avisei = true; naPagina(() => {
+      const d = document.createElement('div'), t = document.createElement('span'), b = document.createElement('button'), x = document.createElement('button'); d.id = 'versaonova'; d.setAttribute('role', 'status'); t.textContent = 'Saiu uma versão nova do jogo!'; b.type = x.type = 'button'; b.textContent = 'Atualizar'; b.className = 'vai'; x.textContent = 'Depois';
+      d.style.cssText = 'position:fixed;left:50%;top:12px;transform:translateX(-50%);z-index:60;display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:8px 12px;width:max-content;max-width:calc(100% - 24px);padding:10px 14px;background:#1d2130;color:#f3ece0;border:2px solid #f3ece0'; b.onclick = () => location.reload(); x.onclick = () => { d.remove(); setTimeout(() => { avisei = false; }, 18e5); }; d.append(t, b, x); document.body.append(d);
+    });
+  }
+  versaoNova(); setInterval(versaoNova, 3e5); document.addEventListener('visibilitychange', versaoNova);
+
+  window.claude = { site: true, conta: { get nome() { return sessao ? nomeConta : ''; }, get parou() { return parou; }, abre: () => folhaConta(sessao ? 'menu' : 'escolha') }, async use(q) { if (q !== 'room' && q !== 'db' || !await site) return null; await primeira; return q === 'room' ? room : { collection: colecao }; } };
 })();

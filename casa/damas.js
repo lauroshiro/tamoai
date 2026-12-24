@@ -161,7 +161,7 @@ const Damas = (() => {
     g.fillStyle = '#f2b13c'; g.fillRect(x - 3, y - 6, 7, 2); g.fillRect(x - 3, y - 8, 1, 2); g.fillRect(x, y - 9, 1, 3); g.fillRect(x + 3, y - 8, 1, 2);
   }
 
-  function criar({ divulgar = () => {}, aoFechar = () => {}, margem = 76 } = {}) {
+  function criar({ divulgar = () => {}, aoFechar = () => {}, aoFim = () => {}, margem = 76 } = {}) {
     const calmo = matchMedia('(prefers-reduced-motion:reduce)').matches;
     let cx = null, E = null, adv = null, deles = null, saiu = '', so = false, vistas = new Map(), escolhida = -1, feito = 0, cursor = 44, comTeclado = false, anim = null, pensando = 0, aviso = '', rota = false, ultimo = 'nada', confirma = 0, falaT = 0;
     let nivel = 0; try { nivel = inteiro(+localStorage.getItem('damas.nivel'), 0, 2) ? +localStorage.getItem('damas.nivel') : 0; } catch { /* sem armazenamento */ }
@@ -182,6 +182,7 @@ const Damas = (() => {
     function anotar(e, zera) { if (zera) vistas = new Map(); vistas.set(chave(e), (vistas.get(chave(e)) || 0) + 1); }
     function por(e, animado) {
       const antes = E, segue = antes && antes.g === e.g && e.n === antes.n + 1; E = e; rota = false; escolhida = -1; feito = 0; feitos = []; anotar(e, !segue); confirma = 0;
+      if (antes && antes.g === e.g && antes.r === '' && e.r !== '' && e.n > 1) aoFim({ gente: e.t === 'p', venceu: e.r === minhaCor(), empate: e.r === 0 });
       if (segue && animado && !calmo && e.u.length > 1 && e.b !== antes.b) { const t = ler(antes.b); anim = { t, v: t[e.u[0]], u: e.u, t0: performance.now(), dur: Math.min(170 * (e.u.length - 1), 900) }; requestAnimationFrame(quadro); }
       else anim = null;
       guardar(); sair(); mostrar(); if (!anim) computador();

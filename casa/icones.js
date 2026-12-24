@@ -1,7 +1,7 @@
 /* Ícones em pixels dos botões. Icone('mapa') devolve o SVG; Icone.poe() preenche todo elemento com data-ic.
    Cada letra é um pixel: # usa a cor do botão, as outras estão em CORES. */
 const Icone = (() => {
-  const CORES = { b: '#3f8fd0', l: '#8fd0f0', g: '#5fae4a', d: '#3d7f35', y: '#ffd65c', o: '#f0803c', r: '#d9472b', w: '#ffffff', p: '#8a93c9' };
+  const CORES = { b: '#3f8fd0', l: '#8fd0f0', g: '#5fae4a', d: '#3d7f35', y: '#ffd65c', o: '#f0803c', r: '#d9472b', w: '#ffffff', p: '#8a93c9', m: '#9a6238', n: '#6f4224' };
   const DES = {
     mapa: '....#####....|..##bgggb##..|.#bbggggbbb#.|.#lbbggdbbg#.|#lbbbbgbbggg#|#lbbbbbbbggd#|#bgggbbbbbgd#|#bggggbbbbbb#|#bbgggdbbbgb#|.#bbggbbbgg#.|.#bbgdbbbgb#.|..##bbbbb##..|....#####....',
     missoes: '.##########..|#wwwwwwwww##.|#wwww#wwww#w#|#wwww#wwww###|.#www#wwww#..|.#www#wwww#..|.#wwwwwwww#..|.#www#wwww#..|.#wwwwwwww#..|.##########..|#wwwwwwwww##.|#wwwwwwwww#w#|.##########.#',
@@ -21,6 +21,18 @@ const Icone = (() => {
     saudar: '.............|..###...###..|.#rrr#.#rrr#.|#rwrrr#rrrrr#|#wrrrrrrrrrr#|#rrrrrrrrrrr#|#rrrrrrrrrrr#|.#rrrrrrrrr#.|..#rrrrrrr#..|...#rrrrr#...|....#rrr#....|.....#r#.....|......#......',
     gestos: '...##.##.....|..#yy#yy###..|..#yy#yy#yy#.|..#yy#yy#yy#.|..#yy#yy#yy#.|#.#yyyyyyyy#.|y##yyyyyyyy#.|#yyyyyyyyyy#.|.#yyyyyyyyy#.|..#yyyyyyy#..|..#yyyyyyy#..|...#yyyyy#...|....#####....',
     dash: '.............|.............|##....##.....|###...###....|.###...###...|..###...###..|...###...###.|..###...###..|.###...###...|###...###....|##....##.....|.............|.............',
+    dados: '.............|.........###.|.........#r#.|.........#r#.|.....###.#r#.|.....#y#.#r#.|.....#y#.#r#.|.###.#y#.#r#.|.#g#.#y#.#r#.|.#g#.#y#.#r#.|.#g#.#y#.#r#.|#############|.............',
+    trono: '......##.....|.....#m#.....|.....#mm#....|....#mmmm#...|...#mmmmm#...|...#nnnnm##..|..#mmmmmmm#..|.#mw#mmw#mm#.|.#mw#mmw#mm#.|.#mmmmmmmmm#.|#mmm####mmmm#|#mmmmmmmmmmm#|.###########.',
+    relogio: '....#####....|..##wwwww##..|.#wwww#wwww#.|.#wwww#wwww#.|#wwwww#wwwww#|#wwwww#wwwww#|#wwwww####ww#|#wwwwwwwwwww#|#wwwwwwwwwww#|.#wwwwwwwww#.|.#wwwwwwwww#.|..##wwwww##..|....#####....',
+    tenis: '.............|.............|..###........|..#rr#.......|..#rrr##.....|..#rrwrr#....|..#rrrwrr##..|..#rrrrwrrr#.|.#rrrrrrrrrr#|.#rrrrrrrrrr#|.#wwwwwwwwww#|.############|.............',
+    raio: '.......###...|......#yy#...|.....#yy#....|....#yy#.....|...#yyy###...|..#yyyyyy#...|..####yy#....|.....#yy#....|....#yy#.....|....#y#......|...#y#.......|...##........|.............',
+    bola: '.............|....#####....|..##yyyyy##..|..#wyyyyyw#..|.#yywyyywyy#.|.#yyywywyyy#.|.#yyywywyyy#.|.#yyywywyyy#.|.#yywyyywyy#.|..#wyyyyyw#..|..##yyyyy##..|....#####....|.............',
+    pata: '.............|...##...##...|..#oo#.#oo#..|..#oo#.#oo#..|.###o#.#o###.|#oo#######oo#|#ooo#ooo#ooo#|.###ooooo###.|...#ooooo#...|..#ooooooo#..|..#ooooooo#..|..##oo#oo##..|....##.##....',
+    suco: '........##...|.......#r#...|.......#r....|..#########..|..#ooooroo#..|..#ooorooo#..|..#ooorooo#..|...#ooooo#...|...#ooooo#...|...#ooooo#...|...#ooooo#...|....#####....|.............',
+    moeda: '....#####....|..##yyyyy##..|.#ywwyyyyoy#.|.#wyyy#yyyo#.|#yyyy##yyyyo#|#yyyyy#yyyyo#|#yyyyy#yyyyo#|#yyyyy#yyyyo#|#yyyy###yyyo#|.#yyyyyyyyo#.|.#yyyyyyyoo#.|..##ooooo##..|....#####....',
+    trofeu: '..#########..|###yyyyyyy###|#.#ywyyyyy#.#|#.#ywyyyyy#.#|.##ywyyyyy##.|..#yyyyyyy#..|...#yyyyy#...|....#yyy#....|.....#y#.....|.....#y#.....|....#yyy#....|...#######...|.............',
+    robo: '......#......|......#......|..#########..|..#lllllll#..|.##l##l##l##.|.##l##l##l##.|..#lllllll#..|..#l#####l#..|..#lllllll#..|..#########..|...#.....#...|...#.....#...|.............',
+    peixe: '.............|.............|....#####...#|..##bbbbb#.##|.#bbbbbbbb#b#|#b#bbbbbbbbb#|#bbbblbbbbb#.|#bbbbblbbbbb#|.#bbbbbbbb#b#|..##bbbbb#.##|....#####...#|.............|.............',
     menos: '.............|.............|.............|.............|.............|..#########..|..#########..|..#########..|.............|.............|.............|.............|.............',
     mais: '.............|.............|.....###.....|.....###.....|.....###.....|..#########..|..#########..|..#########..|.....###.....|.....###.....|.....###.....|.............|.............'
   };
