@@ -21,7 +21,8 @@ const Dados = (() => {
     ]],
     ['Com a Lani', [
       ['bola', 'Bolinhas jogadas', D => D.n('bolas'), br, (v, D) => [`A Lani correu ${dist(D.n('lanim'))} atrás delas.`, `Ela devolveu todas. Babadas, mas devolveu.`, 'Seu braço já pede massagem.'], 'Toque na Lani e jogue a bolinha.'],
-      ['pata', 'Carinhos', D => D.n('carinhos'), br, v => [`Renderam ${br(v * 12)} abanadas de rabo.`, `E ${um(v * 3, 'lambida', 'lambidas')} de volta.`, 'Ela quer mais.'], 'A Lani está esperando o primeiro!']
+      ['pata', 'Carinhos', D => D.n('carinhos'), br, v => [`Renderam ${br(v * 12)} abanadas de rabo.`, `E ${um(v * 3, 'lambida', 'lambidas')} de volta.`, 'Ela quer mais.'], 'A Lani está esperando o primeiro!'],
+      ['racao', 'Petiscos para a Lani', D => D.n('petiscos'), br, v => ['Ela jura que não comeu hoje.', `Fez ${um(v * 2, 'cara', 'caras')} de pidona para cada um.`], 'O pet shop vende ração e biscoito de osso.']
     ]],
     ['Barriga cheia', [
       ['hamburguer', 'Hambúrgueres', D => D.n('hamburguer'), br, v => [`Empilhados, dariam ${v * 9 < 100 ? br(v * 9) + ' cm' : br(v * .09, 1) + ' m'}.`, `São ${br(v * 178)} gergelins, contados um por um.`, 'A Rainha do BurgerQueen agradece.'], 'O BurgerQueen fica na Rua das Delícias.'],
@@ -33,6 +34,14 @@ const Dados = (() => {
       ['pao', 'Pães', D => D.n('pao'), br, v => ['Quentinhos, com manteiga.', `Deixaram ${br(v * 130)} farelos no chão.`], 'A padaria da Zulmira já abriu.'],
       ['cafe', 'Outras bebidas', D => BEBES.slice(1).reduce((a, k) => a + D.n(k), 0), br, (v, D) => [`${um(D.n('cafe'), 'café', 'cafés')} e ${um(D.n('refri'), 'refrigerante', 'refrigerantes')} no meio.`, `${um(D.n('agua') + D.n('coco'), 'foi', 'foram')} de água, para compensar.`], 'Café, refrigerante, água de coco…'],
       ['trono', 'Cocôs feitos', D => D.n('cocos'), br, v => [`Gastaram ${um(v / 6, 'rolo', 'rolos')} de papel.`, `Pesam ${br(v * .15, 1)} kg. Melhor não perguntar como sabemos.`, 'Não esqueça de lavar as mãos!', v < 10 ? 'O encanador ainda está tranquilo.' : 'O encanador já sabe o seu nome.'], 'Sente no vaso e espere a natureza agir.']
+    ]],
+    ['Na mão', [
+      ['suco', 'Goles', D => D.n('goles'), br, v => [`Com o dedinho levantado em ${br(Math.ceil(v / 7))} deles.`, `São ${br(v * 35)} ml. Glub!`], 'Pegue uma bebida e aperte I (ou toque no botão dela).'],
+      ['hamburguer', 'Mordidas e lambidas', D => D.n('mordidas') + D.n('lambidas'), br, (v, D) => [`${um(D.n('mordidas'), 'mordida', 'mordidas')} e ${um(D.n('lambidas'), 'lambida', 'lambidas')}.`, `Um jacaré levaria ${tempo(Math.max(1, v / 3))} para isso.`], 'Pegue algo gostoso e aperte I.'],
+      ['raio', 'De uma vez só', D => D.n('viradas'), br, v => ['Fôlego de campeão!', `A sua avó mandaria mastigar ${br(v * 32)} vezes.`], 'Segure o I e veja no que dá.'],
+      ['conversa', 'Arrotos', D => D.n('arrotos'), br, () => ['Perdão!', 'O último foi ouvido na praia.', 'Nota técnica do júri: 9,5.'], 'Refrigerante de uma vez só. Você foi avisado.'],
+      ['lixo', 'Lixos jogados', D => D.n('lixos'), (v) => br(v), (v, D) => [`${um(D.n('cestas'), 'caiu', 'caíram')} na lixeira. ${D.n('cestas') * 2 >= v ? 'Que exemplo!' : 'O resto… sumiu sozinho.'}`, 'O gari invisível manda lembranças.'], 'Quando esvaziar, o I joga fora.'],
+      ['presente', 'Presentes abertos', D => D.n('abriu'), br, v => [`${br(Math.ceil(v * .7))} eram meias.`, 'O papel de presente foi rasgado sem dó.'], 'Tem presentes na Vila de Natal.']
     ]],
     ['Com a turma', [
       ['conversa', 'Mensagens', D => D.n('msgs'), br, v => [v < 100 ? 'Está só esquentando os dedos.' : `Dariam ${um(v / 40, 'página', 'páginas')} de livro.`, `Seus polegares andaram ${br(v * 1.2)} metros.`], 'Aperte Enter e dê um oi.'],
@@ -55,6 +64,7 @@ const Dados = (() => {
     braco: ['bola', 'Braço de ouro', 'bolinhas', D => D.n('bolas'), [5, 50, 200], br], lani: ['pata', 'Xodó da Lani', 'carinhos', D => D.n('carinhos'), [10, 100, 500], br], rei: ['trono', 'Trono real', 'cocôs', D => D.n('cocos'), [1, 10, 50], br], burger: ['hamburguer', 'Realeza do burger', 'hambúrgueres', D => D.n('hamburguer'), [3, 25, 100], br],
     suco: ['suco', 'Sede de vitória', 'sucos', D => D.n('suco'), [3, 25, 100], br], garfo: ['pizza', 'Bom de garfo', 'comidas', D => COMES.reduce((a, k) => a + D.n(k), 0), [10, 50, 200], br], agente: ['missoes', 'Agente secreto', 'missões', D => D.missoes()[0], [1, 5, 10], br], robo: ['robo', 'Caça-robôs', 'vitórias no PC', D => D.vitorias('pc'), [3, 25, 100], br],
     rival: ['trofeu', 'Rival de respeito', 'vitórias em pessoas', D => D.vitorias('gente'), [1, 10, 50], br], amor: ['saudar', 'Coração mole', 'abraços e beijos', D => D.n('abracos') + D.n('beijos'), [5, 25, 100], br], fala: ['conversa', 'Tagarela', 'mensagens', D => D.n('msgs'), [20, 200, 1000], br], luva: ['soco', 'Punho de pelúcia', 'socos', D => D.n('socos'), [10, 100, 500], br],
+    fundo: ['suco', 'Fundo do copo', 'de uma vez só', D => D.n('viradas'), [3, 25, 100], br], gari: ['lixo', 'Bom de mira', 'na lixeira', D => D.n('cestas'), [3, 15, 50], br],
     pesca: ['peixe', 'Papo de pescador', 'peixes', D => D.peixes()[0], [5, 25, 100], br], soneca: ['hora3', 'Soneca olímpica', 'cochilando', D => D.n('afk'), [300, 3600, 28800], tempo]
   };
   const RECORDES = [['Cobrinha', 'Cobrinha', 'pontos'], ['Quebra-blocos', 'Quebra-blocos', 'pontos'], ['Repete as luzes', 'Repete as luzes', 'pontos'], ['padaria', 'Enrolar pão de queijo', 'pontos'], ['pizza', 'Pizza', 'pontos'], ['sorvete', 'Torre de sorvete', 'bolas'], ['parque.patos', 'Tiro ao pato', 'pontos'], ['catecismo', 'Breve Catecismo', 'certas']];

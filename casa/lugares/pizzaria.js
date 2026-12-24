@@ -205,8 +205,9 @@ const Mobilia = (() => {
     const uma = (z, x, y, dir, resta) => { const [a, b] = J.tela(x + .5, y + .5), k = { n: -9, ne: -9, nw: 9, w: -10, sw: -10 }[dir] ?? 10, X = a + k, Y = b - 17; g.fillStyle = INK; g.fillRect(X - 13, Y + 3, 26, 3); g.fillStyle = ST; g.fillRect(X - 12, Y + 4, 24, 1); g.save(); if (resta < 6) { g.beginPath(); g.moveTo(X, Y); g.ellipse(X, Y, 16, 9, 0, 0, Math.PI * 2 * resta / 6); g.closePath(); g.clip(); } pizza(g, z, X, Y, 11, .5, true); g.restore(); };
     J.outros().forEach(o => { if (valida(o.dados?.z)) uma(o.dados.z, o.x, o.y, o.dir, 6); }); if (minha) uma(minha, J.x, J.y, J.eu.dir, 6 - Math.floor((performance.now() - mordida) / 20000));
   }
-  const passo = J => { if (!minha) return; if (J.eu.cup) J.solta(); if (performance.now() - mordida > 119000) { minha = null; J.divulga(null); J.diz('Acabou! Lambi até o prato.'); } };
-  sala({ n: N, pre: 'Pz', nome: 'Pizzaria Forno da Nonna', w: 20, d: 15, porta: 9, fundo, lado, tapete: [DARK, GREEN, RED], slab: ['#4a2716', '#9c5a3c'], floor, items, gente, sobre, passo, saiu: J => { if (minha) { minha = null; J.segura('pizza', 30000); } },
+  const usaMao = J => { if (!minha) return false; J.usa('mordidas'); mordida -= 20000; J.diz(J.sorteia(['Olha o queijo esticando!', 'Nhac!', 'Que borda!'])); return true; };
+  const passo = J => { if (!minha) return; if (J.eu.cup) J.solta(); if (performance.now() - mordida > 119000) { minha = null; J.conta('pizza', 6); J.divulga(null); J.diz('Acabou! Lambi até o prato.'); } };
+  sala({ n: N, pre: 'Pz', nome: 'Pizzaria Forno da Nonna', w: 20, d: 15, porta: 9, fundo, lado, tapete: [DARK, GREEN, RED], slab: ['#4a2716', '#9c5a3c'], floor, items, gente, sobre, passo, usaMao, saiu: J => { if (minha) { minha = null; J.segura('pizza', 30000); } },
     lamps: [[2.5, 2, 110], [7, 2, 90], [11, 2, 90], [16, 2, 90], [5, 7, 85], [9, 7, 85], [4, 11, 85], [8, 11, 85], [15, 11, 110], [19, 6, 80], [12, 6, 80], [1, 12, 65]] });
 })();
 }

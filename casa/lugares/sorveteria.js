@@ -184,10 +184,11 @@ const Mobilia = (() => {
     const um = (s, x, y, dir) => { const [a, b] = J.tela(x + .5, y + .5), k = { n: -8, ne: -8, nw: 8, w: -9, sw: -9 }[dir] ?? 9; pinta(g, s, a + k, b - 9); };
     J.outros().forEach(o => { if (valido(o.dados?.s) && o.dados.s[1].length) um(o.dados.s, o.x, o.y, o.dir); }); if (meu) um(meu, J.x, J.y, J.eu.dir);
   }
+  const usaMao = J => { if (!meu) return false; J.usa('lambidas'); comeu = -1e9; passo(J); return true; };
   const passo = J => {
-    if (!meu) return; if (J.eu.cup) J.solta(); if (performance.now() - comeu < 25000) return; comeu = performance.now(); meu[1].pop(); if (meu[1].length === 0) { meu = null; J.diz('Acabou… Só mais uma bola?'); } else if (meu[1].length === 1) { meu[2] = meu[2].filter(k => k !== 4); } mostra(J);
+    if (!meu) return; if (J.eu.cup) J.solta(); if (performance.now() - comeu < 25000) return; comeu = performance.now(); meu[1].pop(); if (meu[1].length === 0) { meu = null; J.conta('sorvete'); J.diz('Acabou… Só mais uma bola?'); } else if (meu[1].length === 1) { meu[2] = meu[2].filter(k => k !== 4); } mostra(J);
   };
-  sala({ n: N, pre: 'So', nome: 'Sorveteria Bola a Bola', w: 18, d: 14, porta: 8, fundo, lado, tapete: [VIO, ROSE, CREAM], slab: ['#8a5a8e', '#d9a5bd'], floor, items, gente, sobre, passo, saiu: J => { if (meu) { meu = null; J.segura('sorvete', 30000); } },
+  sala({ n: N, pre: 'So', nome: 'Sorveteria Bola a Bola', w: 18, d: 14, porta: 8, fundo, lado, tapete: [VIO, ROSE, CREAM], slab: ['#8a5a8e', '#d9a5bd'], floor, items, gente, sobre, passo, usaMao, saiu: J => { if (meu) { meu = null; J.segura('sorvete', 30000); } },
     lamps: [[5, 2, 90], [9, 2, 95], [13, 2, 90], [16, 2, 85], [2, 2, 70], [4, 6, 95], [9, 6, 100], [14, 7, 95], [4, 11, 95], [9, 11, 95], [14, 11, 90]] });
 })();
 }

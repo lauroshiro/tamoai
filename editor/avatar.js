@@ -5,7 +5,7 @@
    Caminhada: pose = Avatar.walkPose(d, look), com d = distância andada na tela em pixels do sprite. Há um desenho por
    pixel andado, então o pé apoiado fica parado no chão. Avatar.stride(look) é a distância de um ciclo (dois passos);
    Avatar.STRIDE é a do adulto. "w0" a "w7" ainda funcionam, com menos quadros.
-   gesture: "joia" (polegar para cima) ou "highfive" (braço erguido) ou "canta" (microfone na boca) ou "continencia" (mão na testa) ou "soco" e "guarda" (luva de boxe esticada e recolhida) ou "baixo", "viraE" e "viraD" (a cabeça, para dizer sim e não) ou "dorme" (olhos fechados, cabeça para trás e baba, que cresce com breath), junto com stand, sit ou caminhada. Como pose também valem.
+   gesture: "joia" (polegar para cima) ou "highfive" (braço erguido) ou "canta" (microfone na boca) ou "continencia" (mão na testa) ou "soco" e "guarda" (luva de boxe esticada e recolhida) ou "baixo", "viraE" e "viraD" (a cabeça, para dizer sim e não) ou "dorme" (olhos fechados, cabeça para trás e baba, que cresce com breath), junto com stand, sit ou caminhada, ou "bebe" (mão na boca), "duas" (as duas mãos na boca) e "vira" (mão na boca e cabeça para trás). Como pose também valem.
    Avatar.hand(look, dir, gesture, pose, breath) dá a posição da mão em relação ao ponto do chão, em pixels do sprite.
    breath: 0, 1 ou 2, respiração em "stand" e "sit"; use Avatar.breathe(ms, seed), seed de 0 a 1 para cada pessoa.
    pose "lie": dormindo, sem óculos nem chapéu, com a cabeça para cima e à direita na tela, como as camas da casa. (x, y) = meio
@@ -521,9 +521,9 @@
     CHIN = 17 + hy; // last row of the head
     const headLayer = q => { for (let j = 0; j < GH; j++) for (let i = 0; i < GW; i++) put(i + hx, j + hy, q[j * GW + i]); };
     // asleep: the head falls back. Rows lean away from the face and the columns in front go up, so it turns without breaking the drawing
-    if (sign === 'dorme' && pose !== 'lie' && !baby) {
+    if ((sign === 'dorme' || sign === 'vira') && pose !== 'lie' && !baby) {
       const nap = q => { const o = new Array(GW * GH).fill(null); for (let j = 0; j < GH; j++) for (let i = 0; i < GW; i++) { const x = i + Math.round((17 - j) * .3), y = j + Math.round((x - 9) * .22); if (x >= 0 && x < GW && y >= 0 && y < GH) o[j * GW + i] = q[y * GW + x]; } return o; };
-      if (!back) { const m = front ? 13 : side ? 17 : 15, q = G[2], D = (x, y, c) => { q[y * GW + x] = c; }; D(m - 1, 16, '#5a1f2b'); D(m, 16, '#5a1f2b'); D(m, 17, '#8fd4f5'); if (breath) D(m, 18, '#8fd4f5'); if (breath === 2) D(m, 19, '#d9f3ff'); }
+      if (!back && sign === 'dorme') { const m = front ? 13 : side ? 17 : 15, q = G[2], D = (x, y, c) => { q[y * GW + x] = c; }; D(m - 1, 16, '#5a1f2b'); D(m, 16, '#5a1f2b'); D(m, 17, '#8fd4f5'); if (breath) D(m, 18, '#8fd4f5'); if (breath === 2) D(m, 19, '#d9f3ff'); }
       G[0] = nap(G[0]); G[2] = nap(G[2]);
     }
     headLayer(G[0]);
@@ -585,7 +585,8 @@
     BODY = { y0, chin: CHIN, back: AX - cols.indexOf(12) + cols.indexOf(9), chest: AX - cols.indexOf(12) + cols.lastIndexOf(14), low: y0 + rows.length };
     if ((sign === 'joia' || sign === 'highfive') && !baby) gesture();
     if (ARMS[sign] && !baby) danceArms();
-    if (sign === 'canta' && !baby) singArm();
+    if (['canta', 'bebe', 'duas', 'vira'].includes(sign) && !baby) singArm();
+    if (['bebe', 'vira'].includes(sign)) { const m = baby ? front ? 12 : 16 : side ? 19 : front ? 13 : 15; hand = [hx + m - AX, CHIN + (baby ? -1 : sign === 'vira' ? -2 : 0) - AY]; } // where the mouth is
     if (['continencia', 'soco', 'guarda'].includes(sign) && !baby) bravoArm();
     if (REACH[sign] && !baby) reachArm();
     if (sign === 'cobre' && !baby) for (const a of [front ? 6 : 10, front ? 13 : 15]) for (let j = 0; j < 4; j++) for (let i = 0; i < 5; i++) put(hx + a + i, hy + 9 + j, i === 4 || j === 3 ? Sd : S);
@@ -629,7 +630,7 @@
       const shirt = ['macacao', 'babado'].includes(L.top) ? CR : L.topColor, long = LONG.includes(L.top), bare = ['regata', 'babado'].includes(L.top), near = bare ? S : dk(shirt, .1), low = long ? near : S;
       const dot = (x, y, c) => { for (const [v, w] of [[0, 0], [1, 0], [0, 1], [1, 1]]) q.set((x + v) + ',' + (y + w), v && w ? dk(c, .12) : c); };
       const ex = Math.max(sx + 2, mx + 1), ey = y0 + 4, seg = (a, b, c, d, k) => { const n = Math.max(1, Math.abs(c - a), Math.abs(d - b)); for (let t = 0; t <= n; t++) dot(Math.round(a + (c - a) * t / n), Math.round(b + (d - b) * t / n), k); };
-      seg(sx, y0 + 1, ex, ey, near); if (!back) { seg(ex, ey, mx + 1, my + 1, low); dot(mx + 1, my, S); for (const [a, b, c] of [[0, -2, '#8391a8'], [1, -2, '#565b66'], [0, -1, '#565b66'], [1, -1, INK]]) q.set((mx + a) + ',' + (my + b), c); }
+      seg(sx, y0 + 1, ex, ey, near); if (!back) { seg(ex, ey, mx + 1, my + 1, low); dot(mx + 1, my, S); if (sign === 'duas') { const fx = AX - u.indexOf(12) + colOf(u, side ? 10 : 7); seg(fx, y0 + 2, mx - 2, my + 2, low); dot(mx - 2, my + 1, S); } if (sign === 'canta') for (const [a, b, c] of [[0, -2, '#8391a8'], [1, -2, '#565b66'], [0, -1, '#565b66'], [1, -1, INK]]) q.set((mx + a) + ',' + (my + b), c); }
       const cells = [...q].map(([z, c]) => [...z.split(',').map(Number), c]);
       for (const [a, b] of cells) for (const [i, j] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (!q.has((a + i) + ',' + (b + j)) && !(b >= y0 + 1 && b < y0 + 3 && a + i < sx)) put(a + i, b + j, INK);
       for (const [a, b, c] of cells) put(a, b, c);
@@ -794,7 +795,7 @@
   }
 
   // The straight directions fall back to a diagonal drawing where the body is not standing: sitting, and babies
-  const DIAG = { e: 'se', w: 'sw', s: 'se', n: 'ne' }, SIGNS = ['joia', 'highfive', 'canta', 'continencia', 'soco', 'guarda', 'baixo', 'viraE', 'viraD', 'maoA', 'maoF', 'maoB', 'cotovelo', 'cobre', 'dorme', ...Object.keys(ARMS)];
+  const DIAG = { e: 'se', w: 'sw', s: 'se', n: 'ne' }, SIGNS = ['joia', 'highfive', 'canta', 'continencia', 'soco', 'guarda', 'baixo', 'viraE', 'viraD', 'maoA', 'maoF', 'maoB', 'cotovelo', 'cobre', 'dorme', 'bebe', 'duas', 'vira', ...Object.keys(ARMS)];
   function sprite(look, dir, pose, carry, gesture, breath, cover) {
     const L = clean(look);
     if (pose === 'lie') {
@@ -852,10 +853,10 @@
   // 0, 1 or 2 for the breath option, from a clock in milliseconds. seed keeps people out of step with each other
   const breathe = (ms, seed = 0) => [0, 0, 0, 1, 2, 2, 2, 1][Math.floor((ms / 3600 + seed) % 1 * 8)];
   function handAt(look, dir, pose = 'highfive', body = 'stand', breath = 0) {
-    const L = clean(look); if (L.age === 'bebe' || !['joia', 'highfive', ...Object.keys(REACH)].includes(pose)) return null;
+    const L = clean(look); if (L.age === 'bebe' && pose !== 'bebe' || !['joia', 'highfive', 'bebe', 'vira', ...Object.keys(REACH)].includes(pose)) return null;
     dir = DIRS.includes(dir) ? dir : 'se'; if (/^w[0-7]$/.test(body)) body = 'p' + body[1] * FRAMES / 8;
     if (body[0] === 'p' || body[0] === 'd') breath = 0;
-    if (body === 'sit' && DIAG[dir]) dir = DIAG[dir];
+    if ((body === 'sit' || L.age === 'bebe') && DIAG[dir]) dir = DIAG[dir];
     const flip = dir.includes('w'); build(L, flip ? dir.replace('w', 'e') : dir, body, null, pose, breath);
     return { x: flip ? W - 1 - 2 * AX - hand[0] : hand[0], y: hand[1] };
   }

@@ -61,6 +61,7 @@ const Guia = (() => {
     ['pet|gatos?|hamster', 'No Pet shop dá para dar banho na Lani, escolher roupinhas e brincar com o hamster Pingo.'], ['escol\\w*|lousa|atividade', 'Na Escolinha tem lousa para desenhar, massinha e atividades que dão moedas.'],
     ['lugares|o que tem|onde (ir|vou)|passe\\w*|fazer|diversao|jogos?', 'São mais de vinte lugares! Passeios: praia, parque, zoológico, lago, camping, museu, Vila de Natal, bosque com casa na árvore e catedral. Diversão: cinema, karaokê, balada, boliche, kart, estádio e sala de jogos. Tem ainda cinco lugares para comer, pet shop, loja de roupas e escolinha.'],
     ['(meus|seus) dados|estatisticas?|medalhas?|recordes?|placar|metros|coco', 'O botão com três barrinhas coloridas, ao lado das missões, abre os Seus dados: tempo, metros, bolinhas, comidas, placar de cada jogo e as medalhas. Tem até contador de cocôs.'],
+    ['mao|beber|bebo|tomar|jogar fora|lixo|copo|tecla i', 'Com algo na mão, aperte I (no celular, toque no botão com o desenho do item). Toque curto dá um golinho ou uma mordida; segurar acaba de uma vez. Vazio, o I joga fora, e o lixo some sozinho.'],
     ['o que voce (faz|sabe)|haiku|oraculo|voce e|e voce', 'Eu sou o Haiku, o oráculo da pracinha. Pergunte sobre lugares, gestos, moedas ou qualquer segredinho do jogo. Quase qualquer um.']
   ].map(([k, t]) => [RegExp('\\b(?:' + k + ')\\b', 'g'), t]);
   const plain = s => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
