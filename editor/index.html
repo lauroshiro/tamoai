@@ -90,7 +90,7 @@ const MODELS=[
 const COLN={};
 [[SK,['Bem clara','Clara','Média','Morena','Escura','Bem escura','Verde','Azul']],[HA,['Preto','Castanho escuro','Castanho','Loiro escuro','Loiro','Ruivo','Grisalho','Rosa','Azul','Verde','Preto acastanhado','Castanho claro','Mel','Areia','Turquesa','Branco']],[CL,['Creme','Grafite','Cinza','Vermelho','Laranja','Amarelo','Verde','Turquesa','Azul','Roxo','Rosa','Marrom','Azul-marinho','Vinho','Verde acinzentado','Bege','Jeans','Oliva','Preto','Rosa queimado','Jeans claro','Mostarda','Branco']],[A.COLORS.eyeColor,['Preto','Castanho','Mel','Verde','Azul','Cinza','Violeta']],[A.COLORS.glassesColor,['Preta','Vermelha','Dourada','Transparente','Marrom','Azul','Azul acinzentada']]].forEach(([c,n])=>c.forEach((v,i)=>COLN[(c===A.COLORS.glassesColor?'g':'')+v]=n[i]));
 // [title, shape key, color key, jump label, layout]
-const GROUPS=[['Idade','age',null,'Corpo','age'],['Altura','height',null,,'seg'],['Peso','weight',null,,'seg'],['Porte','build',null,,'seg'],['Pele',null,'skin'],['Cabelo','hair','hairColor','Cabelo'],['Olhos','eyes','eyeColor','Rosto'],['Óculos','face','glassesColor'],['Barba e bigode','beard','beardColor'],['Parte de cima','top','topColor','Roupa'],['Parte de baixo','bottom','bottomColor'],['Tênis e calçados','shoe','shoes'],['Cabeça','head','headColor','Cabeça']];
+const GROUPS=[['Idade','age',null,'Corpo','age'],['Gênero','genero',null,,'seg'],['Altura','height',null,,'seg'],['Peso','weight',null,,'seg'],['Porte','build',null,,'seg'],['Pele',null,'skin'],['Cabelo','hair','hairColor','Cabelo'],['Olhos','eyes','eyeColor','Rosto'],['Óculos','face','glassesColor'],['Barba e bigode','beard','beardColor'],['Parte de cima','top','topColor','Roupa'],['Parte de baixo','bottom','bottomColor'],['Tênis e calçados','shoe','shoes'],['Cabeça','head','headColor','Cabeça']];
 // Crops of the 32x48 sprite of an average adult: x, y, w, h
 const CROP={eyes:[4,17,24,18],hair:[4,14,24,20],face:[4,17,24,18],beard:[4,18,24,19],head:[4,14,24,20],top:[4,31,24,17],bottom:[4,36,24,12],shoe:[9,34,14,14]};
 const KEY='kentai-personagem';
@@ -159,7 +159,7 @@ function paint(){
     q.clearRect(0,0,24,24);q.imageSmoothingEnabled=false;const z=k==='shoe'?2:1;if(z===2){c.width=c.height=28;q.imageSmoothingEnabled=false}q.drawImage(A.sprite(t,'se','stand'),...r,0,z===2?0:24-r[3]-(k==='bottom'?4:0),r[2]*z,r[3]*z);
   });
   document.querySelectorAll('#models button').forEach((b,i)=>{
-    const L=A.clean({...MODELS[i][1],name:look.name});b.setAttribute('aria-pressed',same(L,look));
+    const L=A.clean({...MODELS[i][1],name:look.name,genero:look.genero});b.setAttribute('aria-pressed',same(L,look));
     const q=b.firstElementChild.getContext('2d');q.clearRect(0,0,32,48);q.drawImage(A.sprite(L,'se','stand'),0,0);
   });
   const show=(i,v)=>{$(i).style.display=v?'':'none'},baby=look.age==='bebe';
@@ -180,7 +180,7 @@ $('form').addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;
   if(b.dataset.go){$(b.dataset.go).scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'});return}
   if(b.dataset.k==='age'){const v=b.dataset.v,n=ageLook(look,v);if(v==='velho'&&look.age!=='velho')hairBefore=look.hairColor;change(n);return}
-  if(b.dataset.model)change({...MODELS[b.dataset.model][1],name:look.name});
+  if(b.dataset.model)change({...MODELS[b.dataset.model][1],name:look.name,genero:look.genero});
   else if(b.dataset.k){const n={...look,[b.dataset.k]:b.dataset.v};if(b.dataset.k==='bottom'&&ONE.includes(look.top))n.top='camiseta';change(n)}
 });
 let typing=false;
@@ -199,7 +199,7 @@ let timer;const setWalk=v=>{walking=v;clearInterval(timer);$('walk').setAttribut
 $('walk').onclick=()=>setWalk(!walking);
 const pick=a=>a[Math.floor(Math.random()*a.length)];
 $('rand').onclick=()=>{
-  const n={...look},body=['age','height','weight','build'];for(const k in A.PARTS)if(!body.includes(k))n[k]=pick(A.PARTS[k])[0];for(const k in A.COLORS)n[k]=pick(A.COLORS[k]);
+  const n={...look},body=['age','genero','height','weight','build'];for(const k in A.PARTS)if(!body.includes(k))n[k]=pick(A.PARTS[k])[0];for(const k in A.COLORS)n[k]=pick(A.COLORS[k]);
   if(Math.random()<.5)n.face='nada';if(Math.random()<.5)n.head='nada';if(Math.random()<.5)n.beard='nada';if(Math.random()<.7)n.beardColor='igual';
   if(n.bottomColor===n.topColor)n.bottomColor=pick(CL.filter(c=>c!==n.topColor));
   change(n);

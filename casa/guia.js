@@ -1,0 +1,56 @@
+/* O que o Haiku, oráculo da pracinha, sabe sobre o jogo. Uma fonte só: vai inteira no pedido ao Claude
+   e responde sozinha, por palavras, quando o Claude não está disponível.
+   Guia.LISTA            [[palavras (regex sobre texto sem acento), resposta curta]]
+   Guia.responde(texto)  melhor resposta pronta ou null
+   Guia.IDEIAS           perguntas prontas para os botões */
+const Guia = (() => {
+  const LISTA = [
+    ['anda|andar|mover|movimento|caminh|setas?|setinhas?|wasd|controle', 'Para andar, use as setas ou W, A, S e D, ou clique no chão. No celular há setinhas na tela, com três tamanhos em Opções.'],
+    ['dash|correr|corrida rapida|rapido|espaco|backspace', 'O dash é no Espaço ou no Backspace. No celular, é o botão Dash.'],
+    ['gestos?|teclas?|atalhos?|comandos?|botoes', 'Gestos: J faz joia, F bate continência, P dá um soco de luva no ar, Y diz sim, N diz não, B cumprimenta quem está perto e Espaço dá um dash. No celular, toque em Gestos.'],
+    ['joia|joinha|high ?five|bater as maos', 'Aperte J para fazer joia. Segure J perto de outra pessoa e vira um high-five.'],
+    ['continencia|salute', 'Aperte F para bater continência. No celular, o botão se chama Salute.'], ['soco|luva|boxe', 'Aperte P para dar um soco de luva. Ninguém se machuca: quem está na frente bloqueia.'],
+    ['(diz|dizer|fazer|falar) (sim|nao)|balanc\\w* a cabeca|assent', 'Y diz sim com a cabeça e N diz não.'],
+    ['cumpriment\\w*|saudar|abrac\\w*|beij\\w*|adoleta|aperto de mao|cafune', 'Chegue pertinho de alguém e aperte B, ou toque em Saudar. O cumprimento muda com a dupla: crianças brincam de adoleta, homens dão um aperto firme, avós fazem cafuné. A família se abraça!'],
+    ['conversa\\w*|digita\\w*|chat|mensage\\w*|falar com|escrev\\w*', 'Aperte Enter para digitar e Enter de novo para fechar. O botão Conversa mostra o histórico. Para falar com um morador, clique nele e escolha Conversar.'],
+    ['microfone|voz|audio', 'Toque em Microfone para falar. Só ouve quem está perto, no mesmo ambiente.'],
+    ['som|musica|trilha|toca.?discos|vitrola|volume', 'O botão Trilha, no alto da tela, troca a música. Na casa, o toca-discos toca para todos que estão perto.'],
+    ['silenci\\w*|bloque\\w*|incomod\\w*|filtro|palavr\\w*', 'Toque na placa tamoAI para ver quem está online: lá dá para silenciar alguém. O filtro que esconde links e palavrões fica em Opções.'],
+    ['online|quem esta|quem ta|encontrar (alguem|a pessoa)|cade', 'Toque na placa tamoAI, no canto de cima. Ela mostra quem está online, onde cada um está e tem um botão para ir até lá.'],
+    ['mapa|mapinha|mini ?mapa', 'O mini mapa mostra o que está em volta: você é o ponto laranja. Toque nele, ou em Mapa, para ver o lugar inteiro e escolher outro.'],
+    ['chegar|chego|ir para|vou para|viaj\\w*|onibus|sair da casa', 'Para passear, clique no ponto de ônibus da pracinha ou abra o Mapa e escolha o lugar. A biblioteca, a sala de jogos e o burgerQueen têm porta na rua.'],
+    ['opcoes|configur\\w*|esconder|tela', 'Em Opções você liga e desliga setinhas, gestos, mini mapa, zoom, nomes e o filtro da conversa.'],
+    ['noite|dia|tarde|manha|horario|relogio|periodo', 'O período do dia segue o relógio do seu aparelho. Para fixar manhã, dia, tardezinha ou noite, toque em Período do dia.'],
+    ['personagem|roupa|visual|cabelo|avatar|aparencia|trocar de', 'Mude o visual no botão Personagem, no armário do quarto ou na Loja de roupas, que tem looks prontos.'],
+    ['moedas?|dinheiro|ganhar|ganho|rico', 'Você começa com 60 moedas de mentirinha. Ganhe mais na Sala de jogos, no boliche, no kart, no karaokê, na balada, na escolinha, no museu, no camping e na Vila de Natal. Fale com a Nanda na Sala de jogos se as suas acabarem.'],
+    ['lani|cachorr\\w*|golden', 'A Lani é a golden da casa. Escreva "lani, vem!", "senta", "deita" ou "pega a bola" no chat, ou clique nela. No Pet shop dá para dar banho e vestir a Lani.'],
+    ['damas|tabuleiro', 'A mesa de damas fica na pracinha. Sente em um banquinho: se outra pessoa sentar, vocês jogam juntos. Sozinho, você joga contra o computador, com nível fácil também.'],
+    ['casa|cozinha|quarto|geladeira|sala|garagem', 'A casa tem dois andares: cozinha, sala com TV e toca-discos, escritório, garagem com o carro, uma fogueira no deck dos fundos e os quartos em cima. Clique nos móveis para usar.'],
+    ['pracinha|fonte|pipoca|praca', 'Na pracinha tem fonte dos desejos, pipoca do Seu Zeca, balanço, escorregador, rampa de skate e mesa de damas.'],
+    ['biblioteca|livros?|ler', 'A Biblioteca tem livrinhos por tema nas estantes, lareira, pufes e um globo que gira. A porta fica na pracinha.'],
+    ['sala de jogos|cobrinha|fliperama|sinuca|hoquei|ursinhos', 'Na Sala de jogos tem Cobrinha, Quebra-blocos, Repete as luzes, hóquei de mesa, sinuca, máquina de ursinhos e máquina de dança.'],
+    ['burger\\w*|hamburguer|lanche', 'No burgerQueen você pede no balcão ou no totem. A área das crianças tem piscina de bolinhas, pula-pula e castelo.'],
+    ['natal|papai noel|patin\\w*', 'Na Vila de Natal dá para patinar, abrir presentes, jogar bola de neve, sentar com o Papai Noel e escrever cartinha.'],
+    ['praia|surf\\w*|tesouro|areia', 'Na Praia dá para surfar, construir castelo, catar conchinhas, bater bola e cavar o X na areia. Lá tem surpresa!'],
+    ['parque|roda.?gigante|montanha|carrossel', 'O Parque de diversões tem roda-gigante, montanha-russa, carrossel, marreta da força, tiro aos patinhos e os doces da Cora.'],
+    ['zoo\\w*|bichos?|animais|capivaras?|leao|girafa', 'No Zoológico você alimenta macacos, girafa e pinguins, e faz carinho nas capivaras. O leão dorme bastante.'],
+    ['lago|pesc\\w*|peixes?', 'No Lago você pesca com a vara do píer. São 16 peixes para completar o caderno, e à noite alguns aparecem mais.'],
+    ['camping|marshmallow|fogueira|telescopio|estrelas', 'No Camping dá para assar marshmallow, tocar violão e achar constelações no telescópio.'],
+    ['museu|quadros?|pintar', 'No Museu você pinta um quadro no cavalete e pendura para todo mundo ver. Tem também um dinossauro que ruge.'],
+    ['arvore|senha|sapo|tirolesa', 'A Casa na árvore tem tirolesa, forte de almofadas e teatro de sombras. Ela pede uma senha que eu não conto: pergunte ao Téo, aqui na pracinha, sobre o sapo dele.'],
+    ['padaria|pao', 'Na Padaria você enrola pão de queijo com a Zulmira, toma café e faz carinho no gato Farofa.'], ['sorvet\\w*|picole', 'Na Sorveteria você monta o sorvete com os sabores que quiser.'],
+    ['japones|sushi|carpas', 'No Restaurante japonês os pratos passam na esteira. Tem laguinho de carpas e um gato da sorte.'], ['pizza\\w*', 'Na Pizzaria você monta a pizza, põe no forno e tira na hora certa.'],
+    ['comer|comida|fome|restaurante', 'Para comer: burgerQueen, Padaria, Sorveteria, Restaurante japonês e Pizzaria. E a pipoca do Seu Zeca é aqui do lado.'],
+    ['cinema|filmes?', 'No Cinema você escolhe a sessão no cartaz, pega pipoca e senta. Quem está lá vê junto.'], ['karaoke|cantar', 'No Karaokê clique no microfone, escolha a música e cante. A letra acende na hora certa.'],
+    ['balada|danc\\w*|passinho|dj', 'Na Balada anos 80, faça o passinho que aparece com estrela para ganhar moedas. O DJ Fita aceita pedidos.'], ['boliche|strike', 'No Boliche escolha a bola e uma pista. Dá para jogar com quem estiver lá.'],
+    ['kart\\w*|corrida', 'No Kartódromo suba em um kart e corra, com outras pessoas ou sem ninguém.'], ['estadio|futebol|gol|penalti\\w*', 'No Estádio você bate e defende pênaltis, contra outra pessoa ou contra o computador.'],
+    ['pet|gatos?|hamster', 'No Pet shop dá para dar banho na Lani, escolher roupinhas e brincar com o hamster Pingo.'], ['escol\\w*|lousa|atividade', 'Na Escolinha tem lousa para desenhar, massinha e atividades que dão moedas.'],
+    ['lugares|o que tem|onde (ir|vou)|passe\\w*|fazer|diversao|jogos?', 'São mais de vinte lugares! Passeios: praia, parque, zoológico, lago, camping, museu, Vila de Natal e casa na árvore. Diversão: cinema, karaokê, balada, boliche, kart, estádio e sala de jogos. Tem ainda cinco lugares para comer, pet shop, loja de roupas e escolinha.'],
+    ['o que voce (faz|sabe)|haiku|oraculo|voce e|e voce', 'Eu sou o Haiku, o oráculo da pracinha. Pergunte sobre lugares, gestos, moedas ou qualquer segredinho do jogo. Quase qualquer um.']
+  ].map(([k, t]) => [RegExp('\\b(?:' + k + ')\\b', 'g'), t]);
+  const plain = s => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  // longer words that match say more about the question than short ones; on a tie the first in the list wins
+  function responde(s) { const p = plain(s); let best = null, top = 0; for (const [r, t] of LISTA) { const n = (p.match(r) || []).reduce((a, w) => a + w.length, 0); if (n > top) { top = n; best = t; } } return best; }
+  return { LISTA, responde, IDEIAS: ['Que lugares existem?', 'Quais gestos eu posso fazer?', 'Como ganho moedas?', 'Como chamo a Lani?'] };
+})();
+if (typeof module !== 'undefined') module.exports = Guia;

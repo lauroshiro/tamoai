@@ -9,7 +9,7 @@
   const DONO = { ...Editor.PADRAO, name: 'jogador' };
   const DISCS = Caixa.trilhas(Trilha);
   const cvs = $('cv'), g = cvs.getContext('2d');
-  let on = {}, relogio = (h = new Date().getHours()) => h < 5 || h >= 19 ? 3 : h < 11 ? 0 : h < 17 ? 1 : 2, fixa = [0, 1, 2, 3].includes(store.get('periodo', null)) ? store.get('periodo', null) : null, hora = fixa ?? relogio(), saved = store.get('eu', null), zoom = 0, view = { w: 0, h: 0 }, cam = null, hover = null, frame = 0;
+  let on = { fogo: true }, relogio = (h = new Date().getHours()) => h < 5 || h >= 19 ? 3 : h < 11 ? 0 : h < 17 ? 1 : 2, fixa = [0, 1, 2, 3].includes(store.get('periodo', null)) ? store.get('periodo', null) : null, hora = fixa ?? relogio(), saved = store.get('eu', null), zoom = 0, view = { w: 0, h: 0 }, cam = null, hover = null, frame = 0;
   const person = o => ({ x: 24, y: 11, tx: 24, ty: 11, dir: 'nw', route: [], seat: null, done: null, cup: null, pose: '', walked: 0, seed: Math.random(), hop: 1, from: null, name: '', look: Avatar.BASE, mine: false, ...o });
   const me = person({ mine: true, id: 'eu', name: saved?.name || '', look: saved ? Editor.atual(saved.look) : randomLook() }), folk = new Map([['eu', me]]);
 
@@ -65,7 +65,7 @@
   function lampsOf(n) {
     if (n > 1) { const L = (Casa.PLACES[n].lamps || []).slice(); if (n === 3 && on.lareira) L.push([15, 4.5, 130]); if (n === 2 && on.carro) L.push([11, 4.6, 110]); return L; }
     if (n) { const M = LAMPS_UP.slice(); [['abS1', 4], ['abS2', 9], ['abM1', 17], ['abM2', 21], ['ab21', 26], ['ab22', 30]].forEach(([k, x]) => { if (on[k]) M.push([x, 3.5, 55]); }); return M; }
-    const L = LAMPS.slice(); if (on.abajur) L.push([24.4, 15.6, 80]); if (on.aparador) L.push([14.2, 8, 50]); if (on.carro) L.push([35, 4.6, 110]); if (on.churrasq) L.push([5, 15, 70]); return L;
+    const L = LAMPS.slice(); if (on.abajur) L.push([24.4, 15.6, 80]); if (on.aparador) L.push([14.2, 8, 50]); if (on.carro) L.push([35, 4.6, 110]); if (on.churrasq) L.push([5, 15, 70]); if (on.fogo) L.push([3, 9, 120]); return L;
   }
   const bakeDark = () => { darks = []; }, darkOf = n => darks[n] ||= shade(lampsOf(n), Casa.sizeOf(n));
 
@@ -74,7 +74,7 @@
   const same = (a, b) => !!a && a.x === b.x && a.y === b.y, taken = s => npcs.some(p => same(p.seat, s)) || [...folk.values()].some(p => !p.mine && (same(p.seat, s) || same(p.sitting, s))), crowded = (x, y) => [...folk.values()].some(p => !p.mine && p.goal && p.goal[0] === x && p.goal[1] === y);
   const swings = Casa.ITEMS.filter(i => i.swing), swingOf = s => { for (const i of swings) { const k = i.seats.indexOf(s); if (k >= 0) return [i, k]; } return null; };
   const THRONES = new Set(Casa.ITEMS.filter(i => i.label === 'Vaso').flatMap(i => i.seats));
-  const VERSAO = '1.1.1'; // goes up with every update of the game
+  const VERSAO = '1.2'; // goes up with every update of the game
   let mark = null, climbing = false, cover = false;
   // A new order in mid step finishes the step first, so nobody slides back to the last tile
   const heading = p => p.route.length && !p.seat ? [Math.sign(p.route[0][0] - p.x), Math.sign(p.route[0][1] - p.y)] : [0, 0];
@@ -115,7 +115,7 @@
   function options(it, p) {
     if (it === dogItem) return dogOptions();
     if (it.id === 'casinha') return [['Chamar a Lani para dormir', () => go(it.use, () => { me.dir = 'nw'; sendDog(2, 4, 'lie', 40000); say('Boa noite, Lani Catarina.'); })]];
-    if (it.who) return npcOptions(it.who); if (it.id === 'hora') return [['Automático (relógio)', () => setHora(null), fixa === null], ...HORAS.map((h, i) => [h.nome, () => setHora(i), i === fixa])];
+    if (it.id === 'bolaCristal') return npcOptions(npcs.find(p => p.id === 'm-haiku')); if (it.who) return npcOptions(it.who); if (it.id === 'hora') return [['Automático (relógio)', () => setHora(null), fixa === null], ...HORAS.map((h, i) => [h.nome, () => setHora(i), i === fixa])];
     const mine = J.opcoes(it, p); if (mine) return mine;
     if (it.sleep) { const open = l => { const f = l.filter(s => !taken(s)); return f.length ? f : l; }; return [['Deitar', () => sit(nearest(open(it.lie), p || me), () => say('Zzz…', 5000))], ['Sentar na cama', () => sit(nearest(open(it.seats), p || me))]]; }
     if (it.seats && it.board) return [['Jogar damas', () => playBoard(it.seats[0])], ['Sentar', () => sit(it.seats[0])]];
@@ -132,6 +132,7 @@
     if (it.id === 'tv') return [['Futebol', 'futebol', 'Começou o jogo!'], ['Desenho', 'desenho', 'Esse episódio é ótimo.'], ['Pititico', 'pititico', pick(['É hora do Pititico!', 'Canta comigo, Pititico!'])], ['Praia', 'praia', 'Que vontade de viajar.']].map(([n, v, t]) => [n, at(() => { set('tv', v); say(t); }), on.tv === v]).concat([['Desligar', at(() => { set('tv', false); say('TV desligada.'); }), !on.tv]]);
     if (it.id === 'vitrola') return DISCS.map(d => [d.nome, at(() => playDisc(d.id)), on.vitrola === d.id]).concat([['Aleatória', at(() => playDisc(''))], ['Desligar', at(() => playDisc(null)), !on.vitrola]]);
     const two = [0, 1].map(i => [it.verb[i], at(() => { set(it.like || it.id, !i); say(it.say[i]); }), i ? !on[it.like || it.id] : !!on[it.like || it.id]]);
+    if (it.id === 'fogo') return on.fogo ? [['Assar marshmallow', at(() => { me.cup = 'marshmallow'; share(); say(pick(['Dourado por fora, derretido por dentro!', 'Passou um tiquinho, mas está gostoso.', 'Hmm, no ponto!'])); clearTimeout(cupT); cupT = setTimeout(() => { me.cup = null; share(); }, 25000); })], two[1]] : [two[0]];
     return (it.like || it.id) === 'carro' ? [['Ir para a pracinha', at(() => travel(2 * UP + 24, 11, 'e', 'Chegamos na pracinha!'))], ['Ir para a biblioteca', at(() => travel(3 * UP + 14, 15, 'ne', 'Chegamos na biblioteca!'))], ...two] : two;
   }
 
@@ -256,7 +257,7 @@
   const say = (t, ms = 3600) => bubble(me, t, ms, 'nota');
 
   /* ---------- live: other people, chat and shared objects. Everything that arrives is untrusted and gets checked ---------- */
-  const SHARED = { tv: ['futebol', 'desenho', 'pititico', 'praia'] }; ['fogao', 'ilha', 'torre', 'aparador', 'abajur', 'cuba', 'lavadora', 'churrasq', 'carro', 'abS1', 'abS2', 'abM1', 'abM2', 'ab21', 'ab22', 'chS', 'chM', 'chSo', 'piaS', 'piaM', 'piaSo', 'lareira'].forEach(k => { SHARED[k] = [true]; });
+  const SHARED = { tv: ['futebol', 'desenho', 'pititico', 'praia'] }; ['fogao', 'ilha', 'torre', 'aparador', 'abajur', 'cuba', 'lavadora', 'churrasq', 'fogo', 'carro', 'abS1', 'abS2', 'abM1', 'abM2', 'ab21', 'ab22', 'chS', 'chM', 'chSo', 'piaS', 'piaM', 'piaSo', 'lareira'].forEach(k => { SHARED[k] = [true]; });
   const HOME = {}; // which island a shared object of lugares/ belongs to
   const DIRS = ['se', 'sw', 'nw', 'ne', 'e', 's', 'w', 'n'], world = {}, CUPS = ['#bfe6f2', '#f2a03c', '#a8562c', '#cfe08a', '#f6d98a', '#f08bb4', '#eef6e0', ...Comidas.TIPOS];
   const text = (v, n) => Array.from(typeof v === 'string' ? v.replace(/[\u0000-\u001f\u007f-\u009f\u061c\u200b\u200e\u200f\u2028-\u202e\u2060-\u206f\ufeff]/g, ' ').trim() : '').slice(0, n).join('');
@@ -344,8 +345,8 @@
   $('fechar').onclick = () => dlg.close();
   $('notas').oninput = e => store.set('notas', e.target.value);
   // floor plan drawn
-  let planOf = 0; const TABS = ['terreo', 'superior', 'rua', 'biblio'];
-  function planColor(x, y) {
+  let planOf = 0; const planN = () => planOf, TABS = ['terreo', 'superior', 'rua', 'biblio'];
+  function planColor(x, y, planOf = planN()) {
     if (planOf > 1) { const L = Casa.PLACES[planOf], [a, b, c, d] = L.rect; return x < a || y < b || x >= c || y >= d ? '#5d6f66' : L.floor(x, y); }
     return planOf ? (x < 2 || y < 3 || x >= 32 || y >= 17 ? '#5d6f66' : Casa.floorUp(x, y) || (x > 24 ? '#8a4a2e' : '#3a404a')) : Casa.floorColor(x, y);
   }
@@ -500,8 +501,8 @@
   }
   function npcOptions(p) {
     const m = p.npc, near = f => () => { p.stopT = performance.now() + 9000; const [x, y] = tileOf(p); go(m.atende ? m.atende.map(([a, b]) => [a + isle(p) * UP, b]) : p.seat ? Casa.beside(x, y) : [[x, y], ...around(x, y)].slice(1), () => { face(me, Math.round(p.x) - me.x, Math.round(p.y) - me.y); share(); f(); }); };
-    const chat = () => { p.talk = true; Papo.abrir({ id: m.id, nome: p.name, look: p.look, quem: me.name, lugar: whereIs(p), falas: m.falas, aoFalar: t => talkTo(p, t.length > 150 ? t.slice(0, 147) + '…' : t, 9000), aoFechar: () => { p.talk = false; if (!dlg.open) $('palco').focus({ preventScroll: true }); } }); };
-    return [['Conversar', near(chat)], ...(m.loja ? J.loja(m.loja, near) : []), ...(m.acoes?.(J, p) || []).map(([n, f, v]) => [n, near(f), ...(v === undefined ? [] : [v])]), ...(m.id === 'zeca' ? SNACKS.map(([n, c, t]) => ['Pedir ' + n.toLowerCase(), near(() => { hold(c); talkTo(p, pick(['Saindo no capricho!', 'Para você é por conta da casa!'])); })]) : []),
+    const chat = () => { p.talk = true; Papo.abrir({ guia: m.guia ? Guia : null, modelo: m.modelo, id: m.id, nome: p.name, look: p.look, quem: me.name, lugar: whereIs(p), falas: m.falas, aoFalar: t => talkTo(p, t.length > 150 ? t.slice(0, 147) + '…' : t, 9000), aoFechar: () => { p.talk = false; if (!dlg.open) $('palco').focus({ preventScroll: true }); } }); };
+    return [[m.guia ? 'Perguntar sobre o jogo' : 'Conversar', near(chat)], ...(m.loja ? J.loja(m.loja, near) : []), ...(m.acoes?.(J, p) || []).map(([n, f, v]) => [n, near(f), ...(v === undefined ? [] : [v])]), ...(m.id === 'zeca' ? SNACKS.map(([n, c, t]) => ['Pedir ' + n.toLowerCase(), near(() => { hold(c); talkTo(p, pick(['Saindo no capricho!', 'Para você é por conta da casa!'])); })]) : []),
       ['Dar joinha', near(() => { act(me, 'joia'); send('joia', ''); act(p, 'joia'); talkTo(p, pick(['Joia!', 'Valeu!', 'Tamo junto!']), 2500); setTimeout(() => { me.actT = p.actT = 0; send('', ''); }, 1800); })]];
   }
 
@@ -663,7 +664,7 @@
   $('bmic').onclick = toggleMic; micPaint();
   $('bplanta').onclick = () => panel('plan');
   // what each person wants on the screen; arrows and gestures start on only where there is touch
-  const TELA = [['setas', 'Setinhas para andar', 'Segure o dedo ou o mouse e deslize de uma para outra', TOUCH], ['gestos', 'Botões de gestos', 'Dash, Soco, Joia, Salute, Sim, Não e Saudar', TOUCH], ['zoom', 'Aproximar e afastar', 'Os botões + e −', true], ['nomes', 'Nomes das pessoas', 'As plaquinhas em cima de cada um', true], ['filtro', 'Filtro da conversa', 'Esconde links, contatos e palavrões nas mensagens novas', true]], mostra = { ...Object.fromEntries(TELA.map(([k, , , v]) => [k, v])), ...store.get('tela', {}) };
+  const TELA = [['setas', 'Setinhas para andar', 'Segure o dedo ou o mouse e deslize de uma para outra', TOUCH], ['gestos', 'Botões de gestos', 'Dash, Soco, Joia, Salute, Sim, Não e Saudar', TOUCH], ['zoom', 'Aproximar e afastar', 'Os botões + e −', true], ['mapinha', 'Mini mapa', 'Você, as pessoas e as portas em volta', true], ['nomes', 'Nomes das pessoas', 'As plaquinhas em cima de cada um', true], ['filtro', 'Filtro da conversa', 'Esconde links, contatos e palavrões nas mensagens novas', true]], mostra = { ...Object.fromEntries(TELA.map(([k, , , v]) => [k, v])), ...store.get('tela', {}) };
   const arruma = () => TELA.forEach(([k]) => { document.body.classList.toggle('com-' + k, !!mostra[k]); document.body.classList.toggle('sem-' + k, !mostra[k]); document.body.style.setProperty('--seta', { p: .8, m: 1, g: 1.4 }[mostra.tam] || 1); talkLog.filtro = !!mostra.filtro; }); arruma();
   $('bopcoes').onclick = () => {
     const el = document.createElement('div'); el.append(...TELA.map(([k, t, d]) => { const l = document.createElement('label'), s = document.createElement('span'), m = document.createElement('small'), i = document.createElement('input'); l.className = 'liga'; i.type = 'checkbox'; i.setAttribute('role', 'switch'); i.checked = !!mostra[k]; m.textContent = d; s.append(t, m); i.onchange = () => { mostra[k] = i.checked; store.set('tela', mostra); arruma(); }; l.append(s, i); return l; }));
@@ -689,7 +690,7 @@
   });
   // Typing opens with Enter or the button and closes with Enter again, sent or empty
   function openChat(v) { if (!me.name) return; $('chat').hidden = !v; $('bdigitar').hidden = v; if (v) { held.clear(); tapUntil = 0; $('msg').focus(); } else { emojis(false); $('palco').focus({ preventScroll: true }); } }
-  $('gestos').hidden = $('setas').hidden = !me.name; $('bdigitar').hidden = !me.name; $('bdigitar').onclick = () => openChat(true); $('msg').addEventListener('keydown', e => { if (e.key === 'Escape') openChat(false); });
+  $('gestos').hidden = $('setas').hidden = $('bmapinha').hidden = !me.name; $('bdigitar').hidden = !me.name; $('bdigitar').onclick = () => openChat(true); $('msg').addEventListener('keydown', e => { if (e.key === 'Escape') openChat(false); });
   $('chat').addEventListener('submit', e => { e.preventDefault(); const s = text($('msg').value, 160); if (!s) return openChat(false); if (!myPace()) return say('Calma! Espere uns segundinhos para mandar outra.'); msgs = [...msgs, { i: ++msgId, t: Date.now(), s }].slice(-3); talk(me, s, msgId, true); callDog(s); share(); $('msg').value = ''; openChat(false); });
   const emojis = v => { $('escolha').hidden = !v; $('bemoji').setAttribute('aria-expanded', v); }; $('bemoji').onclick = () => emojis($('escolha').hidden);
   '😀 😂 😊 😍 😎 🤔 😮 😢 😡 😴 🥳 🤯 👋 👍 👏 🙌 🙏 💪 ❤️ 🔥 🎉 ✨ ☕ 🍕'.split(' ').forEach(e => { const b = document.createElement('button'); b.type = 'button'; b.textContent = e; b.onclick = () => { const m = $('msg'); if (m.value.length + e.length <= 160) m.setRangeText(e, m.selectionStart, m.selectionEnd, 'end'); m.focus(); }; $('escolha').append(b); });
@@ -868,6 +869,28 @@
       if (it.seats) l.push(['Sentar', () => sit(nearest([...it.seats].sort((a, b) => taken(a) - taken(b)).filter((s, i) => !i || !taken(s)), p || me))]); return l;
     }
   }; purseLine(); $('qfechar').onclick = () => J.fechaQuadro();
+
+  /* ---------- little map: same directions as the screen, you in the middle ---------- */
+  const mini = { c: $('mapinha'), base: null, key: '', T: 10 }; // T = half the width of a tile on the canvas, drawn at twice the size
+  const miniAt = (x, y) => [(x - y + 20) * mini.T, (x + y) * mini.T / 2];
+  function miniBase(n) {
+    const N = Math.max(40, Casa.PLACES[n]?.rect?.[2] || 0), b = document.createElement('canvas'), q = b.getContext('2d'), o = n * UP, T = mini.T; b.width = (N + 20) * T; b.height = (N + 20) * T / 2;
+    const tile = (x, y, w, d, col) => { q.fillStyle = col; q.beginPath(); [[x, y], [x + w, y], [x + w, y + d], [x, y + d]].forEach((p, i) => q[i ? 'lineTo' : 'moveTo'](...miniAt(...p))); q.fill(); };
+    for (let x = 0; x < N; x++) for (let y = 0; y < 20; y++) { const c = planColor(x + .5, y + .5, n); if (c && c !== '#5d6f66') tile(x - .04, y - .04, 1.08, 1.08, c); }
+    Casa.ITEMS.forEach(i => { if (!i.noSolid && Casa.isle(i.x) === n) tile(i.x - o + .1, i.y + .1, i.w - .2, i.d - .2, 'rgba(35,38,46,.5)'); });
+    q.strokeStyle = '#23262e'; q.lineWidth = 3; Casa.WALLS.forEach(w => { if (Casa.wallIsle(w) !== n) return; q.beginPath(); for (let t = w.a; t < w.b; t++) if (!(w.doors || []).includes(t)) w.ax === 'Y' ? (q.moveTo(...miniAt(t - o, w.c)), q.lineTo(...miniAt(t + 1 - o, w.c))) : (q.moveTo(...miniAt(w.c - o, t)), q.lineTo(...miniAt(w.c - o, t + 1))); q.stroke(); });
+    Casa.ITEMS.forEach(i => { if (Casa.isle(i.x) === n && (i.portal || DOORS[i.id] || i.id === 'escada' || i.id === 'descida' || i.id === 'ponto')) { const [X, Y] = miniAt(i.x - o + i.w / 2, i.y + i.d / 2); q.fillStyle = '#23262e'; q.fillRect(X - 6, Y - 6, 12, 12); q.fillStyle = '#ffd65c'; q.fillRect(X - 4, Y - 4, 8, 8); } });
+    return b;
+  }
+  function drawMini() {
+    if (cover || !me.name || document.hidden || !mini.c.offsetWidth) return; const n = isle(me), k = n + '/' + Casa.ITEMS.length; if (k !== mini.key) { mini.key = k; mini.base = miniBase(n); }
+    const q = mini.c.getContext('2d'), [cx, cy] = miniAt(me.x + .5 - n * UP, me.y + .5), W = mini.c.width, H = mini.c.height, ox = W / 2 - cx, oy = H / 2 - cy; q.fillStyle = '#3f4a5c'; q.fillRect(0, 0, W, H); q.drawImage(mini.base, Math.round(ox), Math.round(oy));
+    const dot = (p, col, r) => { if (isle(p) !== n) return; const [X, Y] = miniAt(p.x + .5 - n * UP, p.y + .5), x = Math.max(r + 2, Math.min(W - r - 2, X + ox)), y = Math.max(r + 2, Math.min(H - r - 2, Y + oy)); if (r < 9 && (x !== X + ox || y !== Y + oy)) return; q.fillStyle = '#23262e'; q.beginPath(); q.arc(x, y, r + 2, 0, 7); q.fill(); q.fillStyle = col; q.beginPath(); q.arc(x, y, r, 0, 7); q.fill(); };
+    npcs.forEach(p => dot(p, '#7cc48a', 6)); dot(dog, '#f2cf56', 6); [...folk.values()].filter(p => !p.mine).forEach(p => dot(p, '#7ab8f5', 9)); dot(me, '#ffffff', 12); dot(me, '#e0562c', 8);
+  }
+  // under the plate on wide screens, under the buttons on phones
+  function placeMini() { const a = $('placa').getBoundingClientRect(), b = $('botoes').getBoundingClientRect(), s = $('bmapinha').style, low = innerHeight <= 520, slim = innerWidth <= 620 || low; s.setProperty('--mw', slim ? '104px' : '150px'); s.setProperty('--mh', slim ? '66px' : '92px'); s.left = (low && innerWidth > 620 ? a.right + 24 : a.left) + 'px'; s.top = (slim ? Math.max(a.bottom, b.bottom) : a.bottom) + 8 + 'px'; }
+  new ResizeObserver(placeMini).observe($('placa')); new ResizeObserver(placeMini).observe($('botoes')); addEventListener('resize', placeMini); placeMini(); setInterval(drawMini, 120); $('bmapinha').onclick = () => { if (me.name) panel('plan'); };
 
   /* ---------- cover ---------- */
   function whoIsIn() {

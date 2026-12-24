@@ -133,6 +133,11 @@
       ...[0, 1].map(i => P([.5 + i, .3, 0, .9, .4, 46], p => { const s = on && on[i] === '1' ? SWING[(fr + i * 3) % 8] * 2 : 0, x = .62 + i * 1.05, z = 8 + Math.abs(s) * 9; [x, x + .55].forEach(a => p.quad([[a, .5, 46], [a + .05, .5, 46], [a + .05, .5 + s, z], [a, .5 + s, z]], '#565b66')); p.box(x - .04, .34 + s, z - 2, .68, .32, 2, ['#3f6f78', '#e8b53a'][i]); })),
       P([2.84, .05, 0, .16, .9, 49], p => { p.box(2.85, .1, 0, .1, .1, 46, red); p.box(2.85, .8, 0, .1, .1, 46, red); bar(p); })];
   }, { label: 'Balanço', verb: 'Balançar', swing: SWING, anim: 8, seats: [seat(34, 10, 'py', 9, .9, .5), seat(35, 10, 'py', 9, .95, .5)] });
+  // the oracle's round table with a crystal ball
+  const crystal = I('bolaCristal', 12, 4, 1, 1, (on, fr) => [P([.1, .1, 0, .8, .8, 36], p => {
+    const [a, b] = p.pt(.5, .5), k = '#5d3f8c'; p.oval(a, b, 12, 6, INK); p.px(a - 12, b - 15, 24, 15, INK); p.oval(a, b - 1, 11, 5, k); p.px(a - 11, b - 15, 22, 14, k); [-8, -3, 2, 7].forEach(i => p.px(a + i, b - 13, 2, 15 - Math.abs(i) / 3, '#7c58ab')); p.oval(a, b - 15, 12, 6, INK); p.oval(a, b - 15, 11, 5, '#8c69bd'); [-9, -4, 1, 6].forEach(i => p.px(a + i, b - 6, 3, 2, C.gold));
+    p.px(a - 5, b - 19, 10, 4, INK); p.px(a - 4, b - 18, 8, 2, C.gold); p.oval(a, b - 26, 9, 9, INK); p.oval(a, b - 26, 8, 8, '#6fc3d6'); p.oval(a - 1, b - 27, 6, 6, '#a6e3ea'); const s = [[-3, -24], [1, -22], [3, -26], [0, -29]][fr % 4]; p.px(a + s[0], b + s[1], 3, 2, '#c9a4ec'); p.px(a - s[0], b + s[1] + 1, 2, 2, '#fbfcff'); p.px(a - 5, b - 31, 3, 2, '#ffffff');
+  })], { label: 'Bola de cristal', verb: 'Perguntar ao Haiku', anim: 4, always, use: [[13, 4, 'nx'], [12, 5, 'ny'], [11, 4, 'px']] });
   const fountain = I('fonte', 23, 10, 4, 3, (on, fr) => [P([.1, .1, 0, 3.8, 2.8, 12], p => {
     const [a, b] = p.pt(2, 1.5); p.oval(a, b, 50, 25, '#8d8373'); p.px(a - 50, b - 9, 100, 9, '#b9ad9b'); p.px(a + 22, b - 9, 28, 9, '#a2967f'); p.oval(a, b, 50, 25, '#b9ad9b'); p.oval(a, b - 9, 50, 25, '#e4dac6'); p.oval(a, b - 9, 44, 21, '#8d8373'); p.oval(a, b - 7, 43, 20, '#5fa8bf'); p.oval(a, b - 7, 36, 16, '#74bccf');
     for (let i = 0; i < 14; i++) { const w = i * 2.4, d = 16 + (i * 7 + fr * 5) % 22; p.px(a + Math.cos(w) * d * .95, b - 7 + Math.sin(w) * d * .42, 5, 1, '#c5ecf2'); }
@@ -166,7 +171,7 @@
     flowers('flor7', 42, 0, 3, 1, ['#c4362f', '#f2b13c', '#fff1c4']), flowers('flor8', 55, 0, 3, 1, ['#c4362f', '#f2b13c', '#fff1c4']), flowers('flor9', 44, 16, 3, 2, ['#d9478a', '#f08bb4', '#8c79b8', '#fff1c4']), flowers('flor10', 61, 17, 2, 2, ['#e8b53a', '#f28c38', '#fff1c4']),
     door('portaBib', 16, 0, 'y', 2, leaf('#2f6b5d', '#ffe3a3'), { label: 'Biblioteca', use: [[16, 0, 'ny'], [17, 0, 'ny']] }),
     door('portaJogos', 31, 0, 'y', 2, leaf('#6b4a86', '#ff7ab8'), { label: 'Sala de jogos', use: [[31, 0, 'ny'], [32, 0, 'ny']] }),
-    fountain, bench('banco1', 19, 8, 'px'), bench('banco2', 19, 13, 'px'), bench('banco3', 30, 8, 'nx'), bench('banco4', 30, 13, 'nx'), bench('banco5', 21, 5, 'py'), bench('banco6', 27, 5, 'py'), bench('banco7', 28, 17, 'ny'),
+    fountain, crystal, bench('banco1', 19, 8, 'px'), bench('banco2', 19, 13, 'px'), bench('banco3', 30, 8, 'nx'), bench('banco4', 30, 13, 'nx'), bench('banco5', 21, 5, 'py'), bench('banco6', 27, 5, 'py'), bench('banco7', 28, 17, 'ny'),
     cart, swing, slide, board, stool('ban1', 18, 16, 'px'), stool('ban2', 20, 16, 'nx'),
     tree('arv1', 13, 7), tree('arv2', 13, 17, 1), tree('arv3', 36, 5, 1), tree('arv4', 38, 17), tree('arv5', 36, 19, 1), tree('arv7', 24, 4),
     post('poste1', 11, 5), post('poste2', 11, 15), post('poste3', 15, 9), post('poste4', 32, 7), post('poste5', 23, 18), post('poste6', 2, 6), post('poste7', 2, 17), post('poste8', 28, 3), post('poste9', 34, 16),
