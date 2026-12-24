@@ -36,6 +36,8 @@ const facil = p => /^(\d)\1+$/.test(p) || '01234567890123456789'.includes(p) || 
 // o que a página pode guardar na conta: textos curtos com nomes conhecidos
 const dadosDe = v => { if (!objeto(v)) return null; const l = Object.entries(v); if (l.length > 200 || !l.every(([k, x]) => ITEM.test(k) && typeof x === 'string')) return null; const s = JSON.stringify(v); return s.length > DADOS ? null : s; };
 
+// a planta da casa (planta.js): duas, uma por andar, cada uma null ou [traço, cômodos]
+const TRACO = /^[012]{356}[01]{28}$/, planta = a => a === undefined || Array.isArray(a) && a.length === 2 && a.every(p => p === null || Array.isArray(p) && p.length === 2 && typeof p[0] === 'string' && TRACO.test(p[0]) && Array.isArray(p[1]) && p[1].length <= 24 && p[1].every(q => Array.isArray(q) && q.length === 3 && Number.isInteger(q[0]) && q[0] >= 0 && q[0] < 16 && Number.isInteger(q[1]) && q[1] >= 0 && q[1] < 12 && typeof q[2] === 'string' && /^[a-z]{1,12}$/.test(q[2])));
 const LOTES = 9, TERRA = { compra: 1, grava: 1, devolve: 1 };
 const GRUPO = 10, GRUPOS = 40, RECADOS = 300, ZAP = { lista: 1, gente: 1, cria: 1, poe: 1, abre: 1, manda: 1, lida: 1, sai: 1 }, LIMPA = /[\u0000-\u001f\u007f-\u009f\u061c\u200b\u200e\u200f\u2028-\u202e\u2060-\u206f\ufeff]/g;
 
@@ -156,7 +158,7 @@ export class Sala extends DurableObject {
   async terra(w, conta, { f, l, v }) {
     if (!Object.hasOwn(TERRA, f) || !Number.isInteger(l) || l < 1 || l > LOTES) return { erro: 'pedido' }; const id = await this.idDono(conta), tem = this.lote(l); let novo; // daqui em diante não há espera: ninguém entra no meio
     if (f === 'compra') { if (tem) return { erro: 'vendido' }; for (let i = 1; i <= LOTES; i++) if (this.lote(i)?.u === id) return { erro: 'ja-tem' }; novo = { u: id, n: String(v?.n ?? '').replace(LIMPA, ' ').trim().slice(0, 16) }; }
-    else { if (tem?.u !== id) return { erro: 'fora' }; if (f === 'devolve') novo = { u: '' }; else { if (!objeto(v)) return { erro: 'pedido' }; novo = { ...v, u: id }; } }
+    else { if (tem?.u !== id) return { erro: 'fora' }; if (f === 'devolve') novo = { u: '' }; else { if (!objeto(v) || !planta(v.a)) return { erro: 'pedido' }; novo = { ...v, u: id }; } }
     const s = JSON.stringify(novo); if (s.length > 6000) return { erro: 'pedido' }; const t = Date.now(), d = 'lote-' + l, doc = { v: s, t }; this.sql.exec("INSERT OR REPLACE INTO docs (c, d, t, v) VALUES ('lugares', ?, ?, ?)", d, t, JSON.stringify(doc)); this.todos({ k: 'bd', c: 'lugares', d, v: doc }, w); return { v: novo, doc };
   }
   /* ---------- WhatsUp: conversas privadas ---------- */

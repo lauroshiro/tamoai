@@ -136,7 +136,7 @@ function termina(J,inteira){
   const s=J.estado('krVez');if(!s||s.p!==eu(J)||s.f)return;
   const cantou=marcas?marcas.filter(([a,b])=>b&&a/b>.35).length:0,usou=J.microfone.ligado||cantou>0;
   J.muda('krVez',inteira?{...s,f:Date.now(),v:usou?cantou:-1}:false);J.pose('');if(liguei&&J.microfone.ligado)J.microfone.alterna();liguei=false;
-  if(inteira){const n=usou?2+Math.round(8*cantou/M[s.m].versos.length):2;J.ganha(n,usou?`Você cantou ${cantou} de ${M[s.m].versos.length} versos e ganhou ${n} moedas!`:`Bela dublagem! Você ganhou ${n} moedas.`)}
+  if(inteira){const n=usou?6+Math.round(24*cantou/M[s.m].versos.length):6;J.ganha(n,usou?`Você cantou ${cantou} de ${M[s.m].versos.length} versos e ganhou ${n} moedas!`:`Bela dublagem! Você ganhou ${n} moedas.`)}
   marcas=null;botoes(J);
 }
 const danca=(J,n)=>{J.pose(J.eu.pose===n?'':n);botoes(J)};

@@ -113,7 +113,7 @@ const Mobilia = (() => {
   const naEsteira = J => { const x = Math.round(J.x), y = Math.round(J.y); return USO.some(([a, b]) => a === x && b === y); };
   function pega(J, k) {
     const [nome, preco, tipo, , frase] = PRATOS[k]; if (!J.paga(preco)) return; J.segura(tipo, 20000); J.bip(660, .08, 'triangle', .06); J.bip(880, .1, 'triangle', .06, .08); pilha = [...pilha, k].slice(-15); J.divulga({ p: pilha });
-    if (pilha.length % 5 === 0) { const n = 2 + (Math.random() * 6 | 0); J.ganha(n); J.diz(pilha.length + ' pratos! O Gira-Gira devolveu ' + n + ' moedas de brinde.', 6000); } else J.diz(nome + ': ' + frase, 5000);
+    if (pilha.length % 5 === 0) { const n = 5 + (Math.random() * 8 | 0); J.ganha(n); J.diz(pilha.length + ' pratos! O Gira-Gira devolveu ' + n + ' moedas de brinde.', 6000); } else J.diz(nome + ': ' + frase, 5000);
   }
   const chega = (J, k) => () => naEsteira(J) ? pega(J, k) : J.vai(...USO.map(([x, y]) => [x, y, Math.hypot(x - J.x, y - J.y)]).sort((a, b) => a[2] - b[2])[0].slice(0, 2), () => { J.dir(J.y >= 8 ? 'ne' : J.x < 5 ? 'se' : 'nw'); pega(J, k); });
   // the plates in front of the person come first in the menu of the belt

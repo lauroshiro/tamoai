@@ -48,7 +48,7 @@
   function leva(J, l) { J.veste(l); [659, 784, 988].forEach((v, i) => J.bip(v, .11, 'triangle', .05, i * .09)); J.diz(J.sorteia(['Caiu como uma luva!', 'Uau, que estilo!', 'Pode sair usando.'])); }
   // walk the catwalk: the lights change for everybody; pays once a day
   function desfilar(J) {
-    J.muda('rouDesfile', true); let fim = false; const acaba = () => { if (fim) return; fim = true; J.pose(''); setTimeout(() => J.muda('rouDesfile', false), 2500); const d = new Date().toDateString(); if (J.lembra('roupas.desfile', '') !== d) { J.guarda('roupas.desfile', d); J.ganha(6, 'Que desfile! A plateia pagou 6 moedas.'); } else J.diz('A plateia pediu bis!'); };
+    J.muda('rouDesfile', true); let fim = false; const acaba = () => { if (fim) return; fim = true; J.pose(''); setTimeout(() => J.muda('rouDesfile', false), 2500); const d = new Date().toDateString(); if (J.lembra('roupas.desfile', '') !== d) { J.guarda('roupas.desfile', d); J.ganha(18, 'Que desfile! A plateia pagou 18 moedas.'); } else J.diz('A plateia pediu bis!'); };
     J.vai(8, 9, () => J.vai(15, 9, () => { J.dir('s'); J.pose('joia'); [523, 659, 784, 1046].forEach((v, i) => J.bip(v, .14, 'square', .03, i * .12)); J.anuncia('Tcharam!'); setTimeout(acaba, 1800); })); setTimeout(acaba, 20000);
   }
   const items = [mirror, glasses, hats, shoes, booth('rouProv1', 4, '#c4577a'), booth('rouProv2', 7, '#8e6ab0'),

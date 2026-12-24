@@ -116,7 +116,7 @@
   const same = (a, b) => !!a && a.x === b.x && a.y === b.y, taken = s => npcs.some(p => same(p.seat, s)) || [...folk.values()].some(p => !p.mine && (same(p.seat, s) || same(p.sitting, s))), crowded = (x, y) => [...folk.values()].some(p => !p.mine && p.goal && p.goal[0] === x && p.goal[1] === y);
   const swings = Casa.ITEMS.filter(i => i.swing), swingOf = s => { for (const i of swings) { const k = i.seats.indexOf(s); if (k >= 0) return [i, k]; } return null; };
   const THRONES = new Set(Casa.ITEMS.filter(i => i.label === 'Vaso').flatMap(i => i.seats));
-  const VERSAO = '3.0'; // goes up with every update of the game
+  const VERSAO = '3.1'; // goes up with every update of the game
   let mark = null, climbing = false, cover = false;
   // A new order in mid step finishes the step first, so nobody slides back to the last tile
   const heading = p => p.route.length && !p.seat ? [Math.sign(p.route[0][0] - p.x), Math.sign(p.route[0][1] - p.y)] : [0, 0];
@@ -1083,7 +1083,8 @@
     folk.forEach(p => { if (!p.mine && isle(p) === n && p.last) { p.goal = null; follow(p, p.last.x, p.last.y, p.last.s === 1 || p.last.s === 2 ? p.last.s : 0); } }); bakeDark();
   }
   Nuvem.aoMudar('lani', o => { dog.roupa = o && typeof o === 'object' && !Array.isArray(o) ? Object.fromEntries(Object.entries(o).slice(0, 8).filter(([, v]) => ['string', 'number', 'boolean'].includes(typeof v)).map(([k, v]) => [k, typeof v === 'string' ? v.slice(0, 24) : v])) : null; });
-  let purse = store.get('moedas', 60); const purseLine = () => { $('moedas').textContent = purse + (purse === 1 ? ' moeda' : ' moedas'); };
+  let purse = store.get('moedas', 100); if (!store.get('lugar.base100', 0)) { store.set('lugar.base100', 1); if (purse < 100) { purse = 100; store.set('moedas', purse); } } // everybody starts with 100; whoever already had fewer was topped up once
+  const purseLine = () => { $('moedas').textContent = purse + (purse === 1 ? ' moeda' : ' moedas'); };
   const near = it => f => () => { const use = (it.use || []).filter(u => Casa.free(u[0], u[1])); go(use, () => { const [x, y] = tileOf(), u = use.find(q => q[0] === x && q[1] === y); if (u) me.dir = Casa.FACE[u[2]]; share(); f(); }); };
   const base = () => foco ?? isle(me);
   J = {

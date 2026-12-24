@@ -291,7 +291,7 @@
   // feeding the six kinds of animal pays once a day
   function tratou(J, id, t) {
     J.segura(null); nota(J, 520, 780); const a = J.lembra('zoo.trato', null), c = a?.dia === hoje() ? a : { dia: hoje(), quem: [], pago: false }; if (!c.quem.includes(id)) c.quem.push(id);
-    const falta = Object.keys(BICHOS).filter(k => !c.quem.includes(k)); if (!falta.length && !c.pago) { c.pago = true; J.guarda('zoo.trato', c); return J.ganha(12, 'Todos os bichos de barriga cheia! A tratadora deu 12 moedas.'); }
+    const falta = Object.keys(BICHOS).filter(k => !c.quem.includes(k)); if (!falta.length && !c.pago) { c.pago = true; J.guarda('zoo.trato', c); return J.ganha(36, 'Todos os bichos de barriga cheia! A tratadora deu 36 moedas.'); }
     J.guarda('zoo.trato', c); J.diz(t + (falta.length && !c.pago ? ` Faltam: ${falta.map(k => BICHOS[k]).join(', ')}.` : ''));
   }
   const pisca = (J, id, ms, f) => { J.muda(id, true); f?.(); setTimeout(() => J.muda(id, false), ms); };
@@ -315,7 +315,7 @@
   let visto = null; function album(J) { if (!visto) { const v = J.lembra('zoo.album', []); visto = (Array.isArray(v) ? v : []).filter(k => ESPECIES.some(e => e[0] === k)); } return visto; }
   function conhece(J, id) {
     const k = qual(id), e = ESPECIES.find(q => q[0] === k), a = album(J); if (!e || a.includes(k)) return; a.push(k); J.guarda('zoo.album', a); const n = a.length, T = ESPECIES.length;
-    setTimeout(() => { nota(J, 659, 784, 988); if (n === T) J.ganha(40, 'Caderno completo! Você ganhou 40 moedas. Uma moita do jardim das borboletas começou a brilhar…'); else if (n % 5 === 0) J.ganha(5, `${n} bichos no caderno! Ganhou 5 moedas.`); else J.diz(`${e[1]} entrou no caderno: ${n} de ${T}.`); }, 2600);
+    setTimeout(() => { nota(J, 659, 784, 988); if (n === T) J.ganha(120, 'Caderno completo! Você ganhou 120 moedas. Uma moita do jardim das borboletas começou a brilhar…'); else if (n % 5 === 0) J.ganha(15, `${n} bichos no caderno! Ganhou 15 moedas.`); else J.diz(`${e[1]} entrou no caderno: ${n} de ${T}.`); }, 2600);
   }
   function caderno(J) {
     const a = album(J), box = document.createElement('div'), t = document.createElement('p'), l = document.createElement('div'); t.style.margin = '0 0 10px'; t.textContent = a.length === ESPECIES.length ? 'Você conheceu todos! Procure a moita que se mexe, no jardim das borboletas.' : `Você conheceu ${a.length} de ${ESPECIES.length}. Chegue perto de um bicho e fale com ele para completar.`; l.style.cssText = 'display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:8px';

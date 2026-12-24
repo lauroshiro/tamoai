@@ -122,7 +122,7 @@ Casa.juntar({n:N,nome:'Balada anos 80',rect:[2,2,23,19],entrada:[12,17,'ne'],flo
   passo(J,dt){
     J.calaTrilha(true);som??=E.tocador(()=>J.som);const q=tocando(J),o=rodada(q);agora={...q,o};pulso={bpm:q.m.partitura.bpm,t0:q.t0};som.passo({id:q.m.id,partitura:q.m.partitura,t0:q.t0,volume:.62});
     if(q.t>=0&&q.t<q.m.dur){
-      if(conta.k!==o.k){if(conta.tudo>6&&conta.sim/conta.tudo>.6)J.ganha(1,'Acompanhou o passinho: 1 moeda!');conta={k:o.k,sim:0,tudo:0}}
+      if(conta.k!==o.k){if(conta.tudo>6&&conta.sim/conta.tudo>.6)J.ganha(3,'Acompanhou o passinho: 3 moedas!');conta={k:o.k,sim:0,tudo:0}}
       conta.tudo+=dt;if(J.eu.pose===o.danca&&naPista(J.x,J.y)&&!J.eu.route.length)conta.sim+=dt;
     }
     botoes(J);forca+=((som.tocando?som.batida():.25)-forca)*.3;

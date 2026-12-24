@@ -84,7 +84,7 @@
     const ok = botao('Pendurar no museu', async () => {
       const t = b.ler(); if (t === VAZIO) return aviso.textContent = 'A tela ainda está em branco.'; const v = velho(); if (v && !certo) { certo = true; ok.textContent = 'Trocar mesmo assim'; return aviso.textContent = 'Ali está “' + v.n + '”, de ' + v.a + '. Toque de novo para trocar.'; }
       ok.disabled = true; clearTimeout(bolso); const todos = await J.nuvem.gravar(chave(q), { t, n: curto(nome.value, 28, 'Sem título'), a: curto(J.eu.name, 20, 'Anônimo') }); J.guarda('museu.rascunho', null); fecha(); [523, 659, 784, 1046].forEach((f, i) => J.bip(f, .12, 'triangle', .05, i * .1));
-      const dia = new Date().toDateString(); if (J.lembra('museu.dia', '') !== dia) { J.guarda('museu.dia', dia); J.ganha(6, 'Obra pendurada na moldura ' + (q + 1) + '! O museu pagou 6 moedas.'); } else J.diz(todos ? 'Obra pendurada na moldura ' + (q + 1) + '!' : 'Pendurada, mas só você vê por enquanto.');
+      const dia = new Date().toDateString(); if (J.lembra('museu.dia', '') !== dia) { J.guarda('museu.dia', dia); J.ganha(18, 'Obra pendurada na moldura ' + (q + 1) + '! O museu pagou 18 moedas.'); } else J.diz(todos ? 'Obra pendurada na moldura ' + (q + 1) + '!' : 'Pendurada, mas só você vê por enquanto.');
     }), aviso = el('p', 'O quadro e o seu nome ficam na parede para quem entrar no jogo.', 'margin:0;font-size:15px'); aviso.setAttribute('role', 'status'); b.lado.append(nome, onde, ok, aviso); const fecha = J.painel('Ateliê do museu', b.el, { largo: true, aoFechar: () => clearTimeout(bolso) });
   }
   const ACOES = {
