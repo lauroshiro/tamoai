@@ -75,7 +75,7 @@
   /* ---------- a conta: usuário e PIN, com o personagem, as moedas e as missões guardados no servidor ----------
      O jogo lê e grava tudo no armazenamento do navegador, como sempre. Aqui esses itens vão para a conta e voltam dela. */
   const ITEM = /^(eu|moedas|notas|missoes|dados|onde|senha\.[\w.-]{1,40}|lugar\.[\w.-]{1,60}|recorde\.[\w.-]{1,60})$/;
-  let sessao = guarda.get('sessao'), nomeConta = guarda.get('conta') || '', versao = +guarda.get('versao') || 0, salvo = '', salvando = false, parou = false;
+  let sessao = guarda.get('sessao'), nomeConta = guarda.get('conta') || '', versao = +guarda.get('versao') || 0, salvo = '', salvando = false, parou = false, alfa = false;
   const itens = () => { const o = {}; try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k.startsWith('casa.') && ITEM.test(k.slice(5))) o[k.slice(5)] = localStorage.getItem(k); } } catch { /* janela privada */ } return Object.fromEntries(Object.entries(o).sort(([p], [q]) => p < q ? -1 : 1)); };
   const troca = d => { try { Object.keys(itens()).forEach(k => localStorage.removeItem('casa.' + k)); Object.entries(d || {}).forEach(([k, v]) => { if (ITEM.test(k) && typeof v === 'string') localStorage.setItem('casa.' + k, v); }); } catch { /* cheio */ } };
   const iguais = (p, q) => { const f = o => JSON.stringify(Object.entries(o || {}).sort(([x], [y]) => x < y ? -1 : 1)); return f(p) === f(q); };
@@ -89,11 +89,12 @@
   // a sessão acabou (PIN trocado em outro lugar): o que é da conta sai deste aparelho
   function caiu() { devolve(); anota(null); folhaConta('entrar', 'Sua conta foi desconectada neste aparelho. Entre de novo.'); }
   const devolve = () => { let v = null; try { v = JSON.parse(guarda.get('visitante')); } catch { /* nada guardado */ } troca(v); guarda.set('visitante', null); };
-  function recebe(r, nova) { if (!sessao && !nova) guarda.set('visitante', JSON.stringify(itens())); if (!nova) troca(r.dados); anota(r.s, r.nome, r.versao); guarda.set('visita', null); }
+  // conta criada pelo dono e nunca usada: fica com o que já está neste aparelho, como em uma conta nova
+  function recebe(r, nova) { nova ||= !sessao && r.versao === 1 && !Object.keys(r.dados || {}).length; if (!sessao && !nova) guarda.set('visitante', JSON.stringify(itens())); if (!nova) troca(r.dados); anota(r.s, r.nome, r.versao); guarda.set('visita', null); }
   setInterval(() => salva(), 5000); addEventListener('pagehide', () => salva(true)); document.addEventListener('visibilitychange', () => { if (document.hidden) salva(true); });
   // ao abrir a página: o que está na conta vale mais, a não ser que só este aparelho tenha mudado
   async function retoma() {
-    if (!sessao) { if (!guarda.get('visita')) folhaConta('escolha'); return; } const r = await conta('ler', { s: sessao }); if (r.erro === 'sessao') return caiu(); if (r.trocar) return folhaConta('novo'); if (!r.versao) return; // sem rede: segue com a cópia deste aparelho
+    if (!sessao) { if (!guarda.get('visita')) folhaConta('escolha'); return; } const r = await conta('ler', { s: sessao }); if (r.erro === 'sessao') return caiu(); if (r.trocar) return folhaConta('novo'); if (!r.versao) return; alfa = !!r.alfa; dispatchEvent(new Event('tamo-conta')); // sem rede: segue com a cópia deste aparelho
     nomeConta = r.nome; const d = itens(); if (iguais(r.dados, d)) { versao = r.versao; guarda.set('versao', String(versao)); salvo = JSON.stringify(d); return; } if (r.versao === versao) return salva(); troca(r.dados); guarda.set('versao', String(r.versao)); parou = true; location.reload();
   }
 
@@ -160,5 +161,5 @@
   }
   versaoNova(); setInterval(versaoNova, 3e5); document.addEventListener('visibilitychange', versaoNova);
 
-  window.claude = { site: true, conta: { get nome() { return sessao ? nomeConta : ''; }, get parou() { return parou; }, abre: () => folhaConta(sessao ? 'menu' : 'escolha') }, async use(q) { if (q !== 'room' && q !== 'db' || !await site) return null; await primeira; return q === 'room' ? room : { collection: colecao }; } };
+  window.claude = { site: true, conta: { get nome() { return sessao ? nomeConta : ''; }, get parou() { return parou; }, get alfa() { return alfa; }, abre: () => folhaConta(sessao ? 'menu' : 'escolha') }, async use(q) { if (q !== 'room' && q !== 'db' || !await site) return null; await primeira; return q === 'room' ? room : { collection: colecao }; } };
 })();

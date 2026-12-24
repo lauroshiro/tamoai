@@ -104,7 +104,7 @@
   const same = (a, b) => !!a && a.x === b.x && a.y === b.y, taken = s => npcs.some(p => same(p.seat, s)) || [...folk.values()].some(p => !p.mine && (same(p.seat, s) || same(p.sitting, s))), crowded = (x, y) => [...folk.values()].some(p => !p.mine && p.goal && p.goal[0] === x && p.goal[1] === y);
   const swings = Casa.ITEMS.filter(i => i.swing), swingOf = s => { for (const i of swings) { const k = i.seats.indexOf(s); if (k >= 0) return [i, k]; } return null; };
   const THRONES = new Set(Casa.ITEMS.filter(i => i.label === 'Vaso').flatMap(i => i.seats));
-  const VERSAO = '2.5'; // goes up with every update of the game
+  const VERSAO = '2.5.1'; // goes up with every update of the game
   let mark = null, climbing = false, cover = false;
   // A new order in mid step finishes the step first, so nobody slides back to the last tile
   const heading = p => p.route.length && !p.seat ? [Math.sign(p.route[0][0] - p.x), Math.sign(p.route[0][1] - p.y)] : [0, 0];
@@ -1107,6 +1107,9 @@
     raf = requestAnimationFrame(paint); whoIsIn(); $('jogar').focus();
     // the alpha is a separate layer: its files are only fetched when somebody picks it here
     const script = src => new Promise((ok, no) => { const e = document.createElement('script'); e.src = src; e.onload = ok; e.onerror = no; document.head.append(e); });
+    // still a test: only for the owner on Claude, and on the site for the accounts the owner picked
+    const mostraTeste = async () => { const u = SITE ? null : await window.claude?.use?.('user').catch(() => null); $('testar').hidden = !(SITE ? window.claude.conta?.alfa : u && await u.isOwner().catch(() => false)); };
+    mostraTeste(); addEventListener('tamo-conta', mostraTeste);
     $('testar').onclick = async () => {
       if ($('testar').disabled) return; $('testar').disabled = true; $('valfa').textContent = 'Abrindo o alpha…';
       try { if (!window.Alfa) { await script('alpha/dados.js'); await script('alpha/alpha.js'); } await Alfa.open(() => { $('capa').inert = false; $('testar').focus(); }); $('capa').inert = true; $('valfa').textContent = ''; } catch { $('valfa').textContent = 'O alpha não abriu. Tente de novo daqui a pouco.'; }

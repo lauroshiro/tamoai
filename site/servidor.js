@@ -2,7 +2,8 @@
    POST /ao-vivo/entrar {senha}   confere a senha (segredo SENHA) e devolve um passe
    POST /ao-vivo/conta {fazer, ...}   contas de jogador, só com o passe (cabeçalho x-passe):
      criar {u, pin, dados}, entrar {u, pin}, trocar {s, pin, novo}, ler {s}, salvar {s, dados, base}, sair {s}
-   POST /ao-vivo/dono {dono, fazer: 'lista' | 'pin', u}   só com o segredo DONO: vê os usuários e dá um PIN provisório
+   POST /ao-vivo/dono {dono, fazer: 'lista' | 'criar' | 'pin' | 'alfa', u, v}   só com o segredo DONO: vê os usuários, cria conta, dá PIN provisório
+     e escolhe quem vê o visual novo na tela de início (alfa, v: 1 ou 0)
    GET  /ao-vivo/sala             WebSocket; subprotocolos "tamo" e o passe
    O resto são os arquivos do jogo, servidos direto. Mudar a SENHA invalida todos os passes.
 
@@ -43,6 +44,7 @@ export class Sala extends DurableObject {
     super(ctx, env); this.sql = ctx.storage.sql; this.vivos = new Map(); this.erros = new Map(); this.limites = new WeakMap(); // vivos: peer -> presença
     this.sql.exec('CREATE TABLE IF NOT EXISTS docs (c TEXT, d TEXT, t INTEGER, v TEXT, PRIMARY KEY (c, d))'); this.sql.exec('CREATE INDEX IF NOT EXISTS docs_t ON docs (c, t)');
     this.sql.exec('CREATE TABLE IF NOT EXISTS contas (u TEXT PRIMARY KEY, nome TEXT, sal TEXT, pin TEXT, prov INTEGER, criada INTEGER, vista INTEGER, erros INTEGER, trava INTEGER, versao INTEGER, dados TEXT)'); this.sql.exec('CREATE TABLE IF NOT EXISTS sessoes (s TEXT PRIMARY KEY, u TEXT, t INTEGER)');
+    if (!this.sql.exec('PRAGMA table_info(contas)').toArray().some(c => c.name === 'alfa')) this.sql.exec('ALTER TABLE contas ADD COLUMN alfa INTEGER DEFAULT 0');
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong')); const l = ctx.getWebSockets(); if (l.length) l.forEach(w => this.manda(w, { k: 'rep' }));
   }
   manda(w, o) { try { w.send(typeof o === 'string' ? o : JSON.stringify(o)); } catch { /* já fechou */ } }
@@ -87,7 +89,7 @@ export class Sala extends DurableObject {
   async conta_criar({ u, pin, dados }, ip) {
     u = typeof u === 'string' ? u.trim().normalize('NFKC') : ''; if (!USUARIO.test(u)) return { erro: 'usuario' }; if (typeof pin !== 'string' || !PIN.test(pin)) return { erro: 'pin' }; if (facil(pin)) return { erro: 'pin-facil' }; const d = dadosDe(dados ?? {}); if (!d) return { erro: 'dados' };
     const t = Date.now(), k = 'nova ' + ip, l = (this.erros.get(k) || []).filter(x => t - x < 36e5); if (l.length >= 10) return { erro: 'espere' }; if (this.conta(u)) return { erro: 'existe' }; if (this.sql.exec('SELECT COUNT(*) AS n FROM contas').one().n >= CONTAS) return { erro: 'cheio' };
-    this.erros.set(k, [...l, t]); const sal = sorteio(16), h = await embaralha(pin, sal); if (this.conta(u)) return { erro: 'existe' }; this.sql.exec('INSERT INTO contas VALUES (?, ?, ?, ?, 0, ?, ?, 0, 0, 1, ?)', chaveDe(u), u, sal, h, t, t, d); return { s: await this.sessao(chaveDe(u)), nome: u, versao: 1 };
+    this.erros.set(k, [...l, t]); const sal = sorteio(16), h = await embaralha(pin, sal); if (this.conta(u)) return { erro: 'existe' }; this.sql.exec('INSERT INTO contas (u, nome, sal, pin, prov, criada, vista, erros, trava, versao, dados) VALUES (?, ?, ?, ?, 0, ?, ?, 0, 0, 1, ?)', chaveDe(u), u, sal, h, t, t, d); return { s: await this.sessao(chaveDe(u)), nome: u, versao: 1 };
   }
   async conta_entrar({ u, pin }) { const c = this.conta(u); if (!c) { await embaralha(String(pin).slice(0, 12), 'ninguem'); return { erro: 'nao-confere' }; } const e = await this.confere(c, pin); if (e) return e; const s = await this.sessao(c.u); return c.prov ? { s, nome: c.nome, trocar: 1 } : { s, nome: c.nome, versao: c.versao, dados: JSON.parse(c.dados) }; }
   async conta_trocar({ s, pin, novo }) {
@@ -96,16 +98,22 @@ export class Sala extends DurableObject {
   }
   // PIN novo derruba quem estava com a conta aberta
   async poePin(u, pin, prov) { const sal = sorteio(16), h = await embaralha(pin, sal); this.sql.exec('UPDATE contas SET sal = ?, pin = ?, prov = ?, erros = 0, trava = 0 WHERE u = ?', sal, h, prov, u); this.sql.exec('DELETE FROM sessoes WHERE u = ?', u); }
-  async conta_ler({ s }) { const c = await this.dona(s); return !c ? { erro: 'sessao' } : c.prov ? { nome: c.nome, trocar: 1 } : { nome: c.nome, versao: c.versao, dados: JSON.parse(c.dados) }; }
+  async conta_ler({ s }) { const c = await this.dona(s); return !c ? { erro: 'sessao' } : c.prov ? { nome: c.nome, trocar: 1 } : { nome: c.nome, versao: c.versao, alfa: c.alfa ? 1 : 0, dados: JSON.parse(c.dados) }; }
   // base: a versão de onde a página partiu; se outra página gravou depois, esta não passa por cima
   async conta_salvar({ s, dados, base }) {
     const d = dadosDe(dados); if (!d) return { erro: 'dados' }; const c = await this.dona(s); if (!c || c.prov) return { erro: 'sessao' }; if (d === c.dados) return { versao: c.versao }; if (base !== c.versao) return { erro: 'outra' };
     this.sql.exec('UPDATE contas SET dados = ?, versao = ?, vista = ? WHERE u = ?', d, c.versao + 1, Date.now(), c.u); return { versao: c.versao + 1 };
   }
   async conta_sair({ s }) { if (typeof s === 'string' && SESSAO.test(s)) this.sql.exec('DELETE FROM sessoes WHERE s = ?', await resumo(s)); return {}; }
-  async dono({ fazer, u }) {
-    if (fazer === 'lista') return { contas: this.sql.exec('SELECT nome, criada, vista, prov, trava FROM contas ORDER BY vista DESC').toArray() };
-    if (fazer !== 'pin') return { erro: 'pedido' }; const c = this.conta(u); if (!c) return { erro: 'nao-existe' };
+  async dono({ fazer, u, v }) {
+    if (fazer === 'lista') return { contas: this.sql.exec('SELECT nome, criada, vista, prov, trava, alfa FROM contas ORDER BY vista DESC').toArray() };
+    if (fazer === 'criar') {
+      // nasce vazia e com PIN provisório; no primeiro acesso a página traz o que a pessoa já tinha no aparelho
+      u = typeof u === 'string' ? u.trim().normalize('NFKC') : ''; if (!USUARIO.test(u)) return { erro: 'usuario' }; if (this.conta(u)) return { erro: 'existe' }; if (this.sql.exec('SELECT COUNT(*) AS n FROM contas').one().n >= CONTAS) return { erro: 'cheio' };
+      this.sql.exec("INSERT INTO contas (u, nome, sal, pin, prov, criada, vista, erros, trava, versao, dados) VALUES (?, ?, '', '', 1, ?, 0, 0, 0, 1, '{}')", chaveDe(u), u, Date.now()); fazer = 'pin';
+    }
+    if (fazer !== 'pin' && fazer !== 'alfa') return { erro: 'pedido' }; const c = this.conta(u); if (!c) return { erro: 'nao-existe' };
+    if (fazer === 'alfa') { this.sql.exec('UPDATE contas SET alfa = ? WHERE u = ?', v ? 1 : 0, c.u); return { nome: c.nome, alfa: v ? 1 : 0 }; }
     let pin; do { pin = String(crypto.getRandomValues(new Uint32Array(1))[0] % 1e6).padStart(6, '0'); } while (facil(pin)); await this.poePin(c.u, pin, Date.now() + PROVISORIO); return { nome: c.nome, pin };
   }
 
