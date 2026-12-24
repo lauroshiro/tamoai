@@ -5,7 +5,7 @@
    Caminhada: pose = Avatar.walkPose(d, look), com d = distância andada na tela em pixels do sprite. Há um desenho por
    pixel andado, então o pé apoiado fica parado no chão. Avatar.stride(look) é a distância de um ciclo (dois passos);
    Avatar.STRIDE é a do adulto. "w0" a "w7" ainda funcionam, com menos quadros.
-   gesture: "joia" (polegar para cima) ou "highfive" (braço erguido) ou "canta" (microfone na boca) ou "continencia" (mão na testa) ou "soco" e "guarda" (luva de boxe esticada e recolhida) ou "baixo", "viraE" e "viraD" (a cabeça, para dizer sim e não), junto com stand, sit ou caminhada. Como pose também valem.
+   gesture: "joia" (polegar para cima) ou "highfive" (braço erguido) ou "canta" (microfone na boca) ou "continencia" (mão na testa) ou "soco" e "guarda" (luva de boxe esticada e recolhida) ou "baixo", "viraE" e "viraD" (a cabeça, para dizer sim e não) ou "dorme" (olhos fechados), junto com stand, sit ou caminhada. Como pose também valem.
    Avatar.hand(look, dir, gesture, pose, breath) dá a posição da mão em relação ao ponto do chão, em pixels do sprite.
    breath: 0, 1 ou 2, respiração em "stand" e "sit"; use Avatar.breathe(ms, seed), seed de 0 a 1 para cada pessoa.
    pose "lie": dormindo, sem óculos nem chapéu, com a cabeça para cima e à direita na tela, como as camas da casa. (x, y) = meio
@@ -311,7 +311,7 @@
     }
     const eye = (x, lens) => {
       if (sign === 'abraco' && !lens) { const c = front ? (x < 12 ? 8 : 15) : 15; px(c, 13, INK); px(c - 1, 14, INK); px(c + 1, 14, INK); return; } // happy closed eyes
-      if (pose === 'lie' || sign === 'beijo' || sign === 'abraco') { const w = baby ? 3 : 2; R(14, x, x + w - 1, INK); px(x < 12 ? x - 1 : x + w, 13, dk(S, .4)); return; } // asleep: closed lids
+      if (pose === 'lie' || sign === 'beijo' || sign === 'abraco' || sign === 'dorme' && !lens) { const w = baby ? 3 : 2; R(14, x, x + w - 1, INK); px(x < 12 ? x - 1 : x + w, 13, dk(S, .4)); return; } // asleep: closed lids
       const almond = L.eyes === 'asiatico', w = baby && !lens ? 3 : 2, right = x > 12; // which way the outer corner points
       (almond ? ALMOND : EYE)[lens && baby ? 'pequena' : L.age].forEach((row, j) => [...row].forEach((c, i) => {
         if (c === '.' || lens && (c === 'l' || j > 2 || almond && !i)) return;
@@ -788,7 +788,7 @@
   }
 
   // The straight directions fall back to a diagonal drawing where the body is not standing: sitting, and babies
-  const DIAG = { e: 'se', w: 'sw', s: 'se', n: 'ne' }, SIGNS = ['joia', 'highfive', 'canta', 'continencia', 'soco', 'guarda', 'baixo', 'viraE', 'viraD', 'maoA', 'maoF', 'maoB', 'cotovelo', 'cobre', ...Object.keys(ARMS)];
+  const DIAG = { e: 'se', w: 'sw', s: 'se', n: 'ne' }, SIGNS = ['joia', 'highfive', 'canta', 'continencia', 'soco', 'guarda', 'baixo', 'viraE', 'viraD', 'maoA', 'maoF', 'maoB', 'cotovelo', 'cobre', 'dorme', ...Object.keys(ARMS)];
   function sprite(look, dir, pose, carry, gesture, breath, cover) {
     const L = clean(look);
     if (pose === 'lie') {

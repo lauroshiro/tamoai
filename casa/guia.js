@@ -13,6 +13,7 @@ const Guia = (() => {
     ['(diz|dizer|fazer|falar) (sim|nao)|balanc\\w* a cabeca|assent', 'Y diz sim com a cabeça e N diz não.'],
     ['cumpriment\\w*|saudar|abrac\\w*|beij\\w*|adoleta|aperto de mao|cafune', 'Chegue pertinho de alguém e aperte B, ou toque em Saudar. O cumprimento muda com a dupla: crianças brincam de adoleta, homens dão um aperto firme, avós fazem cafuné. A família se abraça!'],
     ['conversa\\w*|digita\\w*|chat|mensage\\w*|falar com|escrev\\w*', 'Aperte Enter para digitar e Enter de novo para fechar. O botão Conversa mostra o histórico. Para falar com um morador, clique nele e escolha Conversar.'],
+    ['afk|ausente|dormir|dormindo|cochil\\w*|zzz|volto ja', 'Vai sair um pouquinho? Aperte Enter, escreva /afk e mande. O seu personagem dorme e todo mundo vê o AFK no seu nome. Para acordar, mande /afk de novo ou ande.'],
     ['microfone|voz|audio', 'Toque em Microfone para falar. Só ouve quem está perto, no mesmo ambiente.'],
     ['som|musica|trilha|toca.?discos|vitrola|volume', 'O botão Trilha, no alto da tela, troca a música. Na opção Do lugar, cada ambiente toca a própria música, feita para o jogo. Na casa, o toca-discos toca para todos que estão perto.'],
     ['silenci\\w*|bloque\\w*|incomod\\w*|filtro|palavr\\w*', 'Toque na placa tamoAI para ver quem está online: lá dá para silenciar alguém. O filtro que esconde links e palavrões fica em Opções.'],
