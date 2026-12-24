@@ -5,7 +5,7 @@
    Caminhada: pose = Avatar.walkPose(d, look), com d = distância andada na tela em pixels do sprite. Há um desenho por
    pixel andado, então o pé apoiado fica parado no chão. Avatar.stride(look) é a distância de um ciclo (dois passos);
    Avatar.STRIDE é a do adulto. "w0" a "w7" ainda funcionam, com menos quadros.
-   gesture: "joia" (polegar para cima) ou "highfive" (braço erguido) ou "canta" (microfone na boca), junto com stand, sit ou caminhada. Como pose também valem.
+   gesture: "joia" (polegar para cima) ou "highfive" (braço erguido) ou "canta" (microfone na boca) ou "continencia" (mão na testa) ou "soco" e "guarda" (luva de boxe esticada e recolhida) ou "baixo", "viraE" e "viraD" (a cabeça, para dizer sim e não), junto com stand, sit ou caminhada. Como pose também valem.
    Avatar.hand(look, dir, gesture, pose, breath) dá a posição da mão em relação ao ponto do chão, em pixels do sprite.
    breath: 0, 1 ou 2, respiração em "stand" e "sit"; use Avatar.breathe(ms, seed), seed de 0 a 1 para cada pessoa.
    pose "lie": dormindo, sem óculos nem chapéu, com a cabeça para cima e à direita na tela, como as camas da casa. (x, y) = meio
@@ -34,6 +34,7 @@
   // Order matters only for the editor; ids are what gets saved
   const SIZES = [['S', 'S'], ['M', 'M'], ['L', 'L'], ['XL', 'XL']];
   const PARTS = {
+    genero: [['nada', 'Neutro'], ['ele', 'Ele'], ['ela', 'Ela']], // changes the height a little and the greeting two people do
     age: [['bebe', 'Bebê de colo'], ['pequena', 'Criança pequena'], ['crianca', 'Criança'], ['adolescente', 'Adolescente'], ['adulto', 'Adulto'], ['velho', 'Velho']],
     height: SIZES, weight: SIZES, build: [['regular', 'Regular'], ['forte', 'Forte']],
     hair: [['curto', 'Curto'], ['topete', 'Topete'], ['chanel', 'Chanel'], ['longo', 'Longo'], ['rabo', 'Rabo de cavalo'], ['coque', 'Coque'], ['black', 'Black power'], ['moicano', 'Moicano'], ['espetado', 'Espetado'], ['delado', 'De lado'], ['ondulado', 'Ondulado'], ['preso', 'Preso atrás'], ['medio', 'Médio'], ['franja', 'Franja longa'], ['textura', 'Texturizado'], ['chiquinhas', 'Chiquinhas'], ['mechas', 'Ondulado com mechas'], ['cachos', 'Cachinhos'], ['raspado', 'Raspado'], ['careca', 'Careca']],
@@ -46,7 +47,7 @@
   };
   PARTS.eyes = [['padrao', 'Padrão'], ['asiatico', 'Asiático']];
   const COLORS = { skin: SKIN, hairColor: HAIRC, topColor: CLOTH, bottomColor: CLOTH, shoes: CLOTH, headColor: CLOTH, glassesColor: FRAME, eyeColor: EYES, beardColor: ['igual', ...HAIRC] }; // 'igual' follows the hair color
-  const BASE = { v: 1, name: '', age: 'adulto', height: 'M', weight: 'M', build: 'regular', skin: SKIN[1], hair: 'curto', hairColor: HAIRC[1], top: 'camiseta', topColor: CLOTH[7], bottom: 'calca', bottomColor: CLOTH[1], shoes: CLOTH[0], face: 'nada', glassesColor: FRAME[0], eyeColor: INK, eyes: 'padrao', beard: 'nada', beardColor: 'igual', shoe: 'classico', head: 'nada', headColor: CLOTH[3] };
+  const BASE = { v: 1, name: '', genero: 'nada', age: 'adulto', height: 'M', weight: 'M', build: 'regular', skin: SKIN[1], hair: 'curto', hairColor: HAIRC[1], top: 'camiseta', topColor: CLOTH[7], bottom: 'calca', bottomColor: CLOTH[1], shoes: CLOTH[0], face: 'nada', glassesColor: FRAME[0], eyeColor: INK, eyes: 'padrao', beard: 'nada', beardColor: 'igual', shoe: 'classico', head: 'nada', headColor: CLOTH[3] };
 
   // the newest pieces, shown first at the clothes shop
   const NOVAS = { top: ['coracao', 'estrela', 'capivara', 'florida', 'flanela', 'blazer', 'natal'], bottom: ['cargo', 'pijama'], shoe: ['luzinha', 'patins', 'galocha', 'pantufa', 'sapatilha'], face: ['coracao', 'gatinho'], head: ['natal', 'cartola', 'coelho', 'chef', 'capivara', 'marinheiro'] };
@@ -58,6 +59,8 @@
   // age: [leg rows, torso rows, body columns]
   const AGE = { pequena: [-3, -3, -2], crianca: [-2, -1, -2], adolescente: [-1, 0, -1], adulto: [0, 0, 0], velho: [0, 0, 0] };
   const TALL = { S: [-1, -1], M: [0, 0], L: [1, 1], XL: [3, 2] }, TALLK = { S: [0, -1], M: [0, 0], L: [1, 0], XL: [1, 1] };
+  // From the teenage years on, a man of a size is a little taller than a woman of the same size
+  const tallOf = L => { const kid = YOUNG.includes(L.age), [l, t] = (kid ? TALLK : TALL)[L.height], top = !kid && L.height === 'XL'; return [['adolescente', 'adulto', 'velho'].includes(L.age) ? l + (L.genero === 'ele' && !top ? 1 : L.genero === 'ela' && top ? -1 : 0) : l, t]; };
   const WIDE = { S: -2, M: 0, L: 2, XL: 4 }, WIDEK = { S: -1, M: 0, L: 2, XL: 3 };
   function lines(from, to, n, cut, add) {
     const drop = n < 0 ? cut.slice(0, -n) : [], r = [];
@@ -130,7 +133,9 @@
 
   // Arms for dancing: [arm on the left of the screen, arm on the right]
   const UPARM = [[0, 0], [3, -3], [3, -10]], OUTARM = [[0, 0], [3, 1], [6, 0]], DISCO = [[0, 0], [3, -3], [6, -9]], HIP = [[0, 0], [3, 3], [0, 5]], CHOP = [[0, 0], [4, 1], [4, -4]], DROP = [[0, 0], [4, 1], [4, 6]], CLAP = [[0, 0], [2, -7], [-3, -13]], CHEST = [[0, 0], [2, 3], [-2, 3]], LOW = [[0, 0], [3, 4], [5, 6]];
-  const ARMS = { alto: [UPARM, UPARM], lados: [OUTARM, OUTARM], aponta: [HIP, DISCO], apontaE: [DISCO, HIP], ladoD: [CHEST, OUTARM], ladoE: [OUTARM, CHEST], peito: [CHEST, CHEST], roboA: [CHOP, DROP], roboB: [DROP, CHOP], roboC: [DROP, DROP], palmas: [CLAP, CLAP], onda: [LOW, UPARM], ondaE: [UPARM, LOW] };
+  const ARMS = { alto: [UPARM, UPARM], lados: [OUTARM, OUTARM], aponta: [HIP, DISCO], apontaE: [DISCO, HIP], ladoD: [CHEST, OUTARM], ladoE: [OUTARM, CHEST], peito: [CHEST, CHEST], roboA: [CHOP, DROP], roboB: [DROP, CHOP], roboC: [DROP, DROP], palmas: [CLAP, CLAP], timidoE: [HIP, LOW], timidoD: [LOW, HIP], onda: [LOW, UPARM], ondaE: [UPARM, LOW] };
+  const colOf = (u, c) => [c, c + 1, c - 1, c + 2, c - 2].map(q => u.indexOf(q)).find(i => i >= 0) ?? 0; // children lose some columns
+  const REACH = { maoA: [[0, 0], [4, -3], [8, -7]], maoF: [[0, 0], [4, 3], [9, 2]], maoB: [[0, 0], [4, 4], [8, 6]], cotovelo: [[0, 0], [7, 1], [3, 4]] };
   let CHIN = 0, BODY = null; // where the last drawing put the head, the shoulders and the near arm
   let hand = null; // where the last gesture put the hand, relative to the anchor
   function build(L, view, pose, K, sign, breath = 0) {
@@ -155,7 +160,7 @@
     const still = { f: 0, up: 0, knee: 0, tilt: 0 }, near = wk ? step(ph) : still, far0 = wk ? step(ph + .5) : still;
     const lean = dash ? 1 : 0, drop = dash || wk && Math.abs(near.f) > .55 ? 1 : 0;         // body sinks when the legs are apart
     const baby = L.age === 'bebe', old = L.age === 'velho', kid = YOUNG.includes(L.age);
-    const [al, at, ac] = AGE[L.age] || [0, 0, 0], [hl, ht] = (kid ? TALLK : TALL)[L.height];
+    const [al, at, ac] = AGE[L.age] || [0, 0, 0], [hl, ht] = tallOf(L);
     const N = 5 + al + hl, reach = reachOf(N) + lean;  // trouser rows and stride
     const S = L.skin, Sd = dk(S, .2), T = L.topColor, Td = dk(T, .22), Tm = dk(T, .1), Tl = lt(T, .22), CR = '#fff1d8', CRd = dk(CR, .16);
     const over = L.top === 'macacao', frill = L.top === 'babado', dress = L.top === 'vestido' || frill, B = over || dress ? T : L.bottomColor, Bd = dk(B, .2), F = L.shoes, Fd = dk(F, .22);
@@ -511,7 +516,7 @@
     // Breathing: the shoulders go up first, then the head follows. Hips and feet stay
     if (breath) rows.splice(rows.indexOf(baby ? 30 : 21 + d) < 0 ? 2 : rows.indexOf(baby ? 30 : 21 + d), 0, baby ? 30 : 21 + d);
     const yl = bottom - legs.length + 1, y0 = yl - rows.length + (baby ? 0 : drop);
-    const hx = AX - 12 + (old ? 1 : 0) + (baby ? wk ? 4 : 0 : lean * 3), hy = y0 - 18 + (breath === 1 ? 1 : 0) + (old ? 1 : 0) + (baby ? wk ? 4 : 1 : 0);
+    const hx = AX - 12 + (old ? 1 : 0) + (baby ? wk ? 4 : 0 : lean * 3) + (sign === 'viraE' ? -2 : sign === 'viraD' ? 2 : 0), hy = y0 - 18 + (sign === 'baixo' ? 2 : 0) + (breath === 1 ? 1 : 0) + (old ? 1 : 0) + (baby ? wk ? 4 : 1 : 0);
     const put = (x, y, c) => { if (c && x >= 0 && y >= 0 && x < W && y < H) out[y * W + x] = c; };
     CHIN = 17 + hy; // last row of the head
     const headLayer = q => { for (let j = 0; j < GH; j++) for (let i = 0; i < GW; i++) put(i + hx, j + hy, q[j * GW + i]); };
@@ -575,10 +580,46 @@
     if ((sign === 'joia' || sign === 'highfive') && !baby) gesture();
     if (ARMS[sign] && !baby) danceArms();
     if (sign === 'canta' && !baby) singArm();
+    if (['continencia', 'soco', 'guarda'].includes(sign) && !baby) bravoArm();
+    if (REACH[sign] && !baby) reachArm();
+    if (sign === 'cobre' && !baby) for (const a of [front ? 6 : 10, front ? 13 : 15]) for (let j = 0; j < 4; j++) for (let i = 0; i < 5; i++) put(hx + a + i, hy + 9 + j, i === 4 || j === 3 ? Sd : S);
+    if (/^timido/.test(sign) && !baby) for (const a of [6, 7, 16, 17]) put(hx + a, hy + 13, '#f08a8a');
+
+    // One arm stretched towards the other person: high, at the chest or low; or only the elbow
+    function reachArm() {
+      const u = nUpper ? upper : cols, sx = AX - u.indexOf(12) + colOf(u, side ? 13 : 15), q = new Map(), pts = REACH[sign].map(([a, b]) => [Math.min(W - 4, sx + Math.round(a * (kid ? .8 : 1))), y0 + 1 + Math.round(b * (kid ? .8 : 1))]);
+      const shirt = ['macacao', 'babado'].includes(L.top) ? CR : L.topColor, bare = ['regata', 'babado'].includes(L.top), long = LONG.includes(L.top), line = [];
+      for (let j = 0; j + 1 < pts.length; j++) { const [a, b] = pts[j], [c, d] = pts[j + 1], n = Math.max(1, Math.abs(c - a), Math.abs(d - b)); for (let t = j ? 1 : 0; t <= n; t++) line.push([Math.round(a + (c - a) * t / n), Math.round(b + (d - b) * t / n)]); }
+      line.forEach(([a, b], t) => { const c = t >= line.length - 2 || bare || !long && t > 2 ? S : dk(shirt, .1); for (const [v, w] of [[0, 0], [1, 0], [0, 1], [1, 1]]) q.set((a + v) + ',' + (b + w), v && w ? dk(c, .12) : c); });
+      const cells = [...q].map(([z, c]) => [...z.split(',').map(Number), c]);
+      for (const [a, b] of cells) for (const [i, j] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (!q.has((a + i) + ',' + (b + j)) && !(b >= y0 + 1 && b < y0 + 3 && a + i < sx)) put(a + i, b + j, INK);
+      for (const [a, b, c] of cells) put(a, b, c);
+      const far = Math.max(...pts.map(p => p[0])), at = pts.find(p => p[0] === far); hand = [far + 2 - AX, at[1] + 1 - AY];
+    }
+
+    // The salute (flat hand at the brow, elbow out) and the boxing glove, thrown forward or kept by the chin
+    function bravoArm() {
+      const u = nUpper ? upper : cols, sx = AX - u.indexOf(12) + colOf(u, side ? 13 : 16), q = new Map(), salute = sign === 'continencia', out1 = sign === 'soco';
+      const shirt = ['macacao', 'babado'].includes(L.top) ? CR : L.topColor, bare = ['regata', 'babado'].includes(L.top), near = bare ? S : dk(shirt, .1), low = LONG.includes(L.top) ? near : S;
+      const one = (x, y, c) => q.set(x + ',' + y, c), dot = (x, y, c) => { for (const [v, w] of [[0, 0], [1, 0], [0, 1], [1, 1]]) one(x + v, y + w, v && w ? dk(c, .12) : c); };
+      const seg = (a, b, c, d, k) => { const n = Math.max(1, Math.abs(c - a), Math.abs(d - b)); for (let t = 0; t <= n; t++) dot(Math.round(a + (c - a) * t / n), Math.round(b + (d - b) * t / n), k); };
+      if (salute) {
+        const bx = hx + (side ? 15 : rear ? 18 : 17), by = hy + 7, ex = Math.min(W - 4, Math.max(sx + 4, bx + 5)), ey = y0 - 1;
+        seg(sx, y0 + 1, ex, ey, near); seg(ex, ey, bx + 3, by + 3, low); for (let i = 0; i < 5; i++) { one(bx + i, by + (i >> 1), S); one(bx + i, by + 1 + (i >> 1), S); one(bx + i, by + 2 + (i >> 1), Sd); }
+      } else {
+        const gx = out1 ? front ? sx - 3 : rear ? sx + 1 : Math.min(W - 8, sx + (side ? 9 : 8)) : side ? sx + 3 : sx, gy = y0 + (out1 ? front ? 3 : rear ? -5 : back ? -2 : 1 : -1), w = out1 && front ? 8 : 6, h = w - (w > 6 ? 1 : 0);
+        seg(sx, y0 + 1, out1 ? sx + Math.sign(gx - sx) * 3 : sx + 1, y0 + (out1 ? 1 : 3), near); seg(out1 ? sx + Math.sign(gx - sx) * 3 : sx + 1, y0 + (out1 ? 1 : 3), gx + 1, gy + 2, low);
+        for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) if (!((i === 0 || i === w - 1) && (j === 0 || j === h - 1))) one(gx + i, gy + j, j === h - 1 || i === w - 1 ? '#9e2a24' : j === 1 && i > 0 && i < 3 ? '#ff8a7a' : '#d8362f');
+        if (!front) for (let j = 1; j < h - 1; j++) one(gx - 1, gy + j, '#fffaf0');
+      }
+      const cells = [...q].map(([z, c]) => [...z.split(',').map(Number), c]);
+      for (const [a, b] of cells) for (const [i, j] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (!q.has((a + i) + ',' + (b + j)) && !(b >= y0 + 1 && b < y0 + 3 && a + i < sx)) put(a + i, b + j, INK);
+      for (const [a, b, c] of cells) put(a, b, c);
+    }
 
     // Singing: the raised hand holds a microphone near the mouth. From behind only the elbow shows
     function singArm() {
-      const u = nUpper ? upper : cols, sx = AX - u.indexOf(12) + u.indexOf(side ? 13 : 16), mx = hx + (side ? 19 : front ? 13 : 15), my = CHIN + 1, q = new Map();
+      const u = nUpper ? upper : cols, sx = AX - u.indexOf(12) + colOf(u, side ? 13 : 16), mx = hx + (side ? 19 : front ? 13 : 15), my = CHIN + 1, q = new Map();
       const shirt = ['macacao', 'babado'].includes(L.top) ? CR : L.topColor, long = LONG.includes(L.top), bare = ['regata', 'babado'].includes(L.top), near = bare ? S : dk(shirt, .1), low = long ? near : S;
       const dot = (x, y, c) => { for (const [v, w] of [[0, 0], [1, 0], [0, 1], [1, 1]]) q.set((x + v) + ',' + (y + w), v && w ? dk(c, .12) : c); };
       const ex = Math.max(sx + 2, mx + 1), ey = y0 + 4, seg = (a, b, c, d, k) => { const n = Math.max(1, Math.abs(c - a), Math.abs(d - b)); for (let t = 0; t <= n; t++) dot(Math.round(a + (c - a) * t / n), Math.round(b + (d - b) * t / n), k); };
@@ -603,7 +644,7 @@
 
     // Leading arm raised in front of the body, drawn last so hair and hats never hide the hand
     function gesture() {
-      const u = nUpper ? upper : cols, x = Math.min(W - 10, AX - u.indexOf(12) + u.indexOf(side ? 14 : 16) + (side ? 0 : u.filter(c => c === 16 || c === 17).length > 2 ? 1 : 0)), q = new Map();
+      const u = nUpper ? upper : cols, x = Math.min(W - 10, AX - u.indexOf(12) + colOf(u, side ? 14 : 16) + (side ? 0 : u.filter(c => c === 16 || c === 17).length > 2 ? 1 : 0)), q = new Map();
       const p = (a, b, w, h, c) => { for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) q.set((x + a + i) + ',' + (y0 + b + j), c); };
       const shirt = ['macacao', 'babado'].includes(L.top) ? CR : L.topColor, long = LONG.includes(L.top);
       const near = ['regata', 'babado'].includes(L.top) ? S : dk(shirt, .1), low = long ? near : S, lowd = dk(low, .14);
@@ -747,7 +788,7 @@
   }
 
   // The straight directions fall back to a diagonal drawing where the body is not standing: sitting, and babies
-  const DIAG = { e: 'se', w: 'sw', s: 'se', n: 'ne' }, SIGNS = ['joia', 'highfive', 'canta', ...Object.keys(ARMS)];
+  const DIAG = { e: 'se', w: 'sw', s: 'se', n: 'ne' }, SIGNS = ['joia', 'highfive', 'canta', 'continencia', 'soco', 'guarda', 'baixo', 'viraE', 'viraD', 'maoA', 'maoF', 'maoB', 'cotovelo', 'cobre', ...Object.keys(ARMS)];
   function sprite(look, dir, pose, carry, gesture, breath, cover) {
     const L = clean(look);
     if (pose === 'lie') {
@@ -798,14 +839,14 @@
   const STRIDE = 24, FRAMES = 240, reachOf = n => n < 4 ? 4 : n < 5 ? 5 : 6;
   function stride(look) {
     const L = clean(look); if (L.age === 'bebe') return 16;
-    return 4 * reachOf(5 + AGE[L.age][0] + (YOUNG.includes(L.age) ? TALLK : TALL)[L.height][0]);
+    return 4 * reachOf(5 + AGE[L.age][0] + tallOf(L)[0]);
   }
   // One drawing per pixel walked: the planted foot moves back exactly as much as the body moves forward
   const walkPose = (d, look) => { const s = look ? stride(look) : STRIDE; return 'p' + (Math.floor(d) % s + s) % s * FRAMES / s; };
   // 0, 1 or 2 for the breath option, from a clock in milliseconds. seed keeps people out of step with each other
   const breathe = (ms, seed = 0) => [0, 0, 0, 1, 2, 2, 2, 1][Math.floor((ms / 3600 + seed) % 1 * 8)];
   function handAt(look, dir, pose = 'highfive', body = 'stand', breath = 0) {
-    const L = clean(look); if (L.age === 'bebe' || !['joia', 'highfive'].includes(pose)) return null;
+    const L = clean(look); if (L.age === 'bebe' || !['joia', 'highfive', ...Object.keys(REACH)].includes(pose)) return null;
     dir = DIRS.includes(dir) ? dir : 'se'; if (/^w[0-7]$/.test(body)) body = 'p' + body[1] * FRAMES / 8;
     if (body[0] === 'p' || body[0] === 'd') breath = 0;
     if (body === 'sit' && DIAG[dir]) dir = DIAG[dir];

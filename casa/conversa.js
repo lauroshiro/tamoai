@@ -17,7 +17,7 @@
    A lista pode ficar escondida; o botão "limpar" só aparece para quem pode editar o artefato. */
 const Conversa = (() => {
   const GUARDA = 300, COLECAO = 'conversa', ID = /^[\w.~-]{1,80}$/;
-  const cortar = (v, n) => Array.from(typeof v === 'string' ? v : '').slice(0, n).join('');
+  const cortar = (v, n) => Array.from(typeof v === 'string' ? v.replace(/[\u0000-\u001f\u007f-\u009f\u061c\u200b\u200e\u200f\u2028-\u202e\u2060-\u206f\ufeff]/g, ' ') : '').slice(0, n).join('');
   const hora = t => { const d = new Date(t), h = d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }); return d.toDateString() === new Date().toDateString() ? h : d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }) + ' ' + h; };
 
   // De todas as páginas abertas que podem gravar, grava a de menor peer. Todas chegam à mesma resposta.
@@ -29,7 +29,7 @@ const Conversa = (() => {
     lista.setAttribute('aria-live', 'off'); setTimeout(() => lista.setAttribute('aria-live', 'polite'), 6000);
 
     function por(id, t, nome, texto) {
-      if (linhas.has(id)) return;
+      if (linhas.has(id) || api.calado?.(id.slice(0, id.lastIndexOf('-')))) return; nome = Segura.texto(nome, api.filtro); if (nome) texto = Segura.texto(texto, api.filtro);
       const li = document.createElement('li'), h = document.createElement('time'); h.textContent = hora(t); li.append(h);
       if (nome) { const b = document.createElement('b'); b.textContent = nome + (minhas.has(id) ? ' (você)' : '') + ': '; li.append(b); }
       li.append(texto); linhas.set(id, { t, li });
@@ -64,7 +64,7 @@ const Conversa = (() => {
     }
 
     const api = {
-      aoMudar: null,
+      aoMudar: null, filtro: true, calado: null,
       get podeGravar() { return pode; },
       nova({ id, nome, texto, minha, gravo }) {
         if (!ID.test(id)) return; nome = cortar(nome, 40); texto = cortar(texto, 300); if (minha) minhas.add(id);

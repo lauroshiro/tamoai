@@ -6,9 +6,9 @@ const Editor = (() => {
   const A = Avatar, SK = A.COLORS.skin, HA = A.COLORS.hairColor, CL = A.COLORS.topColor, FR = A.COLORS.glassesColor, EY = A.COLORS.eyeColor;
   const m = (skin, hair, hc, top, tc, bottom, bc, shoes, o) => ({ skin: SK[skin], hair, hairColor: HA[hc], top, topColor: CL[tc], bottom, bottomColor: CL[bc], shoes: CL[shoes], ...o });
   const MODELS = [
-    ['Família 1', m(1, 'franja', 0, 'camiseta', 22, 'calca', 16, 18, { face: 'oculos', glassesColor: '#55617b', beard: 'bigodebarbicha', eyes: 'asiatico' })],
-    ['Família 2', m(1, 'mechas', 11, 'trico', 19, 'calca', 20, 0, { shoe: 'solabranca', height: 'S', weight: 'S' })],
-    ['Família 3', m(2, 'cachos', 1, 'babado', 21, 'calca', 21, 0, { age: 'pequena', shoe: 'sandalia', head: 'flor', headColor: CL[21], eyes: 'asiatico' })],
+    ['Família 1', m(1, 'franja', 0, 'camiseta', 22, 'calca', 16, 18, { face: 'oculos', glassesColor: '#55617b', beard: 'bigodebarbicha', eyes: 'asiatico', weight: 'S', genero: 'ele' })],
+    ['Família 2', m(1, 'mechas', 11, 'trico', 19, 'calca', 20, 0, { shoe: 'solabranca', height: 'S', weight: 'S', genero: 'ela' })],
+    ['Família 3', m(2, 'cachos', 1, 'babado', 21, 'calca', 21, 0, { age: 'pequena', genero: 'ela', shoe: 'sandalia', head: 'flor', headColor: CL[21], eyes: 'asiatico' })],
     ['Skate', m(2, 'curto', 1, 'moletom', 4, 'bermuda', 1, 3, { shoe: 'canoalto', age: 'adolescente', head: 'bone', headColor: CL[7] })],
     ['Café', m(4, 'coque', 0, 'macacao', 11, 'calca', 1, 0, {})],
     ['Vovô', m(1, 'curto', 6, 'social', 8, 'calca', 11, 1, { age: 'velho', weight: 'L', beard: 'bigode', face: 'redondos' })],
@@ -32,7 +32,7 @@ const Editor = (() => {
     [EY, ['Preto', 'Castanho', 'Mel', 'Verde', 'Azul', 'Cinza', 'Violeta']]]);
   const colorName = (k, v) => { for (const [list, names] of NAMES) if ((k === 'glassesColor') === (list === FR) && (k === 'eyeColor') === (list === EY) && list.includes(v)) return names[list.indexOf(v)]; return v; };
   // [title, shape key, color key, jump label, layout]
-  const GROUPS = [['Idade', 'age', null, 'Corpo', 'age'], ['Altura', 'height', null, , 'seg'], ['Peso', 'weight', null, , 'seg'], ['Porte', 'build', null, , 'seg'], ['Pele', null, 'skin'], ['Cabelo', 'hair', 'hairColor', 'Cabelo'], ['Olhos', 'eyes', 'eyeColor', 'Rosto'], ['Óculos', 'face', 'glassesColor'], ['Barba e bigode', 'beard', 'beardColor'], ['Parte de cima', 'top', 'topColor', 'Roupa'], ['Parte de baixo', 'bottom', 'bottomColor'], ['Tênis e calçados', 'shoe', 'shoes'], ['Cabeça', 'head', 'headColor', 'Cabeça']];
+  const GROUPS = [['Idade', 'age', null, 'Corpo', 'age'], ['Gênero', 'genero', null, , 'seg'], ['Altura', 'height', null, , 'seg'], ['Peso', 'weight', null, , 'seg'], ['Porte', 'build', null, , 'seg'], ['Pele', null, 'skin'], ['Cabelo', 'hair', 'hairColor', 'Cabelo'], ['Olhos', 'eyes', 'eyeColor', 'Rosto'], ['Óculos', 'face', 'glassesColor'], ['Barba e bigode', 'beard', 'beardColor'], ['Parte de cima', 'top', 'topColor', 'Roupa'], ['Parte de baixo', 'bottom', 'bottomColor'], ['Tênis e calçados', 'shoe', 'shoes'], ['Cabeça', 'head', 'headColor', 'Cabeça']];
   // Crops of the 32x48 sprite of an average adult: x, y, w, h
   const CROP = { eyes: [4, 17, 24, 18], hair: [4, 14, 24, 20], face: [4, 17, 24, 18], beard: [4, 18, 24, 19], head: [4, 14, 24, 20], top: [4, 31, 24, 17], bottom: [4, 36, 24, 12], shoe: [9, 34, 14, 14] };
   const ONE = ['macacao', 'vestido', 'babado'], VIEWS = [['se', 'frente direita'], ['s', 'frente'], ['sw', 'frente esquerda'], ['w', 'esquerda'], ['nw', 'costas esquerda'], ['n', 'costas'], ['ne', 'costas direita'], ['e', 'direita']];
@@ -40,8 +40,8 @@ const Editor = (() => {
   // exactly follows the model; anything the person edited stays as it is
   function atual(raw) {
     const L = A.clean(raw); if (!raw) return L; const [fam1, fam2, fam3] = MODELS.map(q => q[1]), old = raw.eyeColor === undefined;
-    const hit = [[{ ...fam1, eyes: 'padrao' }, fam1], [{ ...fam3, eyes: 'padrao' }, fam3], old && [{ ...fam1, eyes: 'padrao', top: 'jaqueta', topColor: CL[18], shoes: CL[1] }, fam1], old && [{ ...fam2, height: 'M', weight: 'M' }, fam2]].find(q => q && same(L, A.clean(q[0])));
-    return hit ? A.clean({ ...hit[1], name: L.name }) : L;
+    const M = { ...fam1, weight: 'M' }, hit = [[M, fam1], [fam2, fam2], [fam3, fam3], [{ ...M, eyes: 'padrao' }, fam1], [{ ...fam3, eyes: 'padrao' }, fam3], old && [{ ...M, eyes: 'padrao', top: 'jaqueta', topColor: CL[18], shoes: CL[1] }, fam1], old && [{ ...fam2, height: 'M', weight: 'M' }, fam2]].find(q => q && same(L, A.clean({ ...q[0], genero: L.genero })));
+    return hit ? A.clean({ ...hit[1], name: L.name, genero: L.genero === 'nada' ? hit[1].genero : L.genero }) : L;
   }
   const same = (a, b) => JSON.stringify({ ...a, name: '' }) === JSON.stringify({ ...b, name: '' });
 
@@ -58,7 +58,7 @@ const Editor = (() => {
     jump.setAttribute('aria-label', 'Partes do personagem');
     const set = (title, ...kids) => { const f = el('fieldset'); f.append(el('legend', '', title), ...kids); opts.append(f); return f; };
     set('Modelos prontos', models);
-    const modelBtns = MODELS.map(([t, l]) => { const b = button('', ''), c = canvas(32, 48); b.append(c, t); b.onclick = () => change(l); models.append(b); return { b, c, l }; });
+    const modelBtns = MODELS.map(([t, l]) => { const b = button('', ''), c = canvas(32, 48); b.append(c, t); b.onclick = () => change({ ...l, genero: l.genero || look.genero }); models.append(b); return { b, c, l }; });
     GROUPS.forEach(([title, k, ck, go, lay]) => {
       const kids = [], id = k || ck;
       if (k) {
@@ -101,7 +101,7 @@ const Editor = (() => {
         if (k === 'hair' || k === 'beard' || k === 'eyes') t.head = 'nada'; if (k === 'beard' || k === 'eyes') t.face = 'nada'; if (k === 'bottom' && ONE.includes(t.top)) t.top = 'camiseta';
         q.imageSmoothingEnabled = false; q.drawImage(A.sprite(t, 'se', 'stand'), ...r, 0, z === 2 ? 0 : 24 - r[3] - (k === 'bottom' ? 4 : 0), r[2] * z, r[3] * z);
       });
-      modelBtns.forEach(({ b, c, l }) => { const L = A.clean(l), q = c.getContext('2d'); b.setAttribute('aria-pressed', same(L, look)); q.clearRect(0, 0, 32, 48); q.drawImage(A.sprite(L, 'se', 'stand'), 0, 0); });
+      modelBtns.forEach(({ b, c, l }) => { const L = A.clean({ ...l, genero: l.genero || look.genero }), q = c.getContext('2d'); b.setAttribute('aria-pressed', same(L, look)); q.clearRect(0, 0, 32, 48); q.drawImage(A.sprite(L, 'se', 'stand'), 0, 0); });
       const baby = look.age === 'bebe', show = (n, v) => { n.hidden = !v; };
       show(swatches.headColor, !['nada', 'oculos'].includes(look.head)); show(swatches.glassesColor, look.face !== 'nada' || look.head === 'oculos');
       show(sets.beard, !A.YOUNG.includes(look.age)); show(swatches.beardColor, look.beard !== 'nada'); show(sets.build, !baby); show(sets.bottom, !baby);
@@ -109,7 +109,7 @@ const Editor = (() => {
       sets.top.firstChild.textContent = baby ? 'Cor da roupinha' : 'Parte de cima'; undo.disabled = !past.length;
     }
     const walking = v => { clearInterval(timer); timer = v ? setInterval(() => { step++; frame(); }, 36) : 0; walk.setAttribute('aria-pressed', !!v); frame(); };
-    turn.onclick = () => { dir = (dir + 1) % 8; paint(); }; walk.onclick = () => walking(!timer); rand.onclick = () => change(sortear());
+    turn.onclick = () => { dir = (dir + 1) % 8; paint(); }; walk.onclick = () => walking(!timer); rand.onclick = () => change({ ...sortear(), genero: look.genero });
     undo.onclick = () => { if (past.length) { look = past.pop(); paint(); } }; walking(false);
     return { abrir(l) { look = A.clean(l); past = []; dir = 0; paint(); opts.scrollTop = 0; }, look: () => look, mexeu: () => past.length > 0, fechar: () => walking(false) };
   }

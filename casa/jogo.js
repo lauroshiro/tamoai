@@ -9,7 +9,7 @@
   const DONO = { ...Editor.PADRAO, name: 'jogador' };
   const DISCS = Caixa.trilhas(Trilha);
   const cvs = $('cv'), g = cvs.getContext('2d');
-  let on = {}, hora = store.get('hora', store.get('noite', false) ? 3 : 1), saved = store.get('eu', null), zoom = 0, view = { w: 0, h: 0 }, cam = null, hover = null, frame = 0;
+  let on = {}, relogio = (h = new Date().getHours()) => h < 5 || h >= 19 ? 3 : h < 11 ? 0 : h < 17 ? 1 : 2, fixa = [0, 1, 2, 3].includes(store.get('periodo', null)) ? store.get('periodo', null) : null, hora = fixa ?? relogio(), saved = store.get('eu', null), zoom = 0, view = { w: 0, h: 0 }, cam = null, hover = null, frame = 0;
   const person = o => ({ x: 24, y: 11, tx: 24, ty: 11, dir: 'nw', route: [], seat: null, done: null, cup: null, pose: '', walked: 0, seed: Math.random(), hop: 1, from: null, name: '', look: Avatar.BASE, mine: false, ...o });
   const me = person({ mine: true, id: 'eu', name: saved?.name || '', look: saved ? Editor.atual(saved.look) : randomLook() }), folk = new Map([['eu', me]]);
 
@@ -74,7 +74,7 @@
   const same = (a, b) => !!a && a.x === b.x && a.y === b.y, taken = s => npcs.some(p => same(p.seat, s)) || [...folk.values()].some(p => !p.mine && (same(p.seat, s) || same(p.sitting, s))), crowded = (x, y) => [...folk.values()].some(p => !p.mine && p.goal && p.goal[0] === x && p.goal[1] === y);
   const swings = Casa.ITEMS.filter(i => i.swing), swingOf = s => { for (const i of swings) { const k = i.seats.indexOf(s); if (k >= 0) return [i, k]; } return null; };
   const THRONES = new Set(Casa.ITEMS.filter(i => i.label === 'Vaso').flatMap(i => i.seats));
-  const VERSAO = '0.99'; // goes up with every update of the game
+  const VERSAO = '1.1.1'; // goes up with every update of the game
   let mark = null, climbing = false, cover = false;
   // A new order in mid step finishes the step first, so nobody slides back to the last tile
   const heading = p => p.route.length && !p.seat ? [Math.sign(p.route[0][0] - p.x), Math.sign(p.route[0][1] - p.y)] : [0, 0];
@@ -115,7 +115,7 @@
   function options(it, p) {
     if (it === dogItem) return dogOptions();
     if (it.id === 'casinha') return [['Chamar a Lani para dormir', () => go(it.use, () => { me.dir = 'nw'; sendDog(2, 4, 'lie', 40000); say('Boa noite, Lani Catarina.'); })]];
-    if (it.who) return npcOptions(it.who); if (it.id === 'hora') return HORAS.map((h, i) => [h.nome, () => setHora(i), i === hora]);
+    if (it.who) return npcOptions(it.who); if (it.id === 'hora') return [['Automático (relógio)', () => setHora(null), fixa === null], ...HORAS.map((h, i) => [h.nome, () => setHora(i), i === fixa])];
     const mine = J.opcoes(it, p); if (mine) return mine;
     if (it.sleep) { const open = l => { const f = l.filter(s => !taken(s)); return f.length ? f : l; }; return [['Deitar', () => sit(nearest(open(it.lie), p || me), () => say('Zzz…', 5000))], ['Sentar na cama', () => sit(nearest(open(it.seats), p || me))]]; }
     if (it.seats && it.board) return [['Jogar damas', () => playBoard(it.seats[0])], ['Sentar', () => sit(it.seats[0])]];
@@ -210,13 +210,13 @@
   const listeners = () => [...folk.values()].filter(p => !p.mine && (gap(p) < Voz.ALCANCE || isle(me) > 3 && isle(p) === isle(me) && lugar()?.palco?.(me.x % UP, me.y, me))).length;
   const voz = Voz.criar({
     ouvintes: listeners,
-    fonte: id => { const p = folk.get(id); return p && !p.mine ? { ganho: Voz.volume(gap(p)), lado: ((p.x - p.y) - (me.x - me.y)) / 8 } : null; },
+    fonte: id => { const p = folk.get(id); return p && !p.mine && !p.mudo ? { ganho: Voz.volume(gap(p)), lado: ((p.x - p.y) - (me.x - me.y)) / 8 } : null; },
     aviso: c => {
       if (c === 'sem-acesso') say('Seu acesso a este artefato só permite ouvir. Para falar, peça acesso de Colaborador.', 7000);
       if (c === 'canal' && voz.ligado) say('A voz deste cômodo não conectou. O resto continua funcionando.', 6000);
       micPaint(); share();
     },
-    falando: id => { const p = id === null ? me : folk.get(id); if (!p) return; p.talkT = performance.now() + 450; if (id !== null && gap(p) < Voz.ALCANCE) heardAt = performance.now(); }
+    falando: id => { const p = id === null ? me : folk.get(id); if (!p || p.mudo) return; p.talkT = performance.now() + 450; if (id !== null && gap(p) < Voz.ALCANCE) heardAt = performance.now(); }
   });
   const wake = () => voz.acordar();
   // browsers only release sound after a gesture; any one will do
@@ -272,10 +272,11 @@
     { const e = Object.hasOwn(o, 'lani') && o.lani; if (Array.isArray(e) && Array.isArray(e[0]) && Number.isFinite(e[1]) && e[1] <= Date.now() + 60000 && e[1] > (world.lani?.[1] || 0)) { const [x, y, m, b, r] = e[0]; if (Number.isInteger(x) && Number.isInteger(y) && (Casa.free(x, y) || distant(x)) && MOODS.includes(m) && Number.isFinite(b) && [0, 1, 2, 3].includes(r)) { const first = !world.lani; world.lani = [[x, y, m, Math.min(b, Date.now() + 60000), r], e[1]]; if (tagUntil && Math.hypot(x - me.x, y - me.y) > 3) tagUntil = 0; /* somebody else called her last */ moveDog(first); changed = true; } } }
     if (disc.receber(q.k)) { discLight(); changed = true; } if (changed) { bakeDark(); share(); }
   }
+  const myPace = Segura.ritmo(6, 1e4);
   function hearChat(p, m) {
     const list = (Array.isArray(m) ? m : []).filter(o => o && Number.isInteger(o.i) && typeof o.s === 'string').slice(-3);
     if (p.heard === undefined) p.heard = Math.max(0, ...list.filter(o => !(Math.abs(Date.now() - o.t) < 5000)).map(o => o.i));
-    list.forEach(o => { if (o.i > p.heard) { p.heard = o.i; const s = text(o.s, 160); if (s) talk(p, s, o.i, !p.last?.w && Conversa.eleita(live.peers())); } });
+    list.forEach(o => { if (o.i > p.heard) { p.heard = o.i; const s = text(o.s, 160); if (s && (p.falas ||= Segura.ritmo(6, 1e4))()) talk(p, s, o.i, !p.last?.w && Conversa.eleita(live.peers())); } });
   }
   const distant = x => { const n = Casa.isle(x); return n > 3 && !!Lugares.por[n] && !Casa.PLACES[n]; }; // a place that exists but was not loaded here
   // somebody walking with the arrows crosses tiles corner to corner
@@ -290,23 +291,29 @@
     if (!r) { p.route = []; p.seat = null; p.x = x; p.y = y; return land(); }
     p.route = [a, ...r]; p.seat = null; p.done = land;
   }
-  function leave(id) { const p = folk.get(id); if (p && !p.mine) { if (isle(p) === isle(me)) lugar()?.recebe?.(J, { id: p.id, nome: p.name, look: p.look, dados: null, saiu: true }); voz.saiu(id); p.el.remove(); folk.delete(id); } }
+  function leave(id) { const p = folk.get(id); if (p && !p.mine) { try { if (isle(p) === isle(me)) lugar()?.recebe?.(J, { id: p.id, nome: p.name, look: p.look, dados: null, saiu: true }); } catch (e) { console.warn(e); } voz.saiu(id); p.el.remove(); folk.delete(id); } }
+  // nobody can pass for somebody who is already here, for a neighbour or for the game itself
+  function nameFor(v, p) {
+    const n = text(v, 40).replace(/\(.*?\)|[:<>]/g, '').replace(/\s+/g, ' ').trim(), base = Array.from(Segura.texto(n, talkLog.filtro)).slice(0, 16).join('') || 'Visitante', key = s => Chamado.limpar(s).replace(/ /g, ''), used = new Set([...folk.values()].filter(o => o !== p).map(o => key(o.name)).concat(npcs.map(o => key(o.name)), 'claude', 'sistema', 'tamoai')); used.delete('');
+    if (!used.has(key(base))) return base; const all = new Set([...folk.values()].filter(o => o !== p).map(o => o.name)); if (p?.name?.startsWith(base + ' (') && !all.has(p.name)) return p.name; let i = 2; while (all.has(`${base} (${i})`)) i++; return `${base} (${i})`;
+  }
   function onPeople(ch) {
     ch.left.forEach(o => { const p = folk.get(o.peer); if (p) { talkLog.aviso(p.name + ' saiu'); leave(o.peer); } });
     const mine = ch.peers.find(o => o.sameTab); if (mine) myPeer = mine.peer;
-    ch.peers.forEach(o => {
-      const q = o.presence; if (o.sameTab || o.kind !== 'viewer' || !q || typeof q.n !== 'string' || !Number.isInteger(q.x) || !Number.isInteger(q.y)) return;
-      let p = folk.get(o.peer); if (p && p.last === q) return; const name = text(q.n, 16) || 'Visitante';
+    ch.peers.forEach(o => { try { // one page sending nonsense must not stop the others from arriving
+      if (o.sameTab || o.kind !== 'viewer') return; let p = folk.get(o.peer); if (p && p.raw === o.presence) return;
+      const q = Segura.dados(o.presence); if (!q || typeof q.n !== 'string' || !Number.isInteger(q.x) || !Number.isInteger(q.y) || Math.abs(q.x) > 1e4 || Math.abs(q.y) > 200) return;
+      const name = nameFor(q.n, p);
       if (!p) { if (folk.size >= 60) return; p = person({ id: o.peer, name }); tag(p); folk.set(o.peer, p); talkLog.aviso(name + ' entrou'); }
-      p.last = q; p.name = name; p.nm.textContent = name; p.nm.hidden = false; p.nm.classList.toggle('mic', q.v === 1); p.look = Avatar.clean(q.l); p.cup = CUPS[q.c] || null; p.endDir = DIRS[q.d] || 'se'; p.pose = text(q.z, 24); { const t = q.u?.t; if (Array.isArray(t) && Number.isFinite(t[1]) && t[1] > (p.newsT || 0) && Math.abs(Date.now() - t[1]) < 8000) { p.newsT = t[1]; if (isle(p) === isle(me)) bubble(p, text(t[0], 80), 4500); } if (q.u && q.u.i === isle(me)) queueMicrotask(() => lugar()?.recebe?.(J, { id: p.id, nome: p.name, look: p.look, dados: q.u.d ?? null })); }
-      hearAct(p, q.a); follow(p, q.x, q.y, q.s === 1 || q.s === 2 ? q.s : 0); if (!p.route.length && !p.seat) p.dir = p.endDir; hearChat(p, q.m); hearWorld(q);
-    });
+      p.raw = o.presence; p.last = q; p.name = name; p.nm.textContent = name; p.nm.hidden = false; p.nm.classList.toggle('mic', q.v === 1); p.look = Avatar.clean(q.l); p.cup = CUPS[q.c] || null; p.endDir = DIRS[q.d] || 'se'; p.pose = text(q.z, 24); { const t = q.u?.t; if (Array.isArray(t) && Number.isFinite(t[1]) && t[1] > (p.newsT || 0) && Math.abs(Date.now() - t[1]) < 8000) { p.newsT = t[1]; if (isle(p) === isle(me)) !p.mudo && bubble(p, Segura.texto(text(t[0], 80), talkLog.filtro), 4500); } if (q.u && q.u.i === isle(me)) queueMicrotask(() => { try { lugar()?.recebe?.(J, { id: p.id, nome: p.name, look: p.look, dados: q.u.d ?? null }); } catch (e) { console.warn('dados recusados', e); } }); }
+      if (!p.mudo && (p.gestos ||= Segura.ritmo(20, 1e4))()) hearAct(p, q.a); follow(p, q.x, q.y, q.s === 1 || q.s === 2 ? q.s : 0); if (!p.route.length && !p.seat) p.dir = p.endDir; hearChat(p, q.m); if (!p.mudo && (p.mexe ||= Segura.ritmo(60, 1e4))()) hearWorld(q);
+    } catch (e) { console.warn('presença recusada', e); } });
     count();
   }
   function count() { const n = folk.size; whoIsIn(); $('gente').className = state; $('gtxt').textContent = state === 'wait' ? 'Conectando…' : state === 'off' ? 'Sem conexão ao vivo' : state === 'down' ? 'Reconectando…' : n === 1 ? '1 pessoa online' : n + ' pessoas online'; if (dlg.open && !$('p-online').hidden) peopleList(); }
-  const talkLog = Conversa.criar({ lista: $('linhas'), nota: $('notaconversa'), limpar: $('limpar') }); talkLog.aoMudar = () => share();
+  const talkLog = Conversa.criar({ lista: $('linhas'), nota: $('notaconversa'), limpar: $('limpar') }); talkLog.aoMudar = () => share(); talkLog.calado = id => !!folk.get(id)?.mudo;
   const EMOJI = /^(?:\p{Extended_Pictographic}|\p{Emoji_Modifier}|\u200d|\ufe0f|\s){1,12}$/u;
-  function talk(p, t, i, save) { bubble(p, t, 8000, EMOJI.test(t) ? 'grande' : ''); talkLog.nova({ id: (p.mine ? myPeer : p.id) + '-' + i, nome: p.name, texto: t, minha: p.mine, gravo: save }); if (!p.mine && damas.aberto && p.id === rivalId) damas.fala(t); }
+  function talk(p, t, i, save) { if (p.mudo) return; bubble(p, Segura.texto(t, talkLog.filtro), 8000, EMOJI.test(t) ? 'grande' : ''); talkLog.nova({ id: (p.mine ? myPeer : p.id) + '-' + i, nome: p.name, texto: t, minha: p.mine, gravo: save }); if (!p.mine && damas.aberto && p.id === rivalId) damas.fala(Segura.texto(t, talkLog.filtro)); }
   async function connect() {
     const slow = setTimeout(() => { if (!live) { state = 'off'; count(); } }, 15000), r = await window.claude?.use?.('room').catch(() => null); clearTimeout(slow);
     if (!r) { state = 'off'; return count(); } live = r; let t = 0;
@@ -326,9 +333,9 @@
   const whereIs = p => { const n = isle(p); if (n > 3) return Lugares.por[n]?.nome || 'Rua'; const z = Casa.ZONES[Casa.zone(...tileOf(p))]; return (n < 2 ? 'Casa, ' : '') + (z ? n < 2 ? z[0].toLowerCase().replace('da criança', 'Família 3').replace('fam2 e fam1', 'Principal') : z[0] : 'rua'); };
   let listed = '';
   function peopleList(force = true) {
-    const l = [...folk.values()].sort((a, b) => b.mine - a.mine), k = l.map(p => p.id + p.name + whereIs(p) + p.last?.v).join('|'); if (!force && k === listed) return; listed = k; const ul = document.createElement('ul'), note = document.createElement('p');
-    l.forEach(p => { const li = document.createElement('li'), c = document.createElement('canvas'), d = document.createElement('div'), b = document.createElement('b'), s = document.createElement('span'); c.width = c.height = 44; Avatar.draw(c.getContext('2d'), p.look, { x: 22, y: 45, dir: 's', pose: 'stand' }); b.textContent = (p.name || 'Sem apelido') + (p.mine ? ' (você)' : ''); s.textContent = whereIs(p) + ((p.mine ? voz.ligado : p.last?.v === 1) ? ', microfone ligado' : ''); d.append(b, s); li.append(c, d);
-      if (!p.mine) { const go2 = document.createElement('button'); go2.type = 'button'; go2.textContent = 'Ir até lá'; go2.onclick = () => { dlg.close(); goTo(p); }; li.append(go2); } ul.append(li); });
+    const l = [...folk.values()].sort((a, b) => b.mine - a.mine), k = l.map(p => p.id + p.name + whereIs(p) + p.last?.v + p.mudo).join('|'); if (!force && k === listed) return; listed = k; const ul = document.createElement('ul'), note = document.createElement('p');
+    l.forEach(p => { const li = document.createElement('li'), c = document.createElement('canvas'), d = document.createElement('div'), b = document.createElement('b'), s = document.createElement('span'); c.width = c.height = 44; Avatar.draw(c.getContext('2d'), p.look, { x: 22, y: 45, dir: 's', pose: 'stand' }); b.textContent = (p.name || 'Sem apelido') + (p.mine ? ' (você)' : ''); s.textContent = whereIs(p) + ((p.mine ? voz.ligado : p.last?.v === 1) ? ', microfone ligado' : '') + (p.mudo ? ', silenciado por você' : ''); d.append(b, s); li.append(c, d);
+      if (!p.mine) { const go2 = document.createElement('button'); go2.type = 'button'; go2.textContent = 'Ir até lá'; go2.onclick = () => { dlg.close(); goTo(p); }; const mute = document.createElement('button'); mute.type = 'button'; mute.textContent = p.mudo ? 'Ouvir de novo' : 'Silenciar'; mute.setAttribute('aria-pressed', !!p.mudo); mute.onclick = () => { p.mudo = !p.mudo; p.el.classList.toggle('mudo', p.mudo); if (p.mudo) p.st.querySelectorAll('.balao').forEach(b => b.remove()); peopleList(); }; li.append(go2, mute); } ul.append(li); });
     note.textContent = state === 'on' ? l.length < 2 ? 'Só você por enquanto.' : '' : 'Sem conexão ao vivo agora: a lista mostra só você.'; $('p-online').replaceChildren(ul, note);
   }
   function goTo(p) { if (!folk.has(p.id)) return say(p.name + ' já saiu.'); const n = isle(p), there = () => { const [x, y] = tileOf(p), s = [[x + 1, y], [x, y + 1], [x - 1, y], [x, y - 1]].filter(([a, b]) => Casa.free(a, b)); go(s.length ? s : Casa.beside(x, y)); }; n > 3 && n !== isle(me) ? ride(n).then(() => setTimeout(there, 700)) : there(); }
@@ -388,7 +395,7 @@
       e.preventDefault(); if (e.repeat || held.has(k) || menu.contains(at)) return; if (!held.size) tapUntil = performance.now() + 110; held.add(k); want = pressed(); liftedAt = 0;
       if (me.seat) return stand(); mark = null; me.done = null; if (!me.fast) me.route = [];
     } else if (k === 'Backspace' || (k === ' ' && (at === $('palco') || at === document.body))) { e.preventDefault(); if (!e.repeat) dash(); }
-    else if (k === 'j') { if (!e.repeat) thumb(true); } else if (k === 'b') { if (!e.repeat) cuddle(); }
+    else if (k === 'j') { if (!e.repeat) thumb(true); } else if (k === 'b') { if (!e.repeat) cuddle(); } else if (k === 'f') { if (!e.repeat) salute(); } else if (k === 'p') { if (!e.repeat) punch(); } else if (k === 'y' || k === 'n') { if (!e.repeat) nod(k === 'y' ? 'sim' : 'nao'); }
     else if ((k === 'Enter' || k === 'e') && (at === $('palco') || at === document.body)) { e.preventDefault(); if (k === 'Enter') { if (!e.repeat) openChat(true); } else touchNear(); }
   });
   addEventListener('keyup', e => { const k = named(e); if (held.delete(k)) liftedAt = performance.now(); if (k === 'j') thumb(false); }); addEventListener('blur', () => { held.clear(); tapUntil = 0; thumb(false); });
@@ -413,7 +420,21 @@
   }
 
   // touch: the gestures that live on keys also have buttons; Joia works while the finger is down
-  { const ready = () => me.name && !climbing && !cover && !dlg.open; $('gdash').onclick = () => { if (ready()) dash(); }; $('gabraco').onclick = () => { if (ready()) cuddle(); };
+  // pointerdown, because a second finger never makes a click
+  $('gmais').onclick = () => $('gmais').setAttribute('aria-expanded', $('gestos').classList.toggle('aberto'));
+  { const ready = () => me.name && !climbing && !cover && !dlg.open; $('gdash').addEventListener('pointerdown', e => { e.preventDefault(); if (ready()) dash(); }); $('gdash').onclick = e => { if (!e.detail && ready()) dash(); }; $('gabraco').onclick = () => { if (ready()) cuddle(); }; [['gsoco', punch], ['gsalute', salute], ['gsim', () => nod('sim')], ['gnao', () => nod('nao')]].forEach(([k, f]) => { $(k).addEventListener('pointerdown', e => { e.preventDefault(); if (ready()) f(); }); $(k).onclick = e => { if (!e.detail && ready()) f(); }; });
+    // the arrows on the screen press the same keys: the finger slides from one to the other, and between two of them it walks the diagonal
+    const pad = $('setas'), keys = [...pad.children], WAYS = [['ArrowRight'], ['ArrowRight', 'ArrowDown'], ['ArrowDown'], ['ArrowDown', 'ArrowLeft'], ['ArrowLeft'], ['ArrowLeft', 'ArrowUp'], ['ArrowUp'], ['ArrowUp', 'ArrowRight']]; let finger = null, way = [], again = 0;
+    const press = l => {
+      way = l; keys.forEach(b => b.classList.toggle('on', l.includes(b.dataset.k))); const ok = l.length && ready(); if (ok && l.length === held.size && l.every(k => held.has(k))) return;
+      const was = held.size; Object.keys(KEYS).forEach(k => held.delete(k)); if (!ok) { if (was) liftedAt = 0; return; }
+      if (!was) tapUntil = performance.now() + 110; l.forEach(k => held.add(k)); want = pressed(); liftedAt = 0; if (me.seat) { stand(); return; } mark = null; me.done = null; if (!me.fast) me.route = [];
+    };
+    const point = e => { const r = pad.getBoundingClientRect(), x = e.clientX - r.left - r.width / 2, y = e.clientY - r.top - r.height / 2; if (Math.hypot(x, y) < r.width * .09) return; press(WAYS[(Math.round(Math.atan2(y, x) / (Math.PI / 4)) + 8) % 8]); };
+    const lift = e => { if (e && e.pointerId !== finger) return; finger = null; clearInterval(again); press([]); };
+    pad.addEventListener('pointerdown', e => { e.preventDefault(); if (finger !== null) return; finger = e.pointerId; try { pad.setPointerCapture(finger); } catch {} wake(); point(e); clearInterval(again); again = setInterval(() => { if (!pad.offsetWidth) lift(); else if (way.length) press(way); }, 100); });
+    pad.addEventListener('pointermove', e => { if (e.pointerId === finger) point(e); }); ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(t => pad.addEventListener(t, lift)); pad.addEventListener('contextmenu', e => e.preventDefault()); addEventListener('blur', () => lift());
+    pad.addEventListener('click', e => { const k = e.target.closest('button')?.dataset.k; if (k && !e.detail) { press([k]); setTimeout(() => press([]), 260); } }); // a screen reader or a keyboard clicks without a finger
     const j = $('gjoia'); j.addEventListener('pointerdown', e => { e.preventDefault(); if (!ready()) return; try { j.setPointerCapture(e.pointerId); } catch {} thumb(true); }); ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(t => j.addEventListener(t, () => thumb(false))); j.addEventListener('contextmenu', e => e.preventDefault());
     // the on-screen keyboard covers fixed bars in some browsers: lift the chat above it
     const v = window.visualViewport; v?.addEventListener('resize', () => { const up = Math.max(0, innerHeight - v.height - v.offsetTop); document.body.style.setProperty('--teclado', (v.scale > 1.05 ? 0 : up) + 'px'); }); }
@@ -525,7 +546,7 @@
   /* ---------- gestures: dash, thumbs up, high five ---------- */
   // myAct = [kind, peer it is for, time]; it travels with the presence and others replay it when the time changes
   let dashAt = 0, thumbAt = 0, slapped = false;
-  const ACTS = { dash: 420, joia: 6000, toca: 1100, beijo: 2400, abraco: 2600, familia: 3600 }, OPP = { se: 'nw', nw: 'se', ne: 'sw', sw: 'ne', e: 'w', w: 'e', n: 's', s: 'n' };
+  const ACTS = { sim: 1300, nao: 1300, soco: 420, continencia: 1800, dash: 420, joia: 6000, toca: 1100, beijo: 2400, abraco: 2600, familia: 3600, adoleta: 4400, firme: 2400, beijinhos: 2400, cotovelo: 1900, soquinho: 1900, toque: 3000, timidos: 4200, cafune: 2800, batecinco: 1900, achou: 3400, danca: 4600, reverencia: 2400 }, OPP = { se: 'nw', nw: 'se', ne: 'sw', sw: 'ne', e: 'w', w: 'e', n: 's', s: 'n' };
   function act(p, k) { p.act = k; p.actT = performance.now() + (ACTS[k] || 0); p.mate = null; }
   const doing = p => p.act && performance.now() < p.actT ? p.act : null;
   function send(k, to = '') { myAct = [k, to, Date.now()]; share(); }
@@ -543,6 +564,16 @@
   // two people turn to each other and clap; the drawings lean together until the hands meet, the tiles stay
   function clap(a, b) { face(a, b.x - a.x, b.y - a.y); act(a, 'toca'); act(b, 'toca'); if (!b.seat) b.dir = OPP[a.dir]; a.mate = b; b.mate = a; spark = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, t: performance.now() }; }
   let spark = null;
+  // F salutes, P throws a punch with a boxing glove. Whoever is in front only blocks it
+  const signOf = p => { const k = doing(p); if (k === 'sim' || k === 'nao') { const i = Math.floor((ACTS[k] - (p.actT - performance.now())) / 163); return k === 'sim' ? i % 3 === 0 ? 'baixo' : undefined : [, 'viraE', , 'viraD', , 'viraE', , 'viraD'][i]; } if (k !== 'soco') return { joia: 'joia', toca: 'highfive', continencia: 'continencia' }[k]; const t = ACTS.soco - (p.actT - performance.now()); return t > 70 && t < 280 ? 'soco' : 'guarda'; };
+  const free = () => me.name && !climbing && !CUDDLE[doing(me)] && doing(me) !== 'toca', pows = [];
+  function pow(p) { const [a, b] = AHEAD[p.dir] || [0, 0]; pows.push({ x: p.x + a * 1.35, y: p.y + b * 1.35, t: performance.now() + 80, top: isle(p) }); if (pows.length > 12) pows.shift(); }
+  function salute() { if (!free()) return; act(me, 'continencia'); send('continencia'); npcs.filter(p => isle(p) === isle(me) && gap2(p, me) < 3).slice(0, 1).forEach(p => { act(p, 'continencia'); talkTo(p, pick(['Sim, senhor!', 'Descansar!', 'À vontade!']), 2500); }); }
+  function nod(k) { if (!free()) return; act(me, k); send(k); } // Y says yes with the head, N says no
+  function punch() {
+    if (!free() || doing(me) === 'soco') return; act(me, 'soco'); send('soco'); pow(me); J.bip(150, .09, 'square', .05, .08);
+    const [a, b] = AHEAD[me.dir] || [0, 0], p = npcs.find(q => isle(q) === isle(me) && Math.hypot(q.x - me.x - a, q.y - me.y - b) < 1.1); if (p) talkTo(p, pick(['Bloqueei!', 'Opa, quase!', 'Boa, campeão!', 'Epa! Sem luva não vale!']), 2500);
+  }
   function reach() {
     if (!thumbAt || slapped || performance.now() - thumbAt < 350 || me.seat) return;
     const o = [...folk.values()].filter(p => !p.mine && gap(p) < 1.8).sort((p, q) => gap(p) - gap(q))[0]; if (!o) return;
@@ -550,25 +581,51 @@
   }
   function hearAct(p, a) {
     if (!Array.isArray(a) || !Number.isFinite(a[2]) || (a[0] !== '' && !Object.hasOwn(ACTS, a[0]))) return; const first = p.actSeen === undefined; if (p.actSeen === a[2]) return; p.actSeen = a[2]; if (first) return;
-    if (a[0] === 'dash') { p.fast = true; act(p, 'dash'); } else if (a[0] === 'joia') act(p, 'joia'); else if (a[0] === '') p.actT = 0;
+    if (a[0] === 'dash') { p.fast = true; act(p, 'dash'); } else if (['joia', 'continencia', 'sim', 'nao'].includes(a[0])) act(p, a[0]); else if (a[0] === 'soco') { act(p, 'soco'); pow(p); } else if (a[0] === '') p.actT = 0;
     else if (CUDDLE[a[0]]) {
-      const l = [p, ...String(a[1]).split(' ').slice(0, 2).map(i => i === myPeer ? me : folk.get(i))]; if (l.some(o => !o || o.seat) || new Set(l).size < l.length || l.some(o => isle(o) !== isle(p) || gap2(o, p) > 4) || kindOf(l) !== a[0]) return;
+      const l = [p, ...String(a[1]).split(' ').slice(0, 2).map(i => i === myPeer ? me : folk.get(i) || npcs.find(q => q.id === i))]; if (l.some(o => !o || o.seat) || new Set(l).size < l.length || l.some(o => isle(o) !== isle(p) || gap2(o, p) > 4) || kindOf(l) !== a[0]) return;
       if (l.includes(me)) { held.clear(); tapUntil = 0; me.free = false; me.route = []; me.done = null; mark = null; if (climbing) return; } embrace(a[0], l);
     }
     else { const o = a[1] === myPeer ? me : folk.get(a[1]); if (o && o !== p && gap2(p, o) < 4) clap(p, o); else act(p, 'toca'); }
   }
   // B: the two grown-ups of the family kiss; any other pair of the family hugs; the three together hug and shout. By nickname, or by an unedited family model
-  const FAMILY = ['fam1', 'fam2', 'fam3'], CUDDLE = { beijo: 1, abraco: 1, familia: 1 }, bare = l => JSON.stringify({ ...Avatar.clean(l), name: '' }), MODEL = Editor.familia().map(bare);
+  const FAMILY = ['fam1', 'fam2', 'fam3'], CUDDLE = { beijo: 1, abraco: 1, familia: 1 }, bare = l => JSON.stringify({ ...Avatar.clean(l), name: '', genero: 'nada' }), MODEL = Editor.familia().map(bare);
   function kin(p) {
     const n = Chamado.limpar(p.name || '').replace(/ /g, ''), i = /^(familia1|jogador)/.test(n) ? 0 : /^familia2/.test(n) ? 1 : /^familia3/.test(n) ? 2 : -1;
     if (i >= 0) return FAMILY[i]; const l = bare(p.look); return FAMILY[MODEL.indexOf(l)] || null;
   }
   const near2 = (a, b) => { if (isle(a) !== isle(b) || gap2(a, b) > 2.9) return false; const r = Casa.path(...tileOf(a), [tileOf(b)]); return !!r && r.length < 5; };
-  const kindOf = l => { const k = l.map(kin); if (k.includes(null) || new Set(k).size < l.length) return null; return l.length === 3 ? 'familia' : k.includes('fam3') || l.some(p => p.look.age !== 'adulto') ? 'abraco' : 'beijo'; };
+  // Every other pair greets in its own way, from the ages and, between two teenagers or two adults, from what each one chose in the editor.
+  // fala: [ms, who, text], who = 0 the older one (or the left one), 1 the other. gesto(t, i, y): sign for person i, y = is the younger one. bate: when the hands meet
+  const beat = (t, a, n = 2) => Math.floor(t / a) % n, GREET = {
+    adoleta: { fala: [[300, 0, 'A-do-le-tá!'], [1300, 1, 'Le pe-ti, pe-tá!'], [2500, 0, 'A-do-le-tá!'], [3500, 1, 'De novo!']], gesto: t => t > 3700 ? 'joia' : ['maoF', 'maoA', 'maoF', 'maoB'][beat(t, 300, 4)], passo: t => t < 3700 ? 300 : 0 },
+    firme: { fala: [[300, 0, 'Fala, parceiro!'], [1200, 1, 'Tamo junto!']], gesto: () => 'maoF', treme: 1 },
+    beijinhos: { fala: [[400, 0, 'Oi, linda!'], [1200, 1, 'Quanto tempo!']], gesto: () => 'maoB', inclina: 1 },
+    cotovelo: { fala: [[300, 0, 'E aí!'], [900, 1, 'Opa, toca aqui!']], gesto: () => 'cotovelo', passo: t => t < 1500 ? 600 : 0 },
+    soquinho: { fala: [[300, 1, 'Suave?'], [900, 0, 'Suave na nave!']], gesto: () => 'maoF', passo: t => t < 700 ? 600 : 0 },
+    toque: { fala: [[300, 0, 'Toque secreto!'], [2100, 1, 'Boa, mano!']], gesto: t => ['maoA', 'maoB', 'maoA', 'cotovelo', 'maoF', 'maoF'][Math.min(5, Math.floor(t / 420))], passo: t => t < 2200 ? 420 : 0 },
+    timidos: { fala: [[600, 0, '…oi.'], [1700, 1, '…oi. hehe'], [3000, 0, 'O tempo tá bom, né?']], gesto: (t, i) => i ? 'timidoD' : 'timidoE', frente: 1 },
+    cafune: { fala: [[300, 0, 'Como você cresceu!'], [1500, 1, 'Meu cabelo! Hihi']], gesto: (t, i, y) => y ? beat(t, 260) ? 'baixo' : undefined : 'maoA', treme: 1 },
+    batecinco: { fala: [[200, 0, 'Bate aqui, campeão!'], [1000, 1, 'Toma!']], gesto: (t, i, y) => y ? 'maoA' : 'maoB', passo: t => t > 500 && t < 1000 ? 600 : 0 },
+    achou: { fala: [[200, 0, 'Cadê o neném?'], [1500, 0, 'Achou!'], [2500, 1, 'Gugu!']], gesto: (t, i, y) => y ? undefined : t < 1400 ? 'cobre' : 'lados', frente: 1, pula: 1 },
+    danca: { fala: [[300, 0, 'Me concede esta dança?'], [2200, 1, 'Só se for agora!']], gesto: () => 'maoF', danca: 1 },
+    reverencia: { fala: [[300, 1, 'Meus respeitos!'], [1200, 0, 'Que educação!']], gesto: (t, i, y) => t > 400 && t < 1500 && y ? 'baixo' : y ? undefined : 'maoB' }
+  };
+  const ELAS = new Set('Ana Bia Cida Cora Dona Dirce Lurdes Duda Helena Ju Lia Manu Mel Nanda Nina Nonna Pina Pipa Rosa Rosângela Sofia Yumi Zulmira Íris Jurema Lua Olívia Professora Soninha'.split(' '));
+  const gender = p => p.npc ? ELAS.has(p.name.split(' ')[0]) ? 'ela' : 'ele' : p.look.genero, YEARS = ['bebe', 'pequena', 'crianca', 'adolescente', 'adulto', 'velho'], years = p => YEARS.indexOf(p.look.age || 'adulto');
+  function greet(a, b) {
+    const [y, o] = [years(a), years(b)].sort(), g = [gender(a), gender(b)].sort().join(); if (!y) return o ? 'achou' : null;
+    if (y < 3) return o < 3 ? 'adoleta' : o === 5 ? 'cafune' : 'batecinco';
+    if (y === 3) return o === 3 ? g === 'ela,ele' ? 'timidos' : 'toque' : 'soquinho';
+    if (o === 5) return y === 5 ? 'danca' : 'reverencia';
+    return g === 'ele,ele' ? 'firme' : g === 'ela,ela' ? 'beijinhos' : 'cotovelo';
+  }
+  Object.keys(GREET).forEach(k => { CUDDLE[k] = 1; });
+  const kindOf = l => { const k = l.map(kin); if (k.includes(null) || new Set(k).size < l.length) return l.length === 2 ? greet(...l) : null; return l.length === 3 ? 'familia' : k.includes('fam3') || l.some(p => p.look.age !== 'adulto') ? 'abraco' : 'beijo'; };
   function cuddle() {
-    if (climbing || me.seat || CUDDLE[doing(me)]) return; if (!kin(me)) return say('O abraço é só da família.');
-    const l = [...folk.values()].filter(p => !p.mine && !p.seat && near2(me, p)).sort((p, q) => gap(p) - gap(q)), all = [me]; l.forEach(p => { if (all.length < 3 && kindOf([...all, p])) all.push(p); });
-    if (all.length < 2) return say(folk.size > 1 ? 'Chegue pertinho de quem você quer abraçar e ' + (TOUCH ? 'toque em Abraço.' : 'aperte B.') : 'Ninguém por perto para abraçar agora.');
+    if (climbing || me.seat || CUDDLE[doing(me)]) return;
+    const l = [...folk.values(), ...npcs].filter(p => !p.mine && !p.seat && !p.talk && !CUDDLE[doing(p)] && near2(me, p)).sort((p, q) => !!p.npc - !!q.npc || gap(p) - gap(q)), all = [me]; l.forEach(p => { if (all.length < 3 && kindOf([...all, p])) all.push(p); });
+    if (all.length < 2) return say('Chegue pertinho de alguém e ' + (TOUCH ? 'toque em Saudar.' : 'aperte B.'));
     const kind = kindOf(all); held.clear(); tapUntil = 0; me.free = false; me.route = []; me.done = null; mark = null; me.x = me.tx = Math.round(me.x); me.y = me.ty = Math.round(me.y); dest = tileOf(); embrace(kind, all); send(kind, all.slice(1).map(p => p.id).join(' '));
   }
   // everybody of the group stands in a row around the middle point, seen in profile, the smallest one in the middle of three
@@ -576,7 +633,21 @@
     const X = p => Casa.toScreen(p.x, p.y), left = all.slice().sort((a, b) => X(a)[0] - X(b)[0]); if (left.length === 3) { const i = left.findIndex(p => kin(p) === 'fam3'); left.splice(1, 0, ...left.splice(i, 1)); }
     const mid = [0, 1].map(i => left.reduce((s, p) => s + X(p)[i], 0) / left.length), xs = left.length === 3 ? [-11, 0, 11] : kind === 'beijo' ? [-6.5, 6.5] : [-5, 5];
     left.forEach((p, i) => { act(p, kind); p.dir = left.length === 3 && i === 1 ? 's' : i ? 'w' : 'e'; p.hug = [mid[0] + xs[i], mid[1] + (left.length === 3 && i === 1 ? 2 : i * .01), left]; });
+    const G = GREET[kind]; if (G) {
+      const old = left.slice().sort((p, q) => years(q) - years(p)), hand = (p, d) => { const h = !G.frente && Avatar.hand(p.look, d, kind === 'cotovelo' ? 'cotovelo' : 'maoF'); return kind === 'cafune' ? 8 : h ? Math.abs(h.x) : 11; }, w = [hand(left[0], 'e'), hand(left[1], 'w')];
+      left.forEach((p, i) => { p.hug[0] = mid[0] + (i ? w[1] : -w[0]); p.greet = { i, y: old[1] === p && years(p) < years(old[0]), beats: 0 }; if (G.frente) p.dir = 's'; if (p.npc) { p.stopT = performance.now() + ACTS[kind] + 300; p.free = false; } });
+      G.fala.forEach(([ms, who, t]) => setTimeout(() => { const p = old[who]; if (doing(p) !== kind) return; left.forEach(o => o.st.querySelectorAll('.balao').forEach(b => b.remove())); bubble(p, t, 1500); }, ms));
+    }
     if (kind === 'familia') bubble(left[1], 'família, família, família!', 3600, 'nota');
+  }
+  // what somebody does with the body in the middle of a greeting
+  function greeting(p) {
+    const k = doing(p), G = GREET[k]; if (!G || !p.greet || !p.hug) return null; const t = ACTS[k] - (p.actT - performance.now()), { i, y } = p.greet, s = i ? -1 : 1, on = t > 260 && t < ACTS[k] - 260, h = { dir: G.frente ? 's' : i ? 'w' : 'e', gesture: G.gesto(t, i, y), dx: 0, up: 0 };
+    if (!on) return h; if (calm) return h;
+    if (G.treme) h.up = beat(t, 130) ? 1 : 0; if (G.inclina) h.dx = s * (beat(t, 420) ? 6 : 1); if (G.pula && y) h.up = t > 1500 && beat(t, 160) ? 2 : 0;
+    if (G.danca) { h.dx = Math.round(Math.sin(t / 330) * 5); h.pose = Avatar.walkPose(t / 26, p.look); h.up = beat(t, 330) ? 1 : 0; }
+    if (k === 'timidos') h.dx = Math.round(Math.sin(t / 500 + i * 2)); const b = G.passo?.(t); if (b && !i) { const n = Math.floor(t / b); if (n !== p.greet.beats) { p.greet.beats = n; spark = { x: (p.hug[2][0].x + p.hug[2][1].x) / 2, y: (p.hug[2][0].y + p.hug[2][1].y) / 2, t: performance.now() }; if (p === me || p.hug[2].includes(me)) J.bip([523, 659, 784, 659][n % 4], .07, 'triangle', .05); } }
+    return h;
   }
   // how far to shift p on screen so its hand meets the other's half way
   function lean(p) {
@@ -591,23 +662,35 @@
   trilha = Trilha.criar(); trilha.botao($('som'));
   $('bmic').onclick = toggleMic; micPaint();
   $('bplanta').onclick = () => panel('plan');
-  function setHora(h) { hora = HORAS[h] ? h : 1; store.set('hora', hora); bakeDark(); const b = $('bnoite'); b.dataset.hora = hora; b.setAttribute('aria-label', 'Período do dia: ' + luz().nome); document.body.dataset.hora = hora; }
-  const horaItem = { id: 'hora', label: 'Período do dia' }; setHora(hora);
+  // what each person wants on the screen; arrows and gestures start on only where there is touch
+  const TELA = [['setas', 'Setinhas para andar', 'Segure o dedo ou o mouse e deslize de uma para outra', TOUCH], ['gestos', 'Botões de gestos', 'Dash, Soco, Joia, Salute, Sim, Não e Saudar', TOUCH], ['zoom', 'Aproximar e afastar', 'Os botões + e −', true], ['nomes', 'Nomes das pessoas', 'As plaquinhas em cima de cada um', true], ['filtro', 'Filtro da conversa', 'Esconde links, contatos e palavrões nas mensagens novas', true]], mostra = { ...Object.fromEntries(TELA.map(([k, , , v]) => [k, v])), ...store.get('tela', {}) };
+  const arruma = () => TELA.forEach(([k]) => { document.body.classList.toggle('com-' + k, !!mostra[k]); document.body.classList.toggle('sem-' + k, !mostra[k]); document.body.style.setProperty('--seta', { p: .8, m: 1, g: 1.4 }[mostra.tam] || 1); talkLog.filtro = !!mostra.filtro; }); arruma();
+  $('bopcoes').onclick = () => {
+    const el = document.createElement('div'); el.append(...TELA.map(([k, t, d]) => { const l = document.createElement('label'), s = document.createElement('span'), m = document.createElement('small'), i = document.createElement('input'); l.className = 'liga'; i.type = 'checkbox'; i.setAttribute('role', 'switch'); i.checked = !!mostra[k]; m.textContent = d; s.append(t, m); i.onchange = () => { mostra[k] = i.checked; store.set('tela', mostra); arruma(); }; l.append(s, i); return l; }));
+    const tam = document.createElement('div'), nome = document.createElement('span'); tam.className = 'tam'; tam.setAttribute('role', 'group'); tam.setAttribute('aria-label', 'Tamanho das setinhas'); nome.textContent = 'Tamanho das setinhas';
+    tam.append(nome, ...[['p', 'Pequenas'], ['m', 'Médias'], ['g', 'Grandes']].map(([k, t]) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = t; b.setAttribute('aria-pressed', (mostra.tam || 'm') === k); b.onclick = () => { mostra.tam = k; store.set('tela', mostra); arruma(); tam.querySelectorAll('button').forEach(o => o.setAttribute('aria-pressed', o === b)); }; return b; })); el.children[0].after(tam);
+    const p = document.createElement('p'); p.textContent = 'Vale só neste aparelho.'; el.append(p); J.painel('Opções da tela', el);
+  };
+  // null follows the clock of the device; a number stays until the person changes it
+  function setHora(h) { fixa = HORAS[h] ? h : null; store.set('periodo', fixa); hora = fixa ?? relogio(); pintaHora(); }
+  setInterval(() => { if (fixa === null && hora !== relogio()) { hora = relogio(); pintaHora(); } }, 15000); document.addEventListener('visibilitychange', () => { if (!document.hidden && fixa === null && hora !== relogio()) { hora = relogio(); pintaHora(); } });
+  function pintaHora() { bakeDark(); const b = $('bnoite'); b.dataset.hora = hora; b.setAttribute('aria-label', 'Período do dia: ' + luz().nome + (fixa === null ? ', automático' : '')); document.body.dataset.hora = hora; }
+  const horaItem = { id: 'hora', label: 'Período do dia' }; pintaHora();
   $('bnoite').onclick = e => { if (!menu.hidden && menu.dataset.de === 'hora') return closeMenu(); const r = $('bnoite').getBoundingClientRect(); use(horaItem, null, r.left - 6, r.bottom, !e.detail); };
   const ed = Editor.criar({ raiz: $('editor'), sortear: randomLook }), conta = Editor.conta();
   function who() { ed.abrir(me.look); $('apelido').value = me.name || $('apelido').value; $('erro').hidden = true; $('entrar').textContent = me.name ? 'Salvar' : 'Entrar na casa'; panel('eu'); if (!matchMedia('(pointer:coarse)').matches) $('apelido').focus(); }
   $('bvisual').onclick = who;
-  function become(n, look) { const first = !me.name; me.name = n; me.look = Avatar.clean({ ...look, name: n }); me.nm.textContent = n; me.nm.hidden = false; store.set('eu', { name: n, look: me.look }); $('bdigitar').hidden = !$('chat').hidden; $('gestos').hidden = false; share(); return first; }
+  function become(n, look) { const first = !me.name; me.name = n; me.look = Avatar.clean({ ...look, name: n }); me.nm.textContent = n; me.nm.hidden = false; store.set('eu', { name: n, look: me.look }); $('bdigitar').hidden = !$('chat').hidden; $('gestos').hidden = $('setas').hidden = false; share(); return first; }
   $('p-eu').addEventListener('submit', async e => {
     e.preventDefault(); const n = text($('apelido').value, 16); $('erro').hidden = !!n; if (!n) return $('apelido').focus();
     const first = become(n, ed.look()); dlg.close(); $('palco').focus({ preventScroll: true });
-    if (first) say('Bem-vindo! Toque no chão para andar e nos objetos para usar.', 6000);
+    if (first) say('Bem-vindo! Ande pelas setinhas ou tocando no chão, e toque nos objetos para usar.', 6000);
     const kept = await conta.gravar(me.look); if (!first) say(kept ? 'Personagem salvo na sua conta.' : 'Personagem salvo só neste navegador.', 4000);
   });
   // Typing opens with Enter or the button and closes with Enter again, sent or empty
   function openChat(v) { if (!me.name) return; $('chat').hidden = !v; $('bdigitar').hidden = v; if (v) { held.clear(); tapUntil = 0; $('msg').focus(); } else { emojis(false); $('palco').focus({ preventScroll: true }); } }
-  $('gestos').hidden = !me.name; $('bdigitar').hidden = !me.name; $('bdigitar').onclick = () => openChat(true); $('msg').addEventListener('keydown', e => { if (e.key === 'Escape') openChat(false); });
-  $('chat').addEventListener('submit', e => { e.preventDefault(); const s = text($('msg').value, 160); if (!s) return openChat(false); msgs = [...msgs, { i: ++msgId, t: Date.now(), s }].slice(-3); talk(me, s, msgId, true); callDog(s); share(); $('msg').value = ''; openChat(false); });
+  $('gestos').hidden = $('setas').hidden = !me.name; $('bdigitar').hidden = !me.name; $('bdigitar').onclick = () => openChat(true); $('msg').addEventListener('keydown', e => { if (e.key === 'Escape') openChat(false); });
+  $('chat').addEventListener('submit', e => { e.preventDefault(); const s = text($('msg').value, 160); if (!s) return openChat(false); if (!myPace()) return say('Calma! Espere uns segundinhos para mandar outra.'); msgs = [...msgs, { i: ++msgId, t: Date.now(), s }].slice(-3); talk(me, s, msgId, true); callDog(s); share(); $('msg').value = ''; openChat(false); });
   const emojis = v => { $('escolha').hidden = !v; $('bemoji').setAttribute('aria-expanded', v); }; $('bemoji').onclick = () => emojis($('escolha').hidden);
   '😀 😂 😊 😍 😎 🤔 😮 😢 😡 😴 🥳 🤯 👋 👍 👏 🙌 🙏 💪 ❤️ 🔥 🎉 ✨ ☕ 🍕'.split(' ').forEach(e => { const b = document.createElement('button'); b.type = 'button'; b.textContent = e; b.onclick = () => { const m = $('msg'); if (m.value.length + e.length <= 160) m.setRangeText(e, m.selectionStart, m.selectionEnd, 'end'); m.focus(); }; $('escolha').append(b); });
   $('bconversa').onclick = $('xconversa').onclick = () => { const o = $('conversa').hidden; $('conversa').hidden = !o; $('bconversa').setAttribute('aria-expanded', o); $('linhas').scrollTop = 1e6; };
@@ -671,7 +754,7 @@
     const [x0, y0] = at(from, m.top), [u, v, w, h] = m.in; g.save(); g.beginPath(); for (let i = u; i < u + w; i++) g.rect(Y ? x0 + i : x0 - 1 - i, y0 + (i >> 1) + v, 1, h); g.clip();
     all.forEach(({ p, t, d }) => { const mid = from + len / 2, [X, G] = at(mid + (t - mid) * .55, 1 + d * 2.4), dir = TURN[m.ax][p.dir] || p.dir, moving = p.route.length || p.free, k = Math.max(.72, 1 - d * .06), deed = p.dog ? '' : doing(p); g.save(); g.translate(X, G); g.scale(k, k);
       if (p.dog) Lani.draw(g, { x: 0, y: 0, dir, pose: p.route.length ? Lani.walkPose(p.walked) : p.mood || 'stand', wag: 0, roupa: dog.roupa });
-      else Avatar.draw(g, p.look, { x: 0, y: 0, dir, pose: moving ? Avatar.walkPose(p.walked, p.look) : 'stand', gesture: { joia: 'joia', toca: 'highfive' }[deed], breath: calm || moving ? 0 : Avatar.breathe(performance.now(), p.seed) }); g.restore(); });
+      else Avatar.draw(g, p.look, { x: 0, y: 0, dir, pose: moving ? Avatar.walkPose(p.walked, p.look) : 'stand', gesture: signOf(p), breath: calm || moving ? 0 : Avatar.breathe(performance.now(), p.seed) }); g.restore(); });
     g.imageSmoothingEnabled = false; g.globalAlpha = .22; g.fillStyle = '#dff1f1'; g.fillRect(Math.min(x0, x0 - m.w) - 2, y0, m.w * 2 + 4, m.top + 20); g.restore();
   }
   function draw(now, dt) {
@@ -698,17 +781,17 @@
         [0, .33, .66].forEach((o, i) => { const e = calm ? o + .15 : (now / 3600 + o + p.seed) % 1, z = 3 + Math.floor(e * 4), x = Math.round(X + 9 + e * 9 + (calm ? 0 : Math.sin(e * 8 + i) * 2)), y = Math.round(Y - 12 - e * 24); g.globalAlpha = n.a * Math.min(1, (1 - e) * 2, e * 8); [['#1d2130', 1], ['#ffffff', 0]].forEach(([c, d]) => { g.fillStyle = c; g.fillRect(x + d, y + d, z, 1); g.fillRect(x + d, y + z - 1 + d, z, 1); for (let k = 1; k < z - 1; k++) g.fillRect(x + z - 1 - k + d, y + k + d, 1, 1); }); }); g.globalAlpha = n.a; // Zzz
         return;
       }
-      if (n.avatar && n.avatar.hug && CUDDLE[doing(n.avatar)]) { // together at last: the group is one drawing, made once
+      if (n.avatar && n.avatar.hug && CUDDLE[doing(n.avatar)] && !GREET[doing(n.avatar)]) { // together at last: the group is one drawing, made once
         const p = n.avatar, l = p.hug[2], t = ACTS[p.act] - (p.actT - performance.now()); if (t > 260 && p.actT - performance.now() > 260 && l.every(o => o.av && o.act === p.act)) {
           if (l.indexOf(p) !== l.length - 1) return; const i = l.length === 3 ? 1 : 0, X = snap(l.reduce((s, o) => s + o.av.ax, 0) / l.length - cam.x), Y = snap(l[i].av.ay - cam.y); g.fillStyle = 'rgba(29,33,48,.28)'; g.fillRect(X - 15, Y - 1, 30, 3); g.fillRect(X - 12, Y - 2, 24, 5);
           if (Avatar.together(g, p.act === 'beijo' ? 'beijo' : 'abraco', l.map(o => o.look), { x: X, y: Y, breath: calm ? 0 : Avatar.breathe(performance.now(), p.seed) }) !== false) { g.imageSmoothingEnabled = false; return; }
         }
       }
       if (n.avatar) { const p = n.avatar;
-        const moving = (p.route.length || p.free) && !p.seat,  deed = doing(p), gesture = { joia: 'joia', toca: 'highfive' }[deed], pose = p.seat ? 'sit' : deed === 'dash' ? 'd' + (Math.floor(performance.now() / 60) % 4) : moving ? Avatar.walkPose(p.walked, p.look) : 'stand', X = snap(n.ax - cam.x), G = snap(n.ay - cam.y), Y = G;
+        const moving = (p.route.length || p.free) && !p.seat,  deed = doing(p), gesture = signOf(p), pose = p.seat ? 'sit' : deed === 'dash' ? 'd' + (Math.floor(performance.now() / 60) % 4) : moving ? Avatar.walkPose(p.walked, p.look) : 'stand', X = snap(n.ax - cam.x), G = snap(n.ay - cam.y), Y = G;
         if (p.trail?.length) { const now = performance.now(); p.trail = p.trail.filter(t => now - t.t < 260 && t.ax); p.trail.forEach((t, i) => { if (i % 3) return; g.globalAlpha = .3 * (1 - (now - t.t) / 260); Avatar.draw(g, p.look, { x: snap(t.ax - cam.x), y: snap(t.ay - cam.y), dir: t.dir, pose }); }); g.globalAlpha = n.a; }
         if (!p.seat) { g.fillStyle = 'rgba(29,33,48,.28)'; g.fillRect(X - 8, G - 1, 16, 3); g.fillRect(X - 6, G - 2, 12, 5); }
-        g.save(); g.translate(X, Y); const how = { x: 0, y: 0, dir: p.dir, pose: p.seat && p.hop < .5 ? 'stand' : pose, gesture, breath: calm || moving || deed === 'dash' ? 0 : Avatar.breathe(performance.now(), p.seed) }; if (!moving && place > 3 && lugar()?.boneco?.(g, p, how, J)) { g.restore(); g.imageSmoothingEnabled = false; return; } Avatar.draw(g, p.look, how); g.restore(); g.imageSmoothingEnabled = false;
+        g.save(); g.translate(X, Y); const how = { x: 0, y: 0, dir: p.dir, pose: p.seat && p.hop < .5 ? 'stand' : pose, gesture, breath: calm || moving || deed === 'dash' ? 0 : Avatar.breathe(performance.now(), p.seed), ...(deed && !moving && greeting(p)) }; if (!moving && place > 3 && lugar()?.boneco?.(g, p, how, J)) { g.restore(); g.imageSmoothingEnabled = false; return; } Avatar.draw(g, p.look, how); g.restore(); g.imageSmoothingEnabled = false;
         if (p.seat && p.hop === 1 && THRONES.has(p.seat)) [0, .25, .5, .75].forEach((o, i) => { // green fumes
           const e = calm ? o : (performance.now() / 2600 + o) % 1, x = Math.round(X + [-9, 8, -4, 11][i] + (calm ? 0 : Math.sin(e * 9 + i * 2) * 3)), y = Math.round(Y - 4 - e * 34), r = e < .15 ? 1 : e < .55 ? 2 : 3;
           g.globalAlpha = n.a * Math.min(1, e < .1 ? e * 10 : (1 - e) * 1.6); g.fillStyle = '#3f7d2c'; g.fillRect(x - r, y - r + 1, r * 2 + 1, r * 2 - 1); g.fillRect(x - r + 1, y - r, r * 2 - 1, r * 2 + 1); g.fillStyle = '#8fd14a'; g.fillRect(x - r + 1, y - r + 1, r * 2 - 1, r * 2 - 1); g.globalAlpha = n.a;
@@ -721,17 +804,24 @@
     });
     g.globalAlpha = 1;
     { const seen = new Set(), now = performance.now(); folk.forEach(p => { // hearts over a kiss or a hug
-      if (!CUDDLE[doing(p)] || !p.hug || !p.av || seen.has(p.hug[2])) return; seen.add(p.hug[2]); const t = ACTS[p.act] - (p.actT - now), n = p.act === 'beijo' ? 5 : p.act === 'familia' ? 8 : 3, w = p.act === 'familia' ? 30 : 12, cx = p.hug[2].reduce((s, o) => s + (o.av?.ax || 0), 0) / p.hug[2].length - cam.x, top = Math.min(...p.hug[2].map(o => o.av?.ay || 1e9)) - cam.y - 34;
+      if (!CUDDLE[doing(p)] || GREET[doing(p)] || !p.hug || !p.av || seen.has(p.hug[2])) return; seen.add(p.hug[2]); const t = ACTS[p.act] - (p.actT - now), n = p.act === 'beijo' ? 5 : p.act === 'familia' ? 8 : 3, w = p.act === 'familia' ? 30 : 12, cx = p.hug[2].reduce((s, o) => s + (o.av?.ax || 0), 0) / p.hug[2].length - cam.x, top = Math.min(...p.hug[2].map(o => o.av?.ay || 1e9)) - cam.y - 34;
       for (let i = 0; i < n; i++) { const e = (t - 260 - i * 150) / 1500; if (e < 0 || e > 1) continue; const x = Math.round(cx + (n > 1 ? (i * 7 % n) / (n - 1) - .5 : 0) * 2 * w + (calm ? 0 : Math.sin(e * 6 + i * 2) * 2)), y = Math.round(top - (calm ? 6 : e * 26)); g.globalAlpha = Math.min(1, (1 - e) * 2.5);
         [['#1d2130', [[-4, -1, 9, 3], [-3, -2, 7, 5], [-2, 3, 5, 1], [-1, 4, 3, 1]]], [i % 3 === 1 ? '#f08bb4' : '#e2453a', [[-3, -1, 3, 2], [1, -1, 3, 2], [-3, 0, 7, 2], [-2, 2, 5, 1], [-1, 3, 3, 1]]], ['#ffd9e2', [[-2, -1, 1, 1]]]].forEach(([c, l]) => { g.fillStyle = c; l.forEach(r => g.fillRect(x + r[0], y + r[1], r[2], r[3])); }); }
       g.globalAlpha = 1; }); }
+    for (let i = pows.length; i--;) { const q = pows[i], e = (performance.now() - q.t) / 300; if (e < 0) continue; if (e >= 1) { pows.splice(i, 1); continue; } if (q.top !== isle(me)) continue; const [a, b] = Casa.toScreen(q.x + .5, q.y + .5, 20), X = Math.round(a - cam.x), Y = Math.round(b - cam.y), R = 6 + e * 5; [[R + 2, '#2b2230'], [R, '#f2b13c'], [R * .55, '#fff4c2']].forEach(([z, k]) => { g.fillStyle = k; for (let y = -Math.ceil(z); y <= z; y++) for (let x = -Math.ceil(z); x <= z; x++) { const w = Math.atan2(y, x), l = z * (.62 + .38 * Math.abs(Math.cos(w * 4))); if (x * x + y * y <= l * l) g.fillRect(X + x, Y + y, 1, 1); } }); }
     if (spark) { const e = (performance.now() - spark.t) / 420; if (e >= 1) spark = null; else { const [a, b] = Casa.toScreen(spark.x + .5, spark.y + .5, 26), r = 3 + e * 11; for (let i = 0; i < 8; i++) { const w = i * Math.PI / 4; g.fillStyle = i % 2 ? '#fff4c2' : '#f2b13c'; g.fillRect(Math.round(a - cam.x + Math.cos(w) * r) - 1, Math.round(b - cam.y + Math.sin(w) * r * .8) - 1, e < .6 ? 3 : 2, e < .6 ? 3 : 2); } } }
     if (luz().luz) { const x = ox, y = oy, S = Casa.sizeOf(place); g.globalCompositeOperation = 'multiply'; g.fillStyle = luz().luz; g.fillRect(0, 0, view.w, y); g.fillRect(0, y + S.h, view.w, view.h); g.fillRect(0, Math.max(0, y), x, S.h + Math.min(0, y)); g.fillRect(x + S.w, Math.max(0, y), view.w, S.h + Math.min(0, y)); g.drawImage(darkOf(place), x, y); g.globalCompositeOperation = 'source-over'; }
     if (place > 3 && lugar()?.sobre) { g.save(); lugar().sobre(g, J); g.restore(); g.imageSmoothingEnabled = false; }
     if (veil) { const e = (performance.now() - veil.t) / 240; g.globalAlpha = Math.max(0, Math.min(1, e < 1 ? e : 2.2 - e)); g.fillStyle = '#1d2130'; g.fillRect(0, 0, view.w, view.h); g.globalAlpha = 1; if (e > 2.2 && !veil.fn) veil = null; }
     [...folk.values(), ...npcs].forEach(p => { if (!p.av) { p.el.hidden = true; return; } const X = (p.av.ax - cam.x) * zoom, Y = (p.av.ay - cam.y - 37) * zoom, w = p.st.offsetWidth / 2 + 8, off = X < -40 || X > innerWidth + 40 || Y < -40 || Y > innerHeight + 160; p.el.hidden = off; if (off) return; p.nm.style.visibility = CUDDLE[doing(p)] ? 'hidden' : ''; p.el.style.transform = `translate(${Math.round(X)}px,${Math.round(Y)}px)`; p.st.style.marginLeft = Math.max(w - X, Math.min(0, innerWidth - w - X)) + 'px'; });
   }
-  let last = 0; function loop(t) { const dt = Math.min(.05, (t - last) / 1000 || 0); last = t; frame = calm ? 0 : Math.floor(t / 220) % 4; quick = calm ? 0 : Math.floor(t / 130) % 8; update(dt); draw(t, dt); requestAnimationFrame(loop); }
+  let last = 0; function loop(t) { const dt = Math.min(.05, (t - last) / 1000 || 0); last = t; frame = calm ? 0 : Math.floor(t / 220) % 4; quick = calm ? 0 : Math.floor(t / 130) % 8; requestAnimationFrame(loop); try { update(dt); draw(t, dt); } catch (e) { rescue(t, e); } }
+  // something a visitor sent broke the drawing: find whose it is, ignore that data and carry on
+  let rescued = 0;
+  function rescue(t, e) {
+    if (t - rescued > 5000) console.warn('desenho', e); rescued = t; const l = [...folk.values()].filter(p => !p.mine && !p.ruim && p.last?.u), tryIt = () => { try { fit(); draw(t, 0); return true; } catch { return false; } };
+    for (const p of l) { p.ruim = true; if (tryIt()) return; p.ruim = false; } l.forEach(p => { p.ruim = true; }); if (!tryIt()) fit();
+  }
 
   /* ---------- places of lugares/: what a file there may use is J, explained in lugares/LEIA.md ---------- */
   const adopted = new Set(); let loose = null, closing = null, mineNow = null, shared = '';
@@ -749,7 +839,7 @@
   J = {
     eu: me, dir: d => { me.dir = d; share(); }, diz: say, balao: (p, t, ms = 4000) => bubble(p, t, ms), falaMorador: (id, t) => { const p = npcs.find(q => q.id === 'm-' + id); if (p) talkTo(p, t, 4000); },
     get ilha() { return isle(me); }, get x() { return me.x - isle(me) * UP; }, get y() { return me.y; }, get hora() { return luz().nome; }, calmo: calm, sorteia: pick, get toque() { return TOUCH; },
-    outros: () => [...folk.values()].filter(p => !p.mine && isle(p) === isle(me)).map(p => ({ id: p.id, nome: p.name, look: p.look, x: p.x - isle(p) * UP, y: p.y, dir: p.dir, dados: p.last?.u?.i === isle(p) ? p.last.u.d : null, pose: p.pose })), get meuId() { return myPeer; },
+    outros: () => [...folk.values()].filter(p => !p.mine && isle(p) === isle(me)).map(p => ({ id: p.id, nome: p.name, look: p.look, x: p.x - isle(p) * UP, y: p.y, dir: p.dir, dados: p.last?.u?.i === isle(p) && !p.ruim ? p.last.u.d ?? null : null, pose: p.pose })), get meuId() { return myPeer; },
     // onde: quadro solto sobre a cena, sem escurecer; teclas e ponteiro ficam com o lugar enquanto ele existe
     quadro(t, el, { aoFechar, aoTeclar } = {}) {
       J.fechaQuadro(); const q = $('quadro'); $('qtitulo').textContent = t; $('qcorpo').replaceChildren(el); q.hidden = false; loose = { aoFechar, aoTeclar }; held.clear(); if (climbing === false) climbing = 'lugar'; q.focus({ preventScroll: true }); return () => J.fechaQuadro();
