@@ -446,6 +446,13 @@ const Casa = (() => {
   const edges = new Set(), fence = w => { for (let t = w.a; t < w.b; t++) if (!(w.doors || []).includes(t)) edges.add(w.ax + w.c + '_' + t); }; WALLS.forEach(fence);
   // adds a whole place to the world: { n, rect, zones, zone(x, y), floor(x, y), walls, items } with walls and items already at n * UP
   function juntar(L) { L = hooks.limpa?.(L) || L; if (L.n) PLACES[L.n] = L; Object.assign(ZONES, L.zones); WALLS.push(...L.walls); ITEMS.push(...L.items); L.items.forEach(i => { if (i.saida) i.noSolid = i.noShadow = true; }); L.items.forEach(block); L.walls.forEach(fence); }
+  // takes pieces of an island away (tudo: its walls too) and gives the floor back; what stays is blocked again
+  function tira(n, f, tudo) {
+    for (let i = ITEMS.length; i--;) { const it = ITEMS[i]; if (isle(it.x) !== n || !f(it)) continue; ITEMS.splice(i, 1); for (let a = 0; a < it.w; a++) for (let b = 0; b < it.d; b++) { solid.delete(key(it.x + a, it.y + b)); soft.delete(key(it.x + a, it.y + b)); } esquece(it.id + '|'); }
+    if (tudo) for (let i = WALLS.length; i--;) { const w = WALLS[i]; if (wallIsle(w) !== n) continue; WALLS.splice(i, 1); for (let t = w.a; t < w.b; t++) edges.delete(w.ax + w.c + '_' + t); }
+    ITEMS.forEach(i => { if (isle(i.x) === n) block(i); });
+  }
+  const esquece = c => { for (const k in spriteCache) if (k.startsWith(c)) delete spriteCache[k]; };
   const inPlace = (x, y) => { const L = PLACES[isle(x)], a = x % UP; return !!L && !L.costa && a >= L.rect[0] && y >= L.rect[1] && a < L.rect[2] && y < L.rect[3] && !(L.limite && !L.limite(a, y)); };
   const inside = (x, y) => x >= 2 * UP ? inPlace(x, y) : x >= UP ? x >= UP + 2 && y >= 3 && x < UP + 32 && y < 17 && zone(x, y) !== 'vao' : x >= 0 && y >= 0 && x < GX && y < GY, free = (x, y) => inside(x, y) && !solid.has(key(x, y));
   const step1 = (x, y, dx, dy) => isle(x + dx) !== isle(x) ? false : dx ? !edges.has('X' + (dx > 0 ? x + 1 : x) + '_' + y) : !edges.has('Y' + (dy > 0 ? y + 1 : y) + '_' + x);
@@ -499,7 +506,7 @@ const Casa = (() => {
   const muro = (n, l, o = 0) => { const D = n * UP + o; return l.map(w => w.ax === 'Y' ? { ...w, a: w.a + D, b: w.b + D, doors: w.doors?.map(t => t + D) } : { ...w, c: w.c + D }); };
   // the pool table of the games room and the bowling alley; mesa() is Sinuca.mesa(), made on the first click
   const sinuca = (id, x, y, mesa) => I(id, x, y, 4, 2, () => [P([.05, .05, 0, 3.9, 1.9, 22], p => { [[.2, .2], [3.5, .2], [.2, 1.5], [3.5, 1.5]].forEach(([a, b]) => p.box(a, b, 0, .3, .3, 10, '#4d2519')); p.box(.05, .05, 10, 3.9, 1.9, 7, '#6d3a24', '#8a4a2e'); p.flat(.25, .25, 3.5, 1.5, 17, '#2f8a63'); [[.25, .25], [2, .25], [3.7, .25], [.25, 1.7], [2, 1.7], [3.7, 1.7]].forEach(([a, b]) => { const [x, y] = p.pt(a, b, 17); p.oval(x, y, 3, 2, INK); }); [[2.6, 1, '#e2453a'], [2.8, .85, '#ffd35c'], [2.8, 1.15, '#4a86d8'], [3, .7, '#8c79d8'], [3, 1, INK], [3, 1.3, '#67b872'], [1, 1, '#ffffff']].forEach(([a, b, k]) => { const [x, y] = p.pt(a, b, 17); p.px(x - 1, y - 3, 3, 3, k); }); const [x, y] = p.pt(.4, 1.25, 19), [X, Y] = p.pt(.9, 1.05, 19); p.quad([[.1, 1.35, 19], [.9, 1.02, 19], [.9, 1.08, 19], [.1, 1.42, 19]], '#e0b878'); })], { label: 'Sinuca', verb: 'Jogar', acoes: J => [['Jogar sinuca', () => mesa().abrir(J)]], use: [[x + 1, y + 2, 'ny'], [x + 2, y + 2, 'ny'], [x - 1, y + 1, 'px'], [x + 4, y, 'nx']] });
-  return { sizeOf, forget, isSoft, juntar, isle, wallIsle, bakePlace, bakeSteps, hooks, PLACES, kit: { chama, sinuca, I, P, seat, CHAIR, plant, art, mix, lit, dim, seeded, chair, C, INK, T, ponha, muro },
+  return { sizeOf, forget, tira, esquece, isSoft, juntar, isle, wallIsle, bakePlace, bakeSteps, hooks, PLACES, kit: { chama, sinuca, I, P, seat, CHAIR, plant, art, mix, lit, dim, seeded, chair, C, INK, T, ponha, muro },
     fits, GX, GY, UP, inside, floorUp, WALL, stair, bakeUpper, SCENE, ZONES, WALLS, ITEMS, zone, floorColor, buildWalls, bakeFloor, itemSprites, place, order, path, beside, can, free, toScreen, toTile, Pen, cv, FACE: { px: 'se', py: 'sw', nx: 'nw', ny: 'ne' } };
 })();
 if (typeof window !== 'undefined') window.Casa = Casa;

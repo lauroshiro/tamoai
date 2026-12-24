@@ -55,6 +55,7 @@ const Dados = (() => {
       ['missoes', 'Missões feitas', D => D.missoes()[0], (v, D) => `${v} de ${D.missoes()[1]}`, (v, D) => [v === D.missoes()[1] ? 'Todas! O bairro inteiro agradece.' : 'Quem tem missão aparece com um sinal amarelo.', 'O bairro dorme mais tranquilo com você por perto.'], 'Procure um sinal amarelo na pracinha.'],
       ['peixe', 'Pescarias', D => D.peixes()[0], br, (v, D) => [`O maior tinha ${br(D.peixes()[1])} cm. Ou assim você conta.`, `${um(D.peixes()[2], 'tipo diferente', 'tipos diferentes')} na coleção.`], 'O lago fica ao lado do bosque.'],
       ['moeda', 'Moedas ganhas', D => D.n('ganhou'), br, (v, D) => [`Você gastou ${br(D.n('gastou'))}. ${D.n('gastou') > v ? 'Haja economia!' : 'Que controle!'}`, `Empilhadas, dariam ${v * .2 < 100 ? br(v * .2, 1) + ' cm' : br(v * .002, 1) + ' m'}.`], 'Jogos e missões pagam em moedas.'],
+      ['mapa', 'Compras para a casa', D => D.n('compras'), br, (v, D) => [`${um(D.n('moveis'), 'coisa já está no lugar', 'coisas já estão no lugar')}.`, 'O caminhão da entrega já sabe o caminho.'], 'A Topstop e a MeloyRerlin ficam atrás da avenida.'],
       ['presente', 'Fliperamas jogados', D => D.n('fliper'), br, () => ['Os botões ainda estão quentes.', 'Só mais uma ficha. Só mais uma!'], 'A sala de jogos tem quatro máquinas.']
     ]]
   ];
@@ -65,7 +66,7 @@ const Dados = (() => {
     suco: ['suco', 'Sede de vitória', 'sucos', D => D.n('suco'), [3, 25, 100], br], garfo: ['pizza', 'Bom de garfo', 'comidas', D => COMES.reduce((a, k) => a + D.n(k), 0), [10, 50, 200], br], agente: ['missoes', 'Agente secreto', 'missões', D => D.missoes()[0], [1, 5, 10], br], robo: ['robo', 'Caça-robôs', 'vitórias no PC', D => D.vitorias('pc'), [3, 25, 100], br],
     rival: ['trofeu', 'Rival de respeito', 'vitórias em pessoas', D => D.vitorias('gente'), [1, 10, 50], br], amor: ['saudar', 'Coração mole', 'abraços e beijos', D => D.n('abracos') + D.n('beijos'), [5, 25, 100], br], fala: ['conversa', 'Tagarela', 'mensagens', D => D.n('msgs'), [20, 200, 1000], br], luva: ['soco', 'Punho de pelúcia', 'socos', D => D.n('socos'), [10, 100, 500], br],
     fundo: ['suco', 'Fundo do copo', 'de uma vez só', D => D.n('viradas'), [3, 25, 100], br], gari: ['lixo', 'Bom de mira', 'na lixeira', D => D.n('cestas'), [3, 15, 50], br],
-    pesca: ['peixe', 'Papo de pescador', 'peixes', D => D.peixes()[0], [5, 25, 100], br], soneca: ['hora3', 'Soneca olímpica', 'cochilando', D => D.n('afk'), [300, 3600, 28800], tempo]
+    lar: ['mapa', 'Lar, doce lar', 'móveis colocados', D => D.n('moveis'), [1, 15, 60], br], pesca: ['peixe', 'Papo de pescador', 'peixes', D => D.peixes()[0], [5, 25, 100], br], soneca: ['hora3', 'Soneca olímpica', 'cochilando', D => D.n('afk'), [300, 3600, 28800], tempo]
   };
   const RECORDES = [['Cobrinha', 'Cobrinha', 'pontos'], ['Quebra-blocos', 'Quebra-blocos', 'pontos'], ['Repete as luzes', 'Repete as luzes', 'pontos'], ['padaria', 'Enrolar pão de queijo', 'pontos'], ['pizza', 'Pizza', 'pontos'], ['sorvete', 'Torre de sorvete', 'bolas'], ['parque.patos', 'Tiro ao pato', 'pontos'], ['catecismo', 'Breve Catecismo', 'certas']];
   const el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x !== undefined) e.textContent = x; if (t === 'button') e.type = 'button'; return e; };

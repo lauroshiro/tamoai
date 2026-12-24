@@ -10,6 +10,7 @@
    Mensagens (JSON). Da página: oi {s: segredo da aba, a: segredo do aparelho}, p {p: o que mudou na presença, t: 1 se é inteira},
    j/l {c: canal}, e {c, t, v: pacote}, bl {n, c: coleção}, bs {n, c, d, v}, ba {n, c, d}.
    zc {n, s: sessão da conta} liga esta aba a uma conta; z {n, f: lista | gente | cria | poe | abre | manda | lida | sai, ...} são as conversas privadas (WhatsUp).
+   t {n, f: compra | grava | devolve, l: número do lote, v} são os terrenos: a Sala decide quem comprou primeiro, um por conta, e só o dono muda o seu.
    x {n, f, ...} é o xadrez que vale rating, e xm o aviso de volta: ver xadrez-juiz.js.
    Conversa privada: a Sala só responde e só entrega a quem está no grupo, conferindo a sessão a cada pedido. Ela não é cifrada: quem cuida do servidor consegue ler.
    Do servidor: zm {g, m}, zg {} (os grupos mudaram), ola {eu, g: [[peer, aparelho, presença]]}, p {d, a?, p, t}, sai {d}, e {d, c, t, v}, r {n, v | erro}, bd {c, d, v}, rep.
@@ -35,6 +36,7 @@ const facil = p => /^(\d)\1+$/.test(p) || '01234567890123456789'.includes(p) || 
 // o que a página pode guardar na conta: textos curtos com nomes conhecidos
 const dadosDe = v => { if (!objeto(v)) return null; const l = Object.entries(v); if (l.length > 200 || !l.every(([k, x]) => ITEM.test(k) && typeof x === 'string')) return null; const s = JSON.stringify(v); return s.length > DADOS ? null : s; };
 
+const LOTES = 9, TERRA = { compra: 1, grava: 1, devolve: 1 };
 const GRUPO = 10, GRUPOS = 40, RECADOS = 300, ZAP = { lista: 1, gente: 1, cria: 1, poe: 1, abre: 1, manda: 1, lida: 1, sai: 1 }, LIMPA = /[\u0000-\u001f\u007f-\u009f\u061c\u200b\u200e\u200f\u2028-\u202e\u2060-\u206f\ufeff]/g;
 
 export default {
@@ -141,10 +143,21 @@ export class Sala extends DurableObject {
     if (m.k === 'p') { if (!objeto(m.p)) return; const v = this.vivos.get(f.peer), t = m.t || !v; if (!m.t && !v) return this.manda(w, { k: 'rep' }); const p = t ? m.p : { ...v, ...m.p }; for (const k in p) if (p[k] === null) delete p[k]; if (JSON.stringify(p).length > TEXTO) return; this.vivos.set(f.peer, p); return this.todos({ k: 'p', d: f.peer, ...(v ? {} : { a: f.ap }), p: m.p, t: t ? 1 : 0 }, w); }
     if (m.k === 'j' || m.k === 'l') { if (!CANAL.test(m.c)) return; const c = f.c.filter(x => x !== m.c); if (m.k === 'j') c.push(m.c); return w.serializeAttachment({ ...f, c: c.slice(-6) }); }
     if (m.k === 'e') { if (f.c.includes(m.c) && CANAL.test(m.t)) this.todos({ k: 'e', d: f.peer, c: m.c, t: m.t, v: m.v }, w, o => o.c?.includes(m.c)); return; }
-    if (m.k === 'zc') { const c = await this.dona(m.s); if (!c || c.prov) return this.manda(w, { k: 'r', n: m.n, erro: 'sessao' }); w.serializeAttachment({ ...this.ficha(w), u: c.u, sh: await resumo(m.s) }); return this.manda(w, { k: 'r', n: m.n, v: c.nome }); }
+    if (m.k === 'zc') { const c = await this.dona(m.s); if (!c || c.prov) return this.manda(w, { k: 'r', n: m.n, erro: 'sessao' }); w.serializeAttachment({ ...this.ficha(w), u: c.u, sh: await resumo(m.s) }); return this.manda(w, { k: 'r', n: m.n, v: c.nome, id: await this.idDono(c.u) }); }
     if (m.k === 'z') return this.manda(w, { k: 'r', n: m.n, ...(!this.daConta(f) ? { erro: 'sessao' } : Object.hasOwn(ZAP, m.f) ? this['zap_' + m.f](f.u, m, f) : { erro: 'pedido' }) });
+    if (m.k === 't') return this.manda(w, { k: 'r', n: m.n, ...(this.daConta(f) ? await this.terra(w, f.u, m) : { erro: 'sessao' }) });
     if (m.k === 'x') return this.manda(w, { k: 'r', n: m.n, ...(this.daConta(f) ? this.juiz.pede(f.u, m.f, objeto(m.o) ? m.o : {}) : { erro: 'sessao' }) });
     if (['bl', 'bs', 'ba'].includes(m.k)) { const r = this.banco(w, m); this.manda(w, { k: 'r', n: m.n, ...r }); }
+  }
+  /* ---------- terrenos: documentos lote-1 a lote-9 da coleção "lugares", no formato de nuvem.js ({ v: texto, t }) ---------- */
+  // o que os outros veem como dono é um resumo da conta, nunca o usuário
+  async idDono(u) { return 'c' + (await resumo('dono de terreno ' + u)).slice(0, 16); }
+  lote(l) { const o = this.sql.exec("SELECT v FROM docs WHERE c = 'lugares' AND d = ?", 'lote-' + l).toArray()[0]; try { const v = JSON.parse(JSON.parse(o.v).v); return objeto(v) && v.u ? v : null; } catch { return null; } }
+  async terra(w, conta, { f, l, v }) {
+    if (!Object.hasOwn(TERRA, f) || !Number.isInteger(l) || l < 1 || l > LOTES) return { erro: 'pedido' }; const id = await this.idDono(conta), tem = this.lote(l); let novo; // daqui em diante não há espera: ninguém entra no meio
+    if (f === 'compra') { if (tem) return { erro: 'vendido' }; for (let i = 1; i <= LOTES; i++) if (this.lote(i)?.u === id) return { erro: 'ja-tem' }; novo = { u: id, n: String(v?.n ?? '').replace(LIMPA, ' ').trim().slice(0, 16) }; }
+    else { if (tem?.u !== id) return { erro: 'fora' }; if (f === 'devolve') novo = { u: '' }; else { if (!objeto(v)) return { erro: 'pedido' }; novo = { ...v, u: id }; } }
+    const s = JSON.stringify(novo); if (s.length > 6000) return { erro: 'pedido' }; const t = Date.now(), d = 'lote-' + l, doc = { v: s, t }; this.sql.exec("INSERT OR REPLACE INTO docs (c, d, t, v) VALUES ('lugares', ?, ?, ?)", d, t, JSON.stringify(doc)); this.todos({ k: 'bd', c: 'lugares', d, v: doc }, w); return { v: novo, doc };
   }
   /* ---------- WhatsUp: conversas privadas ---------- */
   // a aba ainda é da conta? Sair ou trocar o PIN apaga a sessão, e a partir daí ela não lê nem recebe mais nada
@@ -193,7 +206,7 @@ export class Sala extends DurableObject {
   banco(w, { k, c, d, v }) {
     if (c !== 'conversa' && c !== 'lugares') return { erro: 'invalid_argument' };
     if (k === 'bl') return { v: this.sql.exec('SELECT d, v FROM docs WHERE c = ? ORDER BY t DESC LIMIT ?', c, OBJETOS).toArray().map(o => [o.d, JSON.parse(o.v)]) };
-    if (!CHAVE.test(d)) return { erro: 'invalid_argument' }; if (k === 'ba') return { erro: 'permission_denied' };
+    if (!CHAVE.test(d)) return { erro: 'invalid_argument' }; if (k === 'ba' || c === 'lugares' && /^lote-/.test(d)) return { erro: 'permission_denied' };
     if (!objeto(v) || JSON.stringify(v).length > 7000) return { erro: 'invalid_argument' }; const t = Date.now(), tem = this.sql.exec('SELECT 1 FROM docs WHERE c = ? AND d = ?', c, d).toArray().length;
     if (c === 'conversa') {
       if (tem) return { v: 1 }; if (typeof v.n !== 'string' || typeof v.s !== 'string') return { erro: 'invalid_argument' }; v = { n: v.n.slice(0, 40), s: v.s.slice(0, 600), t };

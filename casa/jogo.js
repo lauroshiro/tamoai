@@ -49,6 +49,18 @@
      the ones left far behind are thrown away, so a tablet never holds the whole world */
   const obras = new Map(), feitas = new Set([0, 1]), pedidas = new Map(), pesa = n => MUNDO[n] || n === 3;
   const obra = n => { if (!obras.has(n)) obras.set(n, (function* () { const l = []; delete porIlha[n]; for (const q of Casa.WALLS.filter(q => Casa.wallIsle(q) === n)) { yield; l.push(...Casa.buildWalls([q]).map(Casa.place)); } yield* juntaNos(l, Casa.ITEMS.filter(i => Casa.isle(i.x) === n)); if (!sheets[n]) sheets[n] = yield* Casa.bakeSteps(n); })()); return obras.get(n); };
+  // some pieces of an island were changed (moradia.js): its nodes are put together again at once, its ground is painted aside and swapped when ready
+  const repinta = new Map();
+  function renova(ns) {
+    ns.forEach(n => {
+      Casa.ITEMS.forEach(i => { if (Casa.isle(i.x) !== n) return; byId[i.id] = i; if (i.label === 'Vaso') i.seats.forEach(q => THRONES.add(q)); if (Moradia.portaDe[i.id]) { DOORS[i.id] = Moradia.portaDe[i.id]; } if (i.movel && (i.estados || Array.isArray(i.verb))) { SHARED[i.id] = i.estados || [true]; HOME[i.id] = n; } });
+      const its = Casa.ITEMS.filter(i => Casa.isle(i.x) === n);
+      if (!MUNDO[n]) { adopted.add(n); const l = Math.floor(n / 10) % 10, d = n % 10; FROM[n] = l ? 100 + d : Terras.LOTES[d - 1].n; delete porIlha[n]; delete sheets[n]; delete darks[n]; addNodes(Casa.buildWalls(Casa.WALLS.filter(w => Casa.wallIsle(w) === n)).map(Casa.place), its); }
+      else if (!feitas.has(n)) { obras.delete(n); delete sheets[n]; delete porIlha[n]; }
+      else { const w = porIlha[n].filter(o => o.wall).map(o => o.get()); delete porIlha[n]; addNodes(w, its); const f = Casa.bakeSteps(n); repinta.set(n, f); const vai = () => { if (repinta.get(n) !== f) return; const t = performance.now(); do { const r = f.next(); if (r.done) { if (feitas.has(n)) sheets[n] = r.value; repinta.delete(n); return; } } while (performance.now() - t < 5); setTimeout(vai, 16); }; vai(); }
+      folk.forEach(p => { if (!p.mine && p.last && Casa.isle(p.last.x) === n && isle(p) !== n) { p.goal = null; follow(p, p.last.x, p.last.y, p.last.s === 1 || p.last.s === 2 ? p.last.s : 0); } });
+    });
+  }
   const aberta = n => !Lugares.por[n] || adopted.has(n); // its file was already read
   const trabalha = (n, ms) => { if (feitas.has(n)) return true; if (!aberta(n)) return false; const t = performance.now(); do { if (obra(n).next().done) { feitas.add(n); return true; } } while (performance.now() - t < ms); return false; };
   const garante = n => { if (pesa(n)) trabalha(n, 1e9); };
@@ -104,7 +116,7 @@
   const same = (a, b) => !!a && a.x === b.x && a.y === b.y, taken = s => npcs.some(p => same(p.seat, s)) || [...folk.values()].some(p => !p.mine && (same(p.seat, s) || same(p.sitting, s))), crowded = (x, y) => [...folk.values()].some(p => !p.mine && p.goal && p.goal[0] === x && p.goal[1] === y);
   const swings = Casa.ITEMS.filter(i => i.swing), swingOf = s => { for (const i of swings) { const k = i.seats.indexOf(s); if (k >= 0) return [i, k]; } return null; };
   const THRONES = new Set(Casa.ITEMS.filter(i => i.label === 'Vaso').flatMap(i => i.seats));
-  const VERSAO = '2.8'; // goes up with every update of the game
+  const VERSAO = '3.0'; // goes up with every update of the game
   let mark = null, climbing = false, cover = false;
   // A new order in mid step finishes the step first, so nobody slides back to the last tile
   const heading = p => p.route.length && !p.seat ? [Math.sign(p.route[0][0] - p.x), Math.sign(p.route[0][1] - p.y)] : [0, 0];
@@ -145,7 +157,7 @@
   function options(it, p) {
     if (it === dogItem) return dogOptions();
     if (it.id === 'casinha') return [['Chamar a Lani para dormir', () => go(it.use, () => { me.dir = 'nw'; sendDog(2, 4, 'lie', 40000); say('Boa noite, Lani Catarina.'); })]];
-    if (it.id === 'bolaCristal') return npcOptions(npcs.find(p => p.id === 'm-haiku')); if (it.who) return npcOptions(it.who); if (it.id === 'hora') return [['Automático (relógio)', () => setHora(null), fixa === null], ...HORAS.map((h, i) => [h.nome, () => setHora(i), i === fixa])];
+    if (it.id === 'bolaCristal') return npcOptions(npcs.find(p => p.id === 'm-haiku')); if (it.who) return it.who.npc ? npcOptions(it.who) : genteOptions(it.who); if (it.id === 'hora') return [['Automático (relógio)', () => setHora(null), fixa === null], ...HORAS.map((h, i) => [h.nome, () => setHora(i), i === fixa])];
     const mine = J.opcoes(it, p); if (mine) return mine;
     if (it.sleep) { const open = l => { const f = l.filter(s => !taken(s)); return f.length ? f : l; }; return [['Deitar', () => sit(nearest(open(it.lie), p || me), () => say('Zzz…', 5000))], ['Sentar na cama', () => sit(nearest(open(it.seats), p || me))]]; }
     if (it.seats && it.board) return [[mesaDe(it).verbo, () => mesaDe(it).joga(it.seats[0])], ['Sentar', () => sit(it.seats[0])]];
@@ -317,7 +329,7 @@
   let missoes = { opcoes: () => [], lani: () => [], coisas: () => [], passo() {}, sinal: () => '' }, news = null, match = null, myAct = ['', '', 0], live = null, state = 'wait', msgs = [], msgId = 0, dest = null;
   function share(to) {
     if (to) dest = [Math.round(to[0]), Math.round(to[1])]; if (!live) return; if (fase()) return naEntrada(); const [x, y] = dest || tileOf(), e = { ...disc.estado };
-    live.presence({ lb: 0, n: me.name, l: { ...me.look, name: '' }, x, y, d: DIRS.indexOf(me.dir), s: me.seat ? me.seat.lie ? 2 : 1 : 0, c: CUPS.indexOf(me.cup), mq: me.mao ? Math.ceil(me.mao.q * 20) : undefined, m: msgs, z: me.pose || undefined, u: J.vivo(), o: Object.fromEntries(Object.entries(world).filter(([q]) => q === 'lani' || !HOME[q] || HOME[q] === isle(me))), k: e, w: talkLog.podeGravar ? 1 : 0, af: me.afk ? 1 : undefined, zp: me.zap ? 1 : undefined, v: voz.ligado ? 1 : 0, a: myAct, j: match }).catch(() => {});
+    live.presence({ lb: 0, n: me.name, l: { ...me.look, name: '' }, x, y, d: DIRS.indexOf(me.dir), s: me.seat ? me.seat.lie ? 2 : 1 : 0, c: CUPS.indexOf(me.cup), mq: me.mao ? Math.ceil(me.mao.q * 20) : undefined, m: msgs, z: me.pose || undefined, u: J.vivo(), o: Object.fromEntries(Object.entries(world).filter(([q]) => q === 'lani' || !HOME[q] || HOME[q] === isle(me))), k: e, w: talkLog.podeGravar ? 1 : 0, af: me.afk ? 1 : undefined, zp: me.zap ? 1 : undefined, v: voz.ligado ? 1 : 0, a: myAct, j: match, ...namoro.campos }).catch(() => {});
   }
   function hearWorld(q) {
     let changed = false; const o = q.o && typeof q.o === 'object' ? q.o : {};
@@ -370,7 +382,7 @@
       const name = nameFor(q.n, p);
       if (!p) { if (folk.size >= 60) return; p = person({ id: o.peer, name }); tag(p); folk.set(o.peer, p); talkLog.aviso(name + ' entrou'); }
       p.raw = o.presence; p.last = q; p.name = name; p.nm.textContent = name; p.nm.hidden = false; p.nm.classList.toggle('mic', q.v === 1); p.look = Avatar.clean(q.l); p.cup = CUPS[q.c] || null; mao.nivel(p, p.cup, q.mq); p.endDir = DIRS[q.d] || 'se'; p.pose = text(q.z, 24); p.afk = q.af === 1; p.zap = q.zp === 1; afkTag(p); { const t = q.u?.t; if (Array.isArray(t) && Number.isFinite(t[1]) && t[1] > (p.newsT || 0) && Math.abs(Date.now() - t[1]) < 8000) { p.newsT = t[1]; if (isle(p) === isle(me)) !p.mudo && bubble(p, Segura.texto(text(t[0], 80), talkLog.filtro), 4500); } const aqui = !!q.u && q.u.i === isle(me), parou = p.jogava && !aqui; p.jogava = aqui; /* closed the game or left: the others must know */ if (aqui || parou) queueMicrotask(() => { try { lugar()?.recebe?.(J, { id: p.id, nome: p.name, look: p.look, dados: aqui ? q.u.d ?? null : null }); } catch (e) { console.warn('dados recusados', e); } }); }
-      if (!p.mudo && (p.gestos ||= Segura.ritmo(20, 1e4))()) hearAct(p, q.a); follow(p, q.x, q.y, q.s === 1 || q.s === 2 ? q.s : 0); if (!p.route.length && !p.seat) p.dir = p.endDir; hearChat(p, q.m); if (!p.mudo && (p.mexe ||= Segura.ritmo(60, 1e4))()) hearWorld(q);
+      if (!p.mudo && (p.gestos ||= Segura.ritmo(20, 1e4))()) hearAct(p, q.a); p.mh = typeof q.mh === 'string' ? q.mh : null; namoro.ouve(p); follow(p, q.x, q.y, q.s === 1 || q.s === 2 ? q.s : 0); if (!p.route.length && !p.seat) p.dir = p.endDir; hearChat(p, q.m); if (!p.mudo && (p.mexe ||= Segura.ritmo(60, 1e4))()) hearWorld(q);
     } catch (e) { console.warn('presença recusada', e); } });
     count();
   }
@@ -454,7 +466,7 @@
     const c = l.parentElement, [u, v] = Terras.naFoto(...eu); requestAnimationFrame(() => { c.scrollLeft = u * l.offsetWidth - c.clientWidth / 2; c.scrollTop = v * l.offsetHeight - c.clientHeight / 2; });
     $('destinos').replaceChildren(...busGroups());
   }
-  const abrePlano = () => { const w = planOf === 'mundo', n = isle(me); $('aqui').hidden = n < 3 || !!MUNDO[n]; $('aqui').textContent = Lugares.por[n]?.nome || 'Biblioteca'; $('mundiv').hidden = $('destinos').hidden = !w; $('plantav').hidden = w; TABS.forEach((id, i) => $(id).setAttribute('aria-pressed', ['mundo', 0, 1, n][i] === planOf)); w ? drawWorld() : drawPlan(); };
+  const abrePlano = () => { const w = planOf === 'mundo', n = isle(me); $('aqui').hidden = n < 3 || !!MUNDO[n]; $('aqui').textContent = Lugares.por[n]?.nome || Casa.PLACES[n]?.nome || 'Biblioteca'; $('mundiv').hidden = $('destinos').hidden = !w; $('plantav').hidden = w; TABS.forEach((id, i) => $(id).setAttribute('aria-pressed', ['mundo', 0, 1, n][i] === planOf)); w ? drawWorld() : drawPlan(); };
   TABS.forEach((id, i) => { $(id).onclick = () => { planOf = ['mundo', 0, 1, isle(me)][i]; abrePlano(); }; });
   $('mapa').onclick = e => { const r = e.target.getBoundingClientRect(), x = Math.floor((e.clientY - r.top) / r.height * planLen()) + planOf * UP, y = 19 - Math.floor((e.clientX - r.left) / r.width * 20); dlg.close(); if (Casa.free(x, y)) teleporta(x, y); else if (isle(me) === planOf) toward(x, y); };
   const groups = () => [...new Set(Lugares.LISTA.filter(l => l.pronto).map(l => l.grupo))].map(g => [g, Lugares.LISTA.filter(l => l.pronto && l.grupo === g).map(l => [l.n, l.nome])]);
@@ -465,7 +477,7 @@
   const local = e => { const r = cvs.getBoundingClientRect(); return [(e.clientX - r.left) / zoom + cam.x, (e.clientY - r.top) / zoom + cam.y]; };
   let drawn = []; const WALL = {};
   function hit(px, py) {
-    for (let i = drawn.length - 1; i >= 0; i--) { const n = drawn[i]; if (n.a < .6) continue; const [ox, oy] = n.salto || [0, 0], sx = px + ox, sy = py + oy; if (n.coisa) { const o = n.coisa; if (o.item && Math.abs(sx - n.ax) < (o.r || 12) && sy < n.ay + 4 && sy > n.ay - (o.h || 12) - 8) return o.item; continue; } if (n.avatar?.dog) { const x = Math.floor(sx - n.ax + Lani.AX), y = Math.floor(sy - n.ay + Lani.AY), c = Lani.sprite(dog.dir, dog.mood || 'stand', 0); if (x >= 0 && y >= 0 && x < c.width && y < c.height && c.getContext('2d').getImageData(x, y, 1, 1).data[3]) return dogItem; continue; } if (n.avatar) { const c = Avatar.sprite(n.avatar.look, n.avatar.dir, n.avatar.seat ? 'sit' : 'stand'), x = Math.floor(sx - n.ax + Avatar.AX), y = Math.floor(sy - n.ay + Avatar.AY); if (n.avatar.npc && x >= 0 && y >= 0 && x < c.width && y < c.height && c.getContext('2d').getImageData(x, y, 1, 1).data[3]) return npcItems[npcs.indexOf(n.avatar)]; continue; } if (!n.item && !n.tall) continue; const s = n.get(), x = Math.floor(sx - s.sx), y = Math.floor(sy - s.sy); if (x < 0 || y < 0 || x >= s.img.width || y >= s.img.height) continue; if (s.img.getContext('2d').getImageData(x, y, 1, 1).data[3]) return n.item || WALL; }
+    for (let i = drawn.length - 1; i >= 0; i--) { const n = drawn[i]; if (n.a < .6) continue; const [ox, oy] = n.salto || [0, 0], sx = px + ox, sy = py + oy; if (n.coisa) { const o = n.coisa; if (o.item && Math.abs(sx - n.ax) < (o.r || 12) && sy < n.ay + 4 && sy > n.ay - (o.h || 12) - 8) return o.item; continue; } if (n.avatar?.dog) { const x = Math.floor(sx - n.ax + Lani.AX), y = Math.floor(sy - n.ay + Lani.AY), c = Lani.sprite(dog.dir, dog.mood || 'stand', 0); if (x >= 0 && y >= 0 && x < c.width && y < c.height && c.getContext('2d').getImageData(x, y, 1, 1).data[3]) return dogItem; continue; } if (n.avatar) { const c = Avatar.sprite(n.avatar.look, n.avatar.dir, n.avatar.seat ? 'sit' : 'stand'), x = Math.floor(sx - n.ax + Avatar.AX), y = Math.floor(sy - n.ay + Avatar.AY); if (n.avatar.npc && x >= 0 && y >= 0 && x < c.width && y < c.height && c.getContext('2d').getImageData(x, y, 1, 1).data[3]) return npcItems[npcs.indexOf(n.avatar)]; if (!n.avatar.npc && !n.avatar.mine && x >= 0 && y >= 0 && x < c.width && y < c.height && c.getContext('2d').getImageData(x, y, 1, 1).data[3]) return n.avatar.item ||= { id: 'gente', who: n.avatar, get label() { return this.who.name; }, verb: 'Chamar', use: [], x: 0, y: 0, w: 1, d: 1 }; continue; } if (!n.item && !n.tall) continue; const s = n.get(), x = Math.floor(sx - s.sx), y = Math.floor(sy - s.sy); if (x < 0 || y < 0 || x >= s.img.width || y >= s.img.height) continue; if (s.img.getContext('2d').getImageData(x, y, 1, 1).data[3]) return n.item || WALL; }
     const [x, y] = real(...Casa.toTile(px, py)); // things that are only floor (a bowling lane) have no drawing to click on
     return Casa.ITEMS.find(i => i.chao && x >= i.x && x < i.x + i.w && y >= i.y && y < i.y + i.d) || null;
   }
@@ -476,7 +488,7 @@
   }
   // a finger on the floor does not walk while the joystick is on the screen; objects, doors and people still answer
   let dedo = false; cvs.addEventListener('pointerdown', e => { dedo = e.pointerType === 'touch'; });
-  cvs.addEventListener('click', e => { if (!cam) return; $('palco').focus({ preventScroll: true }); if (!menu.hidden) return closeMenu(); wake(); emojis(false); const [sx, sy] = local(e), it = hit(sx, sy), [x, y] = real(...Casa.toTile(sx, sy)); if (it === WALL) return; if (it?.verb) { hover = null; return use(it, { x, y }, e.clientX, e.clientY); } if (dedo && mostra.setas) return; toward(x, y); });
+  cvs.addEventListener('click', e => { if (!cam) return; $('palco').focus({ preventScroll: true }); if (!menu.hidden) return closeMenu(); wake(); emojis(false); const [sx, sy] = local(e), it = hit(sx, sy), [x, y] = real(...Casa.toTile(sx, sy)); if (Moradia.toque(it, x, y)) return; if (it === WALL) return; if (it?.verb) { hover = null; return use(it, { x, y }, e.clientX, e.clientY); } if (dedo && mostra.setas) return; toward(x, y); });
   const tip = $('dica');
   cvs.addEventListener('pointermove', e => { if (e.pointerType === 'touch' || !cam) return; const [sx, sy] = local(e), it = hit(sx, sy), [x, y] = real(...Casa.toTile(sx, sy)); hover = it?.verb ? { it } : !it && Casa.free(x, y) ? { x, y } : null; cvs.style.cursor = hover ? 'pointer' : 'default'; tip.hidden = !hover?.it || !menu.hidden; if (hover?.it) { tip.textContent = hover.it.label; tip.style.transform = `translate(${Math.min(e.clientX + 14, innerWidth - 230)}px,${e.clientY + 18}px)`; } });
   cvs.addEventListener('pointerleave', () => { hover = null; tip.hidden = true; });
@@ -651,6 +663,17 @@
       if (now > praise && isle(dog) === home && gap2(p, dog) < 2) { praise = now + 45000; talkTo(p, pick(['Que cachorra linda!', 'Oi, Lani! Quem é a boa menina?', 'Posso fazer carinho nela?']), 3500); }
     });
   }
+  // clicking on another player: a greeting, holding hands, dating (namoro.js)
+  const perto = p => f => { if (!folk.has(p.id)) return say(p.name + ' já saiu.'); if (isle(p) !== isle(me)) return goTo(p); const [x, y] = tileOf(p); go(p.seat ? Casa.beside(x, y) : [[x, y], ...around(x, y)].slice(1), () => { face(me, Math.round(p.x) - me.x, Math.round(p.y) - me.y); share(); f(); }); };
+  function genteOptions(p) {
+    const k = kindOf([me, p]), n = perto(p); return [[k === 'beijo' ? 'Beijar' : k === 'abraco' ? 'Abraçar' : 'Cumprimentar', () => n(cuddle)], ...namoro.opcoes(p, n), [p.mudo ? 'Ouvir de novo' : 'Silenciar', () => { p.mudo = !p.mudo; p.el.classList.toggle('mudo', p.mudo); if (p.mudo) p.st.querySelectorAll('.balao').forEach(b => b.remove()); }]];
+  }
+  const namoro = Namoro.criar({ eu: me, J: { lembra: (...a) => J.lembra(...a), guarda: (...a) => J.guarda(...a), painel: (...a) => J.painel(...a), bip: (...a) => J.bip(...a), anuncia: t => J.anuncia(t) }, quem: () => Moradia.eu, manda: () => share(), diz: (t, ms) => say(t, ms), livre: () => !dlg.open && !loose && !climbing && !Moradia.arrumando && !mesas.some(m => m.jogo.aberto), peer: () => myPeer });
+  // hand in hand: whoever gave the hand walks beside the other; the keys or the joystick let go
+  setInterval(() => {
+    if (!me.mh) return; const p = folk.get(me.mh); if (!p || held.size || me.free || !namoro.casal(me, p) || climbing && climbing !== 'lugar') { me.mh = null; return share(); } if (p.seat || me.seat || CUDDLE[doing(me)] || CUDDLE[doing(p)] || document.hidden) return;
+    const a = isle(me), b = isle(p); if (a !== b && !(MUNDO[a] && MUNDO[b])) { me.mh = null; share(); return goTo(p); } const [u, v] = a === b ? [0, 0] : desvio(b, a), [x, y] = tileOf(p), d = Math.hypot(p.x + u - me.x, p.y + v - me.y), L = [[1, -1], [-1, 1], [1, 0], [0, 1], [-1, 0], [0, -1]].map(([i, j]) => [x + i, y + j]).filter(([i, j]) => Casa.free(i, j)); if (d < 1.6 && (p.route.length || d > .6)) { if (!me.route.length && !p.route.length && p.dir !== me.dir) { me.dir = p.dir; share(); } return; } if (!L.length) return; if (d > 3) me.fast = performance.now() + 500; go(d < 2.5 ? L : L.slice(0, 2));
+  }, 220);
   function npcOptions(p) {
     const m = p.npc, near = f => () => { p.stopT = performance.now() + 9000; const [x, y] = tileOf(p); go(m.atende ? m.atende.map(([a, b]) => [a + isle(p) * UP, b]) : p.seat ? Casa.beside(x, y) : [[x, y], ...around(x, y)].slice(1), () => { face(me, Math.round(p.x) - me.x, Math.round(p.y) - me.y); share(); f(); }); };
     const chat = () => { p.talk = true; dados.soma('papos'); Papo.abrir({ guia: m.guia ? Guia : null, modelo: m.modelo, id: m.id, nome: p.name, look: p.look, quem: me.name, lugar: whereIs(p), falas: m.falas, aoFalar: t => talkTo(p, t.length > 150 ? t.slice(0, 147) + '…' : t, 9000), aoFechar: () => { p.talk = false; if (!dlg.open) $('palco').focus({ preventScroll: true }); } }); };
@@ -792,10 +815,10 @@
     return g === 'ele,ele' ? 'firme' : g === 'ela,ela' ? 'beijinhos' : 'cotovelo';
   }
   Object.keys(GREET).forEach(k => { CUDDLE[k] = 1; });
-  const kindOf = l => { const k = l.map(kin); if (k.includes(null) || new Set(k).size < l.length) return l.length === 2 ? greet(...l) : null; return l.length === 3 ? 'familia' : k.includes('fam3') || l.some(p => p.look.age !== 'adulto') ? 'abraco' : 'beijo'; };
+  const kindOf = l => { if (l.length === 2 && namoro.casal(...l)) return namoro.adultos(...l) ? 'beijo' : 'abraco'; const k = l.map(kin); if (k.includes(null) || new Set(k).size < l.length) return l.length === 2 ? greet(...l) : null; return l.length === 3 ? 'familia' : k.includes('fam3') || l.some(p => p.look.age !== 'adulto') ? 'abraco' : 'beijo'; };
   function cuddle() {
     if (climbing || me.seat || CUDDLE[doing(me)]) return;
-    const l = [...folk.values(), ...npcs].filter(p => !p.mine && !p.seat && !p.talk && !CUDDLE[doing(p)] && near2(me, p)).sort((p, q) => !!p.npc - !!q.npc || gap(p) - gap(q)), all = [me]; l.forEach(p => { if (all.length < 3 && kindOf([...all, p])) all.push(p); });
+    const l = [...folk.values(), ...npcs].filter(p => !p.mine && !p.seat && !p.talk && !CUDDLE[doing(p)] && near2(me, p)).sort((p, q) => namoro.casal(me, q) - namoro.casal(me, p) || !!p.npc - !!q.npc || gap(p) - gap(q)), all = [me]; l.forEach(p => { if (all.length < 3 && kindOf([...all, p])) all.push(p); });
     if (all.length < 2) return say('Chegue pertinho de alguém e ' + (TOUCH ? 'toque em Saudar.' : 'aperte B.'));
     const kind = kindOf(all); held.clear(); tapUntil = 0; me.free = false; me.route = []; me.done = null; mark = null; me.x = me.tx = Math.round(me.x); me.y = me.ty = Math.round(me.y); dest = tileOf(); embrace(kind, all); send(kind, all.slice(1).map(p => p.id).join(' '));
   }
@@ -1024,6 +1047,7 @@
       if (n.item?.mirror && n.a > .9) reflect(n.item, snap);
     }); }); cam = chao;
     g.globalAlpha = 1;
+    folk.forEach(p => { const q = p.mh && (p.mh === myPeer ? me : folk.get(p.mh)); if (q && q !== p && q.mh !== p.id | p.id < q.id && p.av && q.av && !p.seat && !q.seat && isle(p) === isle(q) | gap2(p, q) < 3 && !CUDDLE[doing(p)] && !CUDDLE[doing(q)] && namoro.casal(p, q) && Math.abs(p.av.ay - q.av.ay) < 18) Namoro.bracos(g, p, q, Math.round(p.av.ax - (p.av.cam || cam).x), Math.round(p.av.ay - (p.av.cam || cam).y), Math.round(q.av.ax - (q.av.cam || cam).x), Math.round(q.av.ay - (q.av.cam || cam).y)); });
     { const seen = new Set(), now = performance.now(); folk.forEach(p => { // hearts over a kiss or a hug
       if (!CUDDLE[doing(p)] || GREET[doing(p)] || !p.hug || !p.av || seen.has(p.hug[2])) return; seen.add(p.hug[2]); const t = ACTS[p.act] - (p.actT - now), n = p.act === 'beijo' ? 5 : p.act === 'familia' ? 8 : 3, w = p.act === 'familia' ? 30 : 12, cx = p.hug[2].reduce((s, o) => s + (o.av?.ax || 0), 0) / p.hug[2].length - (p.av.cam || cam).x, top = Math.min(...p.hug[2].map(o => o.av?.ay || 1e9)) - (p.av.cam || cam).y - 34;
       for (let i = 0; i < n; i++) { const e = (t - 260 - i * 150) / 1500; if (e < 0 || e > 1) continue; const x = Math.round(cx + (n > 1 ? (i * 7 % n) / (n - 1) - .5 : 0) * 2 * w + (calm ? 0 : Math.sin(e * 6 + i * 2) * 2)), y = Math.round(top - (calm ? 6 : e * 26)); g.globalAlpha = Math.min(1, (1 - e) * 2.5);
@@ -1034,7 +1058,7 @@
     if (luz().luz && MUNDO[place]) { // several streets in sight: the lamps of all of them on one sheet, brightest wins, then over the scene
       const c = noite.c, q = c.getContext('2d'); if (c.width !== view.w || c.height !== view.h) { c.width = view.w; c.height = view.h; } q.globalCompositeOperation = 'source-over'; q.fillStyle = luz().luz; q.fillRect(0, 0, view.w, view.h); q.globalCompositeOperation = 'lighten'; partes.forEach(p => q.drawImage(darkOf(p.n), Math.round(p.x), Math.round(p.y))); g.globalCompositeOperation = 'multiply'; g.drawImage(c, 0, 0); g.globalCompositeOperation = 'source-over';
     } else if (luz().luz) { const { x, y } = partes.find(q => q.n === place), S = Casa.sizeOf(place); g.globalCompositeOperation = 'multiply'; g.fillStyle = luz().luz; g.fillRect(0, 0, view.w, y); g.fillRect(0, y + S.h, view.w, view.h); g.fillRect(0, Math.max(0, y), x, S.h + Math.min(0, y)); g.fillRect(x + S.w, Math.max(0, y), view.w, S.h + Math.min(0, y)); g.drawImage(darkOf(place), x, y); g.globalCompositeOperation = 'source-over'; }
-    if (place > 3 && lugar()?.sobre) { g.save(); lugar().sobre(g, J); g.restore(); g.imageSmoothingEnabled = false; }
+    if (place > 3 && lugar()?.sobre) { g.save(); lugar().sobre(g, J); g.restore(); g.imageSmoothingEnabled = false; } if (Moradia.arrumando) { g.save(); Moradia.sobre(g); g.restore(); }
     if (veil) { const e = (performance.now() - veil.t) / 240; g.globalAlpha = Math.max(0, Math.min(1, e < 1 ? e : 2.2 - e)); g.fillStyle = '#1d2130'; g.fillRect(0, 0, view.w, view.h); g.globalAlpha = 1; if (e > 2.2 && !veil.fn) veil = null; }
     [...folk.values(), ...npcs].forEach(p => { if (!p.av) { p.el.hidden = true; return; } const c = p.av.cam || cam, X = (p.av.ax - c.x) * zoom, Y = (p.av.ay - c.y - 37) * zoom, w = p.st.offsetWidth / 2 + 8, off = X < -40 || X > innerWidth + 40 || Y < -40 || Y > innerHeight + 160; p.el.hidden = off; if (off) return; p.nm.style.visibility = CUDDLE[doing(p)] ? 'hidden' : ''; p.el.style.transform = `translate(${Math.round(X)}px,${Math.round(Y)}px)`; p.st.style.marginLeft = Math.max(w - X, Math.min(0, innerWidth - w - X)) + 'px'; });
   }
@@ -1076,8 +1100,8 @@
     divulga: d => { const s = JSON.stringify(d ?? null); if (s.length > 700) throw Error('divulga: no máximo 700 letras'); if (s === shared) return; shared = s; mineNow = d ?? null; share(); },
     vivo: () => mineNow === null && !(news && Date.now() - news[1] < 8000) ? undefined : { i: isle(me), d: mineNow, t: news && Date.now() - news[1] < 8000 ? news : undefined },
     pose: p => { me.pose = p || ''; share(); }, segura: (c, ms) => hold(c, ms), conta: (k, n) => dados.soma(k, n), usa: k => { dados.soma(k); act(me, 'usa'); J.bip(140, .05, 'square', .04); }, placar: (k, r) => dados.placar(k, r), solta: () => hold(null),
-    get moedas() { return purse; }, ganha: (n, t) => { dados.soma('ganhou', Math.round(n)); purse = Math.min(9999, purse + Math.max(0, Math.round(n))); store.set('moedas', purse); purseLine(); if (t) say(t); },
-    paga: n => { if (purse < n) { say('Faltam ' + (n - purse) + ' moedas. Dá para ganhar na sala de jogos!'); return false; } purse -= n; dados.soma('gastou', n); store.set('moedas', purse); purseLine(); return true; },
+    get moedas() { return purse; }, ganha: (n, t) => { dados.soma('ganhou', Math.round(n)); purse = Math.min(99999, purse + Math.max(0, Math.round(n))); store.set('moedas', purse); purseLine(); if (t) say(t); },
+    paga: n => { if (purse < n) { say('Faltam ' + (n - purse) + ' moedas. Dá para ganhar na sala de jogos!'); return false; } purse -= n; dados.soma('gastou', n); store.set('moedas', purse); purseLine(); return true; }, devolve: n => { purse = Math.min(99999, purse + n); store.set('moedas', purse); purseLine(); },
     guarda: (k, v) => store.set('lugar.' + k, v), lembra: (k, d) => store.get('lugar.' + k, d), recorde: (k, v) => { const r = store.get('recorde.' + k, 0); if (v > r) store.set('recorde.' + k, v); return Math.max(r, v || 0); },
     estado: id => on[id], muda: (id, v) => set(id, v), senta: (it, i = 0, f) => sit((typeof it === 'string' ? byId[it] : it).seats[i], f), levanta: stand, ocupado: s => taken(s), quemSenta: s => [...folk.values()].find(p => same(p.seat, s) || same(p.sitting, s)) || null,
     vai: (x, y, f) => go([[x + isle(me) * UP, y]], f), surge: (x, y, dir) => { me.seat = null; me.route = []; me.done = null; me.free = false; me.x = me.tx = x + isle(me) * UP; me.y = me.ty = y; if (dir) me.dir = dir; share([me.x, y]); }, prende: v => { climbing = v ? 'lugar' : false; held.clear(); }, viaja: n => ride(n),
@@ -1094,6 +1118,7 @@
       if (it.seats) l.push(['Sentar', () => sit(nearest([...it.seats].sort((a, b) => taken(a) - taken(b)).filter((s, i) => !i || !taken(s)), p || me))]); return l;
     }
   };
+  Moradia.liga(J, { renova, mapa: () => { planOf = 'mundo'; panel('plan'); }, vai: (x, y) => teleporta(x, y, 'ne', 'Lar, doce lar!'), sai: (x, y) => leaveBy(() => appear(x, y, 's', () => say('Esta casa foi desmontada.'))) });
   missoes = Missoes.criar({ lembra: (k, d) => store.get(k, d), guarda: (k, v) => store.set(k, v), ganha: (n, t) => J.ganha(n, t), diz: t => say(t, 6000), toca: (f, d, em) => J.bip(f, d, 'triangle', .06, em), fala: (p, t) => { talkTo(p, t, 8000); say(p.name + ': ' + t, 8000); marcas(); }, calmo: calm }); const marcas = () => npcs.forEach(p => { const s = missoes.sinal(p.npc.id); if (s) p.nm.dataset.sinal = s; else delete p.nm.dataset.sinal; }); marcas(); setInterval(marcas, 1000);
   purseLine(); $('quadro').addEventListener('pointerdown', () => { if (me.afk) afk(false); }); $('qfechar').onclick = () => J.fechaQuadro();
 
@@ -1148,7 +1173,7 @@
   }
   // the spot of the last visit, when the place still opens and there is room there
   async function antes() {
-    const v = store.get('onde', null); if (!Array.isArray(v) || ![0, 1, 2].every(i => Number.isInteger(v[i])) || v[0] < 0 || v[1] < 0 || v[1] >= UP || !(v[0] < 4 || MUNDO[v[0]] || Lugares.por[v[0]]) || trancado(Lugares.por[v[0]])) return null; const [n, a, y, dir] = v, x = a + n * UP;
+    const v = store.get('onde', null); if (!Array.isArray(v) || ![0, 1, 2].every(i => Number.isInteger(v[i])) || v[0] < 0 || v[1] < 0 || v[1] >= UP || !(v[0] < 4 || MUNDO[v[0]] || Lugares.por[v[0]] || v[0] > 99 && v[0] < 120) || trancado(Lugares.por[v[0]])) return null; const [n, a, y, dir] = v, x = a + n * UP; if (n > 99) { for (let i = 0; i < 25 && !Casa.PLACES[n]; i++) await new Promise(ok => setTimeout(ok, 120)); if (!Casa.PLACES[n]) return null; }
     if (n > 1 && !await Promise.race([prontifica(n), new Promise(ok => setTimeout(() => ok(false), 9000))])) return null; if (n > 3) adopt(n);
     const l = [[x, y], ...Casa.beside(x, y)].find(q => Casa.free(...q)); if (l && Object.hasOwn(AHEAD, dir)) me.dir = dir; return l || null;
   }
@@ -1159,5 +1184,5 @@
     zoom = store.get('zoom', 0) || (innerWidth < 560 ? 2 : Math.max(2, Math.min(4, Math.round(Math.min(innerWidth / 420, innerHeight / 290))))); fit(); if (d?.msg) $('msg').value = d.msg; requestAnimationFrame(loop); connect(); lugar()?.chegou?.(J); [0, 1].forEach(n => setTimeout(() => sheet(n), 600 + n * 500)); if (d && Number.isInteger(d.x)) { if (!me.name) who(); } else openCover(() => { if (me.name) { Chegada.parte(); say('Que bom te ver de novo!'); avisaNovidades(); } else who(); });
   };
   window.claude?.hot?.snapshot?.(() => ({ x: me.tx, y: me.ty, on, msg: $('msg').value })); window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
-  window.__casa = { get trilha() { return trilha; }, J, adopt, ride, byId, hora: setHora, damas, xadrez, me, dog, dogOptions, sendDog, folk, share, voz, listeners, npcs, npcOptions, world, on: () => on, options: id => options(byId[id]), disc, go, cam: () => cam, zoom: () => zoom, get nodes() { return porIlha.flat(); }, feitas, sheets, trecho, prontifica, teleporta, noMundo, parteDe, elosDe, entre };
+  window.__casa = { get trilha() { return trilha; }, J, adopt, ride, byId, hora: setHora, damas, xadrez, me, dog, dogOptions, sendDog, genteOptions, folk, share, voz, listeners, npcs, npcOptions, world, on: () => on, options: id => options(byId[id]), disc, go, cam: () => cam, zoom: () => zoom, get nodes() { return porIlha.flat(); }, feitas, sheets, trecho, prontifica, teleporta, noMundo, parteDe, elosDe, entre };
 }
