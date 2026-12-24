@@ -18,6 +18,6 @@ const Lugares = (() => {
     });
   }
   // a file shared by several places, read once: lugares/<nome>.js. A place that needs one says precisa: Lugares.junto('nome')
-  const extra = {}, junto = nome => extra[nome] ||= new Promise(ok => { const s = document.createElement('script'); s.src = 'lugares/' + nome + '.js'; s.onload = () => ok(true); s.onerror = () => { delete extra[nome]; s.remove(); ok(false); }; document.head.append(s); });
+  const extra = {}, junto = nome => extra[nome] ||= nome === 'natureza' && typeof Natureza !== 'undefined' ? Promise.resolve(true) : new Promise(ok => { const s = document.createElement('script'); s.src = 'lugares/' + nome + '.js'; s.onload = () => ok(true); s.onerror = () => { delete extra[nome]; s.remove(); ok(false); }; document.head.append(s); });
   return { LISTA: T, por, carregar, junto };
 })();

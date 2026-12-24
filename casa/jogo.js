@@ -19,7 +19,7 @@
   const dog = person({ id: 'lani', dog: true, x: 3, y: 5, tx: 3, ty: 5, dir: 'se', mood: '' }), dogItem = { id: 'lani', label: 'Lani Catarina', verb: 'Brincar' };
 
   /* ---------- scene graph ---------- */
-  const UP = Casa.UP, isUp = p => p.x >= UP, isle = p => Casa.isle(p.x), OFF = n => Casa.toScreen(n * UP, 0).map((v, i) => v - Casa.toScreen(0, 0)[i]);
+  const UP = Casa.UP, isUp = p => isle(p) >= 1, isle = p => Casa.isle(Math.round(p.x)), OFF = n => Casa.toScreen(n * UP, 0).map((v, i) => v - Casa.toScreen(0, 0)[i]);
   const wallSprites = Casa.buildWalls().map(Casa.place), sheets = [];
   // the ground of each island, painted the first time it is needed (start() warms them up one by one)
   let recent = []; const sheet = n => sheets[n] || keep(n), keep = n => { recent = [n, ...recent.filter(q => q !== n)]; recent.slice(4).filter(q => q > 3).forEach(q => { delete sheets[q]; delete darks[q]; Casa.forget(q); recent = recent.filter(o => o !== q); }); return sheets[n] = paint(n); };
@@ -74,7 +74,7 @@
   const same = (a, b) => !!a && a.x === b.x && a.y === b.y, taken = s => npcs.some(p => same(p.seat, s)) || [...folk.values()].some(p => !p.mine && (same(p.seat, s) || same(p.sitting, s))), crowded = (x, y) => [...folk.values()].some(p => !p.mine && p.goal && p.goal[0] === x && p.goal[1] === y);
   const swings = Casa.ITEMS.filter(i => i.swing), swingOf = s => { for (const i of swings) { const k = i.seats.indexOf(s); if (k >= 0) return [i, k]; } return null; };
   const THRONES = new Set(Casa.ITEMS.filter(i => i.label === 'Vaso').flatMap(i => i.seats));
-  const VERSAO = '1.2'; // goes up with every update of the game
+  const VERSAO = '1.3'; // goes up with every update of the game
   let mark = null, climbing = false, cover = false;
   // A new order in mid step finishes the step first, so nobody slides back to the last tile
   const heading = p => p.route.length && !p.seat ? [Math.sign(p.route[0][0] - p.x), Math.sign(p.route[0][1] - p.y)] : [0, 0];
@@ -232,7 +232,7 @@
     catch (e) { say(e?.name === 'NotFoundError' ? 'Nenhum microfone foi encontrado neste aparelho.' : 'O microfone não foi liberado. No celular, abra pelo navegador, porque o aplicativo do Claude não libera.', 8000); }
     asking = false; micPaint(); share();
   }
-  function voice() { const c = space(me); if (live && c !== channel) { channel = c; voz.sala(live, c); } voz.atualizar(); if (voz.ligado) micPaint(); folk.forEach(p => { const v = (p.talkT || 0) > performance.now(); if (v !== p.talking) { p.talking = v; p.nm.classList.toggle('fala', v); } }); }
+  function voice() { const c = space(me); if (live?.sala && c !== channel) { channel = c; voz.sala(live.sala, c); } voz.atualizar(); if (voz.ligado) micPaint(); folk.forEach(p => { const v = (p.talkT || 0) > performance.now(); if (v !== p.talking) { p.talking = v; p.nm.classList.toggle('fala', v); } }); }
   const disc = Caixa.criar({ som: () => voz.som, faixas: DISCS, erro: () => say('Essa música não tocou neste navegador.') }); disc.volume = store.get('disco', .8);
   const discLight = () => { on.vitrola = disc.estado.on ? disc.estado.m : false; };
   function playDisc(id) {
@@ -315,11 +315,20 @@
   const talkLog = Conversa.criar({ lista: $('linhas'), nota: $('notaconversa'), limpar: $('limpar') }); talkLog.aoMudar = () => share(); talkLog.calado = id => !!folk.get(id)?.mudo;
   const EMOJI = /^(?:\p{Extended_Pictographic}|\p{Emoji_Modifier}|\u200d|\ufe0f|\s){1,12}$/u;
   function talk(p, t, i, save) { if (p.mudo) return; bubble(p, Segura.texto(t, talkLog.filtro), 8000, EMOJI.test(t) ? 'grande' : ''); talkLog.nova({ id: (p.mine ? myPeer : p.id) + '-' + i, nome: p.name, texto: t, minha: p.mine, gravo: save }); if (!p.mine && damas.aberto && p.id === rivalId) damas.fala(Segura.texto(t, talkLog.filtro)); }
+  // why there is no live connection, in words the player can send back
+  let motivo = ''; async function porque(c) {
+    const u = await window.claude?.use?.('user').catch(() => null), id = u && await u.id(), edita = u && await u.canEdit(), grava = u && await u.can('data.write');
+    motivo = (c === 'revoked' ? 'O acesso mudou enquanto o jogo estava aberto. Feche e abra o link de novo.' : !id && !edita ? 'O Claude não reconheceu a sua conta aqui. Entre em claude.ai com o e-mail convidado e abra o link de novo.' : !edita ? 'A sua conta foi reconhecida, mas sem permissão de Editor. Peça ao dono para mudar o convite para Editor.' : 'A conexão falhou. Feche o jogo e abra de novo.') + ` (código: ${c}, conta ${id ? 'sim' : 'não'}, editor ${edita ? 'sim' : 'não'}, grava ${grava === null || !u ? '?' : grava ? 'sim' : 'não'})`;
+    if (dlg.open && !$('p-online').hidden) peopleList();
+  }
   async function connect() {
-    const slow = setTimeout(() => { if (!live) { state = 'off'; count(); } }, 15000), r = await window.claude?.use?.('room').catch(() => null); clearTimeout(slow);
-    if (!r) { state = 'off'; return count(); } live = r; let t = 0;
-    const fail = () => { state = 'off'; live = null; voz.sala(null); [...folk.keys()].forEach(leave); count(); };
-    r.onPeers(onPeople, fail); r.onConnection(ok => { clearTimeout(t); if (ok) { state = 'on'; count(); share(); } else if (state === 'on') t = setTimeout(() => { state = 'down'; count(); }, 2000); }, fail); share();
+    const usa = n => Promise.resolve(window.claude?.use?.(n)).catch(() => null), sala = usa('room'), banco = usa('db'); let r = await Promise.race([sala, new Promise(ok => setTimeout(ok, 9000, 0))]), t = 0;
+    const db = await Promise.race([banco, new Promise(ok => setTimeout(ok, r ? 1500 : 9000, null))]), p = Ponte.criar({ banco: db });
+    if (!r && !db) { state = 'off'; count(); porque('sem-sala'); r = await sala; if (!r) return; } // the answer can take more than a minute
+    const fail = e => { if (!live) return; porque(e?.code || 'desconhecido'); state = 'off'; live = null; voz.sala(null); [...folk.keys()].forEach(leave); count(); };
+    if (r) p.entra(r); else { porque('sem-sala'); sala.then(q => { if (q && live === p) { channel = null; p.entra(q); } }); } live = p;
+    p.onPeers(onPeople, fail); p.onConnection(ok => { clearTimeout(t); if (ok) { state = 'on'; count(); share(); } else if (state === 'on') t = setTimeout(() => { state = 'down'; count(); }, 2000); }); share();
+    setTimeout(() => { if (live === p && state === 'wait') { state = 'off'; count(); } }, 15000);
   }
   const here = () => climbing === true && !isle(me) ? 'estar' : Casa.zone(Math.round(me.x), Math.round(me.y)); // the stairs belong to the living room
   function room() { const Z = Casa.ZONES[here()]; if ($('comodo').textContent !== Z[0]) { $('comodo').textContent = Z[0]; $('area').textContent = Z[1]; } }
@@ -331,15 +340,15 @@
     if (k === 'notes') { on.mesaE = true; $('notas').value = store.get('notas', ''); } if (k === 'plan') { planOf = isle(me); drawPlan(); } if (!dlg.open) dlg.showModal(); if (k === 'notes') $('notas').focus();
   }
   // who is here and where; opened by the plate in the corner
-  const whereIs = p => { const n = isle(p); if (n > 3) return Lugares.por[n]?.nome || 'Rua'; const z = Casa.ZONES[Casa.zone(...tileOf(p))]; return (n < 2 ? 'Casa, ' : '') + (z ? n < 2 ? z[0].toLowerCase().replace('da criança', 'Família 3').replace('fam2 e fam1', 'Principal') : z[0] : 'rua'); };
+  const eRua = n => !!Casa.PLACES[n]?.rua, whereIs = p => { const n = isle(p); if (n > 3 && !eRua(n)) return Lugares.por[n]?.nome || 'Rua'; const z = Casa.ZONES[Casa.zone(...tileOf(p))]; return (n < 2 ? 'Casa, ' : '') + (z ? n < 2 ? z[0].toLowerCase().replace('da criança', 'Família 3').replace('fam2 e fam1', 'Principal') : z[0] : 'rua'); };
   let listed = '';
   function peopleList(force = true) {
     const l = [...folk.values()].sort((a, b) => b.mine - a.mine), k = l.map(p => p.id + p.name + whereIs(p) + p.last?.v + p.mudo).join('|'); if (!force && k === listed) return; listed = k; const ul = document.createElement('ul'), note = document.createElement('p');
     l.forEach(p => { const li = document.createElement('li'), c = document.createElement('canvas'), d = document.createElement('div'), b = document.createElement('b'), s = document.createElement('span'); c.width = c.height = 44; Avatar.draw(c.getContext('2d'), p.look, { x: 22, y: 45, dir: 's', pose: 'stand' }); b.textContent = (p.name || 'Sem apelido') + (p.mine ? ' (você)' : ''); s.textContent = whereIs(p) + ((p.mine ? voz.ligado : p.last?.v === 1) ? ', microfone ligado' : '') + (p.mudo ? ', silenciado por você' : ''); d.append(b, s); li.append(c, d);
       if (!p.mine) { const go2 = document.createElement('button'); go2.type = 'button'; go2.textContent = 'Ir até lá'; go2.onclick = () => { dlg.close(); goTo(p); }; const mute = document.createElement('button'); mute.type = 'button'; mute.textContent = p.mudo ? 'Ouvir de novo' : 'Silenciar'; mute.setAttribute('aria-pressed', !!p.mudo); mute.onclick = () => { p.mudo = !p.mudo; p.el.classList.toggle('mudo', p.mudo); if (p.mudo) p.st.querySelectorAll('.balao').forEach(b => b.remove()); peopleList(); }; li.append(go2, mute); } ul.append(li); });
-    note.textContent = state === 'on' ? l.length < 2 ? 'Só você por enquanto.' : '' : 'Sem conexão ao vivo agora: a lista mostra só você.'; $('p-online').replaceChildren(ul, note);
+    note.textContent = state === 'on' ? (l.length < 2 ? 'Só você por enquanto.' : '') + (live && !live.sala ? ' Você entrou pelo caminho reserva: dá para conversar e brincar junto, com um segundinho de atraso e sem microfone.' : '') : 'Sem conexão ao vivo agora: a lista mostra só você. ' + motivo; $('p-online').replaceChildren(ul, note);
   }
-  function goTo(p) { if (!folk.has(p.id)) return say(p.name + ' já saiu.'); const n = isle(p), there = () => { const [x, y] = tileOf(p), s = [[x + 1, y], [x, y + 1], [x - 1, y], [x, y - 1]].filter(([a, b]) => Casa.free(a, b)); go(s.length ? s : Casa.beside(x, y)); }; n > 3 && n !== isle(me) ? ride(n).then(() => setTimeout(there, 700)) : there(); }
+  function goTo(p) { if (!folk.has(p.id)) return say(p.name + ' já saiu.'); const n = isle(p), there = () => { const [x, y] = tileOf(p), s = [[x + 1, y], [x, y + 1], [x - 1, y], [x, y - 1]].filter(([a, b]) => Casa.free(a, b)); go(s.length ? s : Casa.beside(x, y)); }; Lugares.por[n] && n !== isle(me) ? ride(n).then(() => setTimeout(there, 700)) : there(); }
   $('placa').onclick = () => { if (me.name && !cover) panel('online'); }; setInterval(() => { if (dlg.open && !$('p-online').hidden) peopleList(false); }, 1000);
   dlg.addEventListener('close', () => { if (dlg.open) return; on.mesaE = false; ed.fechar(); J.fechou(); }); dlg.addEventListener('click', e => { if (e.target === dlg) dlg.close(); });
   $('fechar').onclick = () => dlg.close();
@@ -358,11 +367,14 @@
     q.fillStyle = '#23262e'; Casa.WALLS.forEach(w => { if (Casa.wallIsle(w) !== planOf) return; const thin = w.rail ? 2 : 4; for (let t = w.a; t < w.b; t++) if (!(w.doors || []).includes(t)) w.ax === 'Y' ? q.fillRect(2 + (20 - w.c) * k - 2, 2 + (t - o) * k - 2, thin, k + 4) : q.fillRect(2 + (19 - t) * k - 2, 2 + (w.c - o) * k - 2, k + 4, thin); });
     if (isle(me) === planOf) { const at = [2 + (19.5 - me.y) * k, 2 + (me.x - o + .5) * k]; q.fillStyle = '#ffffff'; q.beginPath(); q.arc(...at, 8, 0, 7); q.fill(); q.fillStyle = '#c4562f'; q.beginPath(); q.arc(...at, 5.5, 0, 7); q.fill(); }
     TABS.forEach((id, i) => $(id).setAttribute('aria-pressed', i === planOf)); $('outros').value = planOf > 3 ? planOf : '';
-    $('lugares').replaceChildren(...Object.values(Casa.ZONES).filter(z => z[2] && mine(z[2][0])).map(z => { const b = document.createElement('button'), s = document.createElement('span'); b.type = 'button'; s.textContent = z[1]; b.append(z[0], s); b.onclick = () => { dlg.close(); planOf > 3 && isle(me) !== planOf ? ride(planOf) : go([z[2]]); }; return b; }));
+    $('lugares').replaceChildren(...Object.values(Casa.ZONES).filter(z => z[2] && mine(z[2][0])).map(z => { const b = document.createElement('button'), s = document.createElement('span'); b.type = 'button'; s.textContent = z[1]; b.append(z[0], s); b.onclick = () => { dlg.close(); Lugares.por[planOf] && isle(me) !== planOf ? ride(planOf) : go([z[2]]); }; return b; }));
+    // on a street, also the doors that open onto it: the walk ends inside
+    if (planOf > 1 && !Lugares.por[planOf]) $('lugares').append(...Casa.ITEMS.filter(i => i.portal && mine(i.x) && DOORS[i.id] && i.label).map(i => { const b = document.createElement('button'); b.type = 'button'; b.textContent = i.label; b.onclick = () => { dlg.close(); go(i.use, () => cross(i)); }; return b; }));
   }
   TABS.forEach((id, i) => { $(id).onclick = () => { planOf = i; drawPlan(); }; });
-  $('mapa').onclick = e => { const r = e.target.getBoundingClientRect(), x = Math.floor((e.clientY - r.top) / r.height * planLen()) + planOf * UP, y = 19 - Math.floor((e.clientX - r.left) / r.width * 20); dlg.close(); planOf > 3 && isle(me) !== planOf ? ride(planOf) : toward(x, y); };
+  $('mapa').onclick = e => { const r = e.target.getBoundingClientRect(), x = Math.floor((e.clientY - r.top) / r.height * planLen()) + planOf * UP, y = 19 - Math.floor((e.clientX - r.left) / r.width * 20); dlg.close(); Lugares.por[planOf] && isle(me) !== planOf ? ride(planOf) : toward(x, y); };
   const groups = () => [...new Set(Lugares.LISTA.filter(l => l.pronto).map(l => l.grupo))].map(g => [g, Lugares.LISTA.filter(l => l.pronto && l.grupo === g)]);
+  { const o = document.createElement('optgroup'); o.label = 'Ruas'; o.append(...Cidade.RUAS.map(n => new Option(Casa.PLACES[n].nome, n))); $('outros').append(o); }
   $('outros').append(...groups().map(([g, l]) => { const o = document.createElement('optgroup'); o.label = g; o.append(...l.map(q => new Option(q.nome, q.n))); return o; })); $('outros').hidden = !groups().length;
   $('outros').onchange = async e => { const n = +e.target.value; if (!n) return; if (await Lugares.carregar(n)) { adopt(n); planOf = n; } drawPlan(); };
   function busList() { $('p-onibus').replaceChildren(...groups().flatMap(([g, l]) => { const h = document.createElement('h3'), d = document.createElement('div'); h.textContent = g; d.append(...l.map(q => { const b = document.createElement('button'); b.type = 'button'; b.textContent = q.nome; b.onclick = () => { dlg.close(); ride(q.n); }; return b; })); return [h, d]; })); }
@@ -457,7 +469,8 @@
   /* ---------- doors between places: walk to the door, fade, and come out on the other side ---------- */
   // each door: [where it leads, tile where you come out, heading]
   const DOORS = { portaoRua: [2, [2 * UP + 13, 10], 'se'], portaCasa: [0, [27, 10], 'nw'], portaBib: [3, [3 * UP + 15, 15], 'ne'], saidaBib: [2, [2 * UP + 29, 1], 'sw'], portaJogos: [4, [4 * UP + 13, 14], 'ne'], portaBurger: [5, [5 * UP + 13, 14], 'ne'] };
-  const FROM = { 1: 0, 2: 0, 3: 2 }; Lugares.LISTA.forEach(l => { FROM[l.n] = 2; }); // the bus takes to every place without a door of its own
+  Object.entries(Cidade.PORTAS).forEach(([k, [n, [x, y], d]]) => { DOORS[k] = [n, [x, y], d]; });
+  const FROM = { 1: 0, 2: 0, 3: 2 }; Lugares.LISTA.forEach(l => { FROM[l.n] = Cidade.PAI[l.n] ?? 2; }); Object.assign(FROM, Cidade.PAI); // the bus takes to every place without a door of its own
   const doorFrom = (a, b) => Casa.ITEMS.find(i => i.portal && Casa.isle(i.x) === a && DOORS[i.id]?.[0] === b) || (a === 2 && Lugares.por[b] ? { id: 'onibus', use: byId.ponto.use, para: b } : null);
   const landing = it => { const n = it.para ?? DOORS[it.id][0], e = Casa.PLACES[n]?.entrada; return e ? [n, [e[0] + n * UP, e[1]], e[2]] : DOORS[it.id]; }; // the way into each place starts in FROM
   function nextIsle(a, b) { for (let n = b; n !== undefined; n = FROM[n]) if (FROM[n] === a) return n; return FROM[a]; }
@@ -467,7 +480,7 @@
   function appear(x, y, dir, then) { const was = lugar(); me.pose = ''; me.seat = null; me.route = []; me.done = null; me.x = me.tx = x; me.y = me.ty = y; me.dir = dir; cam = null; climbing = false; Papo.fechar(); J.troca(was); share([x, y]); if (then) then(); }
   function leaveBy(then) { climbing = 'porta'; held.clear(); tapUntil = 0; me.free = false; mark = null; fade(then); }
   function cross(it, then) {
-    const n = it.para ?? DOORS[it.id][0], ready = Lugares.carregar(n);
+    const n = it.para ?? DOORS[it.id][0], L = Lugares.por[n]; if (trancado(L)) return go(it.use, () => { held.clear(); tapUntil = 0; me.free = false; if (!dlg.open) pedeSenha(L, () => cross(it, then)); }); const ready = Lugares.carregar(n);
     return go(it.use, async () => {
       const u = it.use.find(q => q[0] === me.x && q[1] === me.y) || it.use[0]; me.dir = Casa.FACE[u[2]]; climbing = 'porta'; held.clear(); tapUntil = 0; me.free = false;
       if (!await ready) { climbing = false; return say('Esse lugar não abriu agora. Tente de novo daqui a pouco.'); } adopt(n);
@@ -476,12 +489,13 @@
   }
   // straight to a place, from wherever you are (the map and the bus)
   // the tree house only opens for who knows the password; Téo, in the square, tells it
-  let errou = 0; function pedeSenha(L) {
+  const trancado = L => !!L?.senha && !store.get('senha.' + L.id, 0);
+  let errou = 0; function pedeSenha(L, entra = () => ride(L.n)) {
     const f = document.createElement('form'), p = document.createElement('p'), i = document.createElement('input'), b = document.createElement('button'); p.textContent = L.dica; p.setAttribute('role', 'status'); i.maxLength = 20; i.autocomplete = 'off'; i.setAttribute('aria-label', 'Senha'); i.style.cssText = 'font:inherit;padding:8px 10px;width:min(240px,100%);border:2px solid #2b2230'; b.className = 'vai'; b.textContent = 'Entrar'; b.style.marginLeft = '8px'; f.append(p, i, b);
-    f.onsubmit = e => { e.preventDefault(); if (i.value.normalize('NFD').replace(/[^a-z]/gi, '').toLowerCase() === L.senha) { store.set('senha.' + L.id, 1); fecha(); ride(L.n); } else { p.textContent = ++errou > 2 ? 'Psiu… começa com J e é um docinho de goma.' : 'Não é essa. ' + L.dica; i.select(); } }; const fecha = J.painel('Qual é a senha?', f); i.focus();
+    f.onsubmit = e => { e.preventDefault(); if (i.value.normalize('NFD').replace(/[^a-z]/gi, '').toLowerCase() === L.senha) { store.set('senha.' + L.id, 1); fecha(); entra(); } else { p.textContent = ++errou > 2 ? 'Psiu… começa com J e é um docinho de goma.' : 'Não é essa. ' + L.dica; i.select(); } }; const fecha = J.painel('Qual é a senha?', f); i.focus();
   }
   async function ride(n) {
-    if (climbing) return; const L = Lugares.por[n]; if (L.senha && !store.get('senha.' + L.id, 0)) return pedeSenha(L); me.route = []; me.done = null; climbing = 'porta'; held.clear(); if (!await Lugares.carregar(n)) { climbing = false; return say('Esse lugar não abriu agora. Tente de novo daqui a pouco.'); }
+    if (climbing) return; const L = Lugares.por[n]; if (trancado(L)) return pedeSenha(L); me.route = []; me.done = null; climbing = 'porta'; held.clear(); if (!await Lugares.carregar(n)) { climbing = false; return say('Esse lugar não abriu agora. Tente de novo daqui a pouco.'); }
     climbing = false; adopt(n); const e = Casa.PLACES[n].entrada; travel(e[0] + n * UP, e[1], e[2], 'Chegamos: ' + L.nome + '!', 'Bi-bi! Todos a bordo.');
   }
   function travel(x, y, dir, t, go = 'Vrum, vrum!') { say(go); leaveBy(() => appear(x, y, dir, () => say(t))); }
@@ -825,13 +839,15 @@
   }
 
   /* ---------- places of lugares/: what a file there may use is J, explained in lugares/LEIA.md ---------- */
+  const povoa = n => (Casa.PLACES[n].gente || []).forEach((m, k) => { const p = npcOf(Moradores.prepara(m, k + n * 7, n * UP)); npcTag(p); npcs.push(p); npcItems.push(npcCard(p)); });
+  Cidade.RUAS.forEach(povoa);
   const adopted = new Set(); let loose = null, closing = null, mineNow = null, shared = '';
   function adopt(n) {
-    const L = Casa.PLACES[n]; if (n < 4 || !L || adopted.has(n)) return; adopted.add(n); const its = Casa.ITEMS.filter(i => Casa.isle(i.x) === n), street = byId['porta' + ({ 4: 'Jogos', 5: 'Burger' }[n] || '')], back = street ? [street.use[0][0], 1] : byId.ponto.use[0];
-    its.forEach(i => { byId[i.id] = i; if (i.swing) swings.push(i); if (i.saida || i.id === 'saidaBurger') { Object.assign(i, { portal: true, noSolid: true, noShadow: true, verb: i.verb || 'Sair' }); DOORS[i.id] = [2, [back[0], back[1]], 'sw']; } if (i.estados || Array.isArray(i.verb)) { SHARED[i.id] = i.estados || [true]; HOME[i.id] = n; } });
+    const L = Casa.PLACES[n]; if (n < 4 || !L || L.rua || adopted.has(n)) return; adopted.add(n); const its = Casa.ITEMS.filter(i => Casa.isle(i.x) === n), street = Casa.ITEMS.find(i => i.portal && DOORS[i.id]?.[0] === n), back = street ? [street.use[0][0], 1] : byId.ponto.use[0];
+    its.forEach(i => { byId[i.id] = i; if (i.swing) swings.push(i); if (i.saida || i.id === 'saidaBurger') { Object.assign(i, { portal: true, noSolid: true, noShadow: true, verb: i.verb || 'Sair' }); DOORS[i.id] = [Casa.isle(back[0]), [back[0], back[1]], 'sw']; } if (i.estados || Array.isArray(i.verb)) { SHARED[i.id] = i.estados || [true]; HOME[i.id] = n; } });
     Object.entries(L.partilha || {}).forEach(([k, f]) => { SHARED[k] = f; HOME[k] = n; });
     addNodes(Casa.buildWalls(Casa.WALLS.filter(w => Casa.wallIsle(w) === n)).map(Casa.place), its);
-    (L.gente || []).forEach((m, k) => { const p = npcOf(Moradores.prepara(m, k + n * 7, n * UP)); npcTag(p); npcs.push(p); npcItems.push(npcCard(p)); });
+    povoa(n);
     folk.forEach(p => { if (!p.mine && isle(p) === n && p.last) { p.goal = null; follow(p, p.last.x, p.last.y, p.last.s === 1 || p.last.s === 2 ? p.last.s : 0); } }); bakeDark();
   }
   Nuvem.aoMudar('lani', o => { dog.roupa = o && typeof o === 'object' && !Array.isArray(o) ? Object.fromEntries(Object.entries(o).slice(0, 8).filter(([, v]) => ['string', 'number', 'boolean'].includes(typeof v)).map(([k, v]) => [k, typeof v === 'string' ? v.slice(0, 24) : v])) : null; });
