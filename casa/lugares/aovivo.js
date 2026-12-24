@@ -82,6 +82,8 @@ const olha=(J,x,y,z,quanto)=>{const [a,b]=J.tela(x,y,z),[c,d]=J.tela(J.x+.5,J.y+
 
 /* ---------- música presa ao relógio ---------- */
 function tempo(m){return m.forma.split(' ').reduce((a,f)=>a+m.partes[f[0]].acordes.split(' ').length,0)*m.passos*15/m.bpm}
+// o volume da trilha vale também aqui: 50% é o normal, 0 é mudo
+const nivel=()=>Math.min(1.5,((Trilha.atual?.volume??.5)/.5)**1.6);
 function tocador(som){
   let fonte=null,ganho=null,anal=null,chave='',vez=0;const prontas=new Map(),dados=new Uint8Array(64);
   const parar=()=>{if(!fonte)return;const f=fonte,g=ganho,c=som();fonte=ganho=null;g.gain.cancelScheduledValues(c.currentTime);g.gain.setTargetAtTime(0,c.currentTime,.07);f.stop(c.currentTime+.4);f.onended=()=>g.disconnect()};
@@ -101,7 +103,7 @@ function tocador(som){
       const c=som();if(!c||c.state!=='running')return;
       const k=faixa?faixa.id+'@'+faixa.t0:'';
       if(k!==chave){parar();chave=k;vez++;if(faixa)comecar(faixa,vez)}
-      if(ganho&&faixa)ganho.gain.setTargetAtTime(document.hidden?0:faixa.volume??1,c.currentTime,.1);
+      if(ganho&&faixa)ganho.gain.setTargetAtTime(document.hidden?0:(faixa.volume??1)*nivel(),c.currentTime,.1);
     },
     parar(){parar();chave='';vez++},
     get tocando(){return!!fonte},

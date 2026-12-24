@@ -4,7 +4,7 @@
 const Lugares = (() => {
   const T = [
     [4, 'jogos', 'Sala de jogos', 'Bairro', 1], [5, 'burger', 'burgerQueen', 'Bairro', 1],
-    [39, 'natal', 'Vila de Natal', 'Passeios', 1], [11, 'praia', 'Praia', 'Passeios', 1], [13, 'parque', 'Parque de diversões', 'Passeios', 1], [14, 'zoo', 'Zoológico', 'Passeios', 1], [30, 'lago', 'Lago', 'Passeios', 1], [31, 'camping', 'Camping', 'Passeios', 1], [16, 'museu', 'Museu', 'Passeios', 1], [40, 'arvore', 'Casa na árvore', 'Passeios', 1],
+    [39, 'natal', 'Vila de Natal', 'Passeios', 1], [11, 'praia', 'Praia', 'Passeios', 1], [13, 'parque', 'Parque de diversões', 'Passeios', 1], [14, 'zoo', 'Zoológico', 'Passeios', 1], [30, 'lago', 'Lago', 'Passeios', 1], [31, 'camping', 'Camping', 'Passeios', 1], [16, 'museu', 'Museu', 'Passeios', 1], [42, 'bosque', 'Bosque', 'Passeios', 1], [41, 'catedral', 'Catedral reformada', 'Passeios', 1], [40, 'arvore', 'Casa na árvore', 'Passeios', 0],
     [20, 'padaria', 'Padaria', 'Comer', 1], [21, 'sorveteria', 'Sorveteria', 'Comer', 1], [22, 'japones', 'Restaurante japonês', 'Comer', 1], [23, 'pizzaria', 'Pizzaria', 'Comer', 1],
     [12, 'cinema', 'Cinema', 'Diversão', 1], [25, 'karaoke', 'Karaokê', 'Diversão', 1], [26, 'balada', 'Balada anos 80', 'Diversão', 1], [27, 'boliche', 'Boliche', 'Diversão', 1], [28, 'kart', 'Kartódromo', 'Diversão', 1], [29, 'estadio', 'Estádio', 'Diversão', 1],
     [99, 'exemplo', 'Exemplo', 'Teste', 0], [33, 'pet', 'Pet shop', 'Serviços', 1], [34, 'roupas', 'Loja de roupas', 'Serviços', 1], [37, 'escolinha', 'Escolinha', 'Serviços', 1]

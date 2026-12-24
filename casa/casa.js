@@ -233,12 +233,12 @@ const Casa = (() => {
   const sizeOf = n => { const L = n > 1 && PLACES[n]; return L ? { w: SCENE.ox + L.rect[2] * 16 + 24, h: SCENE.oy + (L.rect[2] + L.rect[3]) * 8 + 40 } : SCENE; };
   const forget = n => ITEMS.forEach(i => { if (isle(i.x) === n) for (const k in spriteCache) if (k.startsWith(i.id + '|')) delete spriteCache[k]; });
   function bakePlace(n) {
-    const c = cv(sizeOf(n).w, sizeOf(n).h), p = new Pen(c, SCENE.ox, SCENE.oy), L = PLACES[n], [x0, y0, x1, y1] = L.rect, o = n * UP;
-    p.box(x0 - .3, y0 - .3, -14, x1 - x0 + .6, y1 - y0 + .6, 8, L.slab?.[0] || '#7a5b46'); p.box(x0 - .3, y0 - .3, -6, x1 - x0 + .6, y1 - y0 + .6, 6, L.slab?.[1] || '#8f8b84');
+    const c = cv(sizeOf(n).w, sizeOf(n).h), p = new Pen(c, SCENE.ox, SCENE.oy), L = PLACES[n], [x0, y0, x1, y1] = L.rect, o = n * UP, e = L.solta ? 0 : .3; // solta: joins other streets, so no kerb and no outline
+    p.box(x0 - e, y0 - e, -14, x1 - x0 + e * 2, y1 - y0 + e * 2, 8, L.slab?.[0] || '#7a5b46'); p.box(x0 - e, y0 - e, -6, x1 - x0 + e * 2, y1 - y0 + e * 2, 6, L.slab?.[1] || '#8f8b84');
     for (let sy = (x0 + y0) * 8; sy < (x1 + y1) * 8; sy++) for (let sx = (x0 - y1) * 16; sx < (x1 - y0) * 16; sx++) { const a = (sx + .5) / 16, b = (sy + .5) / 8, x = (a + b) / 2, y = (b - a) / 2; if (x >= x0 && y >= y0 && x < x1 && y < y1) p.px(SCENE.ox + sx, SCENE.oy + sy, 1, 1, L.floor(x, y)); }
     ITEMS.forEach(i => { if (!i.noShadow && isle(i.x) === n) p.flat(i.x - o + .1, i.y + .14, i.w + .12, i.d + .06, 0, 'rgba(42,35,80,.2)'); });
     WALLS.forEach(w => { if (wallIsle(w) !== n) return; const Y = w.ax === 'Y'; for (let t = w.a; t < w.b; t++) if (!(w.doors || []).includes(t)) Y ? p.flat(t - o, w.c, 1, .3, 0, 'rgba(42,35,80,.16)') : p.flat(w.c - o, t, .3, 1, 0, 'rgba(42,35,80,.16)'); });
-    return outline(c, INK);
+    return L.solta ? c : outline(c, INK);
   }
   // Upper floor sheet: the ground floor seen from above, one storey down, then the building with the two openings cut out
   function bakeUpper(ground, walls) {

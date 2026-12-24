@@ -20,21 +20,34 @@
 
   /* ---------- scene graph ---------- */
   const UP = Casa.UP, isUp = p => isle(p) >= 1, isle = p => Casa.isle(Math.round(p.x)), OFF = n => Casa.toScreen(n * UP, 0).map((v, i) => v - Casa.toScreen(0, 0)[i]);
-  const wallSprites = Casa.buildWalls().map(Casa.place), sheets = [];
+  const wallSprites = Casa.buildWalls(Casa.WALLS.filter(w => Casa.wallIsle(w) < 2)).map(Casa.place), sheets = [];
   // the ground of each island, painted the first time it is needed (start() warms them up one by one)
-  let recent = []; const sheet = n => sheets[n] || keep(n), keep = n => { recent = [n, ...recent.filter(q => q !== n)]; recent.slice(4).filter(q => q > 3).forEach(q => { delete sheets[q]; delete darks[q]; Casa.forget(q); recent = recent.filter(o => o !== q); }); return sheets[n] = paint(n); };
+  let recent = []; const sheet = n => sheets[n] || keep(n), keep = n => { recent = [n, ...recent.filter(q => q !== n)]; recent.slice(4).filter(q => q > 3 && !(MUNDO[q] && MUNDO[isle(me)])).forEach(q => { delete sheets[q]; delete darks[q]; Casa.forget(q); recent = recent.filter(o => o !== q); }); return sheets[n] = paint(n); };
   const paint = n => n > 1 ? Casa.bakePlace(n) : n ? Casa.bakeUpper(sheet(0), wallSprites) : Casa.bakeFloor();
   // the swings move only under somebody, and faster than the other animations
   let quick = 0; const stateOf = it => it.swing ? it.seats.map(s => +[...folk.values()].some(p => p.seat === s)).join('') : it.mostra ? it.mostra(J) : on[it.like || it.id], frameOf = it => it.swing ? quick : frame;
+  /* The streets are one piece of land. Each keeps its own island on the grid, and MUNDO says where it lies, in tiles, seen from the square.
+     vizinhas(n): the streets around n from back to front; salto(n): what to add to the camera to draw n from where I stand;
+     real(x, y): tile of the grid under a point beyond the edge of my street; daqui(x, y): the way back */
+  const MUNDO = Cidade.MUNDO, FUNDO = Cidade.FUNDO, vizinhas = n => MUNDO[n] ? FUNDO : [n], desvio = (a, b) => [(b - a) * UP - MUNDO[b][0] + MUNDO[a][0], MUNDO[a][1] - MUNDO[b][1]];
+  const salto = n => { const p = isle(me); if (n === p || !MUNDO[n] || !MUNDO[p]) return [0, 0]; const [a, b] = desvio(p, n); return [(a - b) * 16, (a + b) * 8]; };
+  const real = (x, y, p = isle(me)) => { if (!MUNDO[p] || Casa.isle(x) === p && Casa.inside(x, y)) return [x, y]; for (const n of FUNDO) { if (n === p) continue; const [a, b] = desvio(p, n); if (Casa.isle(x + a) === n && Casa.inside(x + a, y + b)) return [x + a, y + b]; } return [x, y]; };
+  const daqui = (x, y) => { const n = Casa.isle(x), p = isle(me); if (n === p || !MUNDO[n] || !MUNDO[p]) return [x, y]; const [a, b] = desvio(p, n); return [x - a, y - b]; };
   const nodes = [], rects = (a, b, m = 0) => a.sx < b.sx + b.img.width + m && b.sx < a.sx + a.img.width + m && a.sy < b.sy + b.img.height + m && b.sy < a.sy + a.img.height + m;
-  function addNodes(walls, items) {
+  function* juntaNos(walls, items) {
     const l = walls.map(s => ({ box: s.box, get: () => s, wall: s.wall, tall: s.tall, a: s.tall && s.wall.tall(Casa.zone(me.x, me.y)) ? 1 : 0 }));
-    items.forEach(it => Casa.itemSprites(it, false, 0).forEach((s, i) => { Casa.place(s); l.push({ box: s.box, item: it, flight2: it.id === 'escada' && i > 6 && i < 11, ghost: s.ghost, a: 1, get: () => { const q = Casa.itemSprites(it, stateOf(it), frameOf(it))[i]; return q.box ? q : Casa.place(q); } }); }));
+    for (const it of items) { yield; Casa.itemSprites(it, false, 0).forEach((s, i) => { Casa.place(s); l.push({ box: s.box, item: it, flight2: it.id === 'escada' && i > 6 && i < 11, ghost: s.ghost, a: 1, get: () => { const q = Casa.itemSprites(it, stateOf(it), frameOf(it))[i]; return q.box ? q : Casa.place(q); } }); }); }
     l.forEach(n => { n.behind = []; n.isle = n.wall ? Casa.wallIsle(n.wall) : Casa.isle(n.item.x); });
-    for (let i = 0; i < l.length; i++) for (let j = i + 1; j < l.length; j++) { const a = l[i], b = l[j]; if (a.isle !== b.isle || !rects(a.get(), b.get(), 14)) continue; const o = Casa.order(a.box, b.box); if (o < 0) b.behind.push(a); else if (o > 0) a.behind.push(b); }
+    for (let i = 0; i < l.length; i++) { if (i % 12 === 0) yield; for (let j = i + 1; j < l.length; j++) { const a = l[i], b = l[j]; if (a.isle !== b.isle || !rects(a.get(), b.get(), 14)) continue; const o = Casa.order(a.box, b.box); if (o < 0) b.behind.push(a); else if (o > 0) a.behind.push(b); } }
     nodes.push(...l);
   }
-  let J = null; addNodes(wallSprites, Casa.ITEMS);
+  const addNodes = (walls, items) => { for (const _ of juntaNos(walls, items)); };
+  // The house is ready at the start; the streets and the library are put together a little per frame, or at once for who arrives first
+  const obras = new Map(), feitas = new Set([0, 1]), RUAS = [2, 7, 6, 8, 3];
+  const obra = n => { if (!obras.has(n)) obras.set(n, (function* () { const w = Casa.WALLS.filter(q => Casa.wallIsle(q) === n), l = []; for (const q of w) { yield; l.push(...Casa.buildWalls([q]).map(Casa.place)); } yield* juntaNos(l, Casa.ITEMS.filter(i => Casa.isle(i.x) === n)); })()); return obras.get(n); };
+  const garante = n => { if (feitas.has(n) || !RUAS.includes(n)) return; while (!obra(n).next().done); feitas.add(n); };
+  const adianta = ms => { const n = RUAS.find(q => !feitas.has(q)), t = performance.now(); if (n === undefined) return; while (performance.now() - t < ms) if (obra(n).next().done) { feitas.add(n); return; } };
+  let J = null; addNodes(wallSprites, Casa.ITEMS.filter(i => Casa.isle(i.x) < 2));
 
   /* ---------- time of day: the light is multiplied over the scene, lamps open lighter rings in it ---------- */
   // sky: colours from top to bottom, before the light is applied; rings: [colour, share of the lamp's radius]
@@ -74,7 +87,7 @@
   const same = (a, b) => !!a && a.x === b.x && a.y === b.y, taken = s => npcs.some(p => same(p.seat, s)) || [...folk.values()].some(p => !p.mine && (same(p.seat, s) || same(p.sitting, s))), crowded = (x, y) => [...folk.values()].some(p => !p.mine && p.goal && p.goal[0] === x && p.goal[1] === y);
   const swings = Casa.ITEMS.filter(i => i.swing), swingOf = s => { for (const i of swings) { const k = i.seats.indexOf(s); if (k >= 0) return [i, k]; } return null; };
   const THRONES = new Set(Casa.ITEMS.filter(i => i.label === 'Vaso').flatMap(i => i.seats));
-  const VERSAO = '1.3'; // goes up with every update of the game
+  const VERSAO = '1.5'; // goes up with every update of the game
   let mark = null, climbing = false, cover = false;
   // A new order in mid step finishes the step first, so nobody slides back to the last tile
   const heading = p => p.route.length && !p.seat ? [Math.sign(p.route[0][0] - p.x), Math.sign(p.route[0][1] - p.y)] : [0, 0];
@@ -169,7 +182,7 @@
   }
   function dogOptions() {
     const by = (f, wait = 9000) => () => { tagUntil = 0; const [x, y] = dog.route[0] || tileOf(dog); sendDog(x, y, 'sit', wait); go(around(x, y), () => { face(me, x - me.x, y - me.y); f(x, y); }); };
-    return [
+    return [...missoes.lani().map(([t, f]) => [t, by((x, y) => { if (f()) sendDog(x, y, 'happy', 6000); })]),
       ['Fazer carinho', by((x, y) => { face(dog, me.x - dog.x, me.y - dog.y); sendDog(x, y, 'happy', 5000); say(pick(['Lani Catarina abanou o rabo!', 'Ganhou uma lambida.', 'Ela quer mais.'])); })],
       ['Jogar a bolinha', by(() => {
         // throws ahead of the character, or to the clearest side
@@ -205,6 +218,7 @@
 
   /* ---------- record player: heard up to 5 tiles away, in the open living space ---------- */
   // One AudioContext for the voices and the record player. Voice reaches people in the same space, up to Voz.ALCANCE tiles.
+  const TEMA = ['casa', 'andar', 'rua', 'biblioteca', , , 'delicias', 'avenida', 'caminho'];
   let trilha = null, ducked = false, channel = '', heardAt = 0;
   const OPEN = ['cozinha', 'jantar', 'estar'], space = p => { const z = Casa.zone(...tileOf(p)); return OPEN.includes(z) ? 'dentro' : z === 'garagem' ? 'frente' : z; };
   const gap = p => isle(p) > 3 && isle(p) === isle(me) && lugar()?.palco?.(p.x % UP, p.y, p) ? 1 : space(p) === space(me) ? Math.hypot(p.x - me.x, p.y - me.y) : Infinity;
@@ -241,7 +255,7 @@
   }
   function hear() {
     const d = byId.vitrola, open = ['cozinha', 'jantar', 'estar'].includes(Casa.zone(...tileOf())), dist = open ? Math.hypot(me.x - d.x, me.y - d.y) : Infinity;
-    disc.atualizar(dist, ((d.x - d.y) - (me.x - me.y)) / 8); const low = disc.tocando && Caixa.volume(dist) * disc.volume > .02 || performance.now() - heardAt < 1500; if (low !== ducked) { ducked = low; trilha?.abaixar(low); }
+    disc.atualizar(dist, ((d.x - d.y) - (me.x - me.y)) / 8); if (trilha) { trilha.lugar(icy(me) ? 'patinacao' : TEMA[isle(me)] || isle(me) === 42 && 'arvore' || Lugares.por[isle(me)]?.id || 'rua'); trilha.calar(disc.tocando && Caixa.volume(dist) * disc.volume > .02, 'disco'); const low = performance.now() - heardAt < 1500; if (low !== ducked) { ducked = low; trilha.abaixar(low); } }
   }
   const BOOKS = ['“O gato leu a planta inteira e escolheu a única caixa de papelão.”', '“Capítulo 1: toda casa começa por alguém arrastando um sofá.”', '“Receita da vó: farinha até dar o ponto. O ponto não foi informado.”', '“Quem acende a churrasqueira vira o dono da conversa.”'];
 
@@ -262,7 +276,7 @@
   const DIRS = ['se', 'sw', 'nw', 'ne', 'e', 's', 'w', 'n'], world = {}, CUPS = ['#bfe6f2', '#f2a03c', '#a8562c', '#cfe08a', '#f6d98a', '#f08bb4', '#eef6e0', ...Comidas.TIPOS];
   const text = (v, n) => Array.from(typeof v === 'string' ? v.replace(/[\u0000-\u001f\u007f-\u009f\u061c\u200b\u200e\u200f\u2028-\u202e\u2060-\u206f\ufeff]/g, ' ').trim() : '').slice(0, n).join('');
   const seatAt = (x, y, lie) => { for (const i of Casa.ITEMS) for (const s of (lie ? i.lie : i.seats) || []) if (s.x === x && s.y === y) return s; return null; };
-  let news = null, match = null, myAct = ['', '', 0], live = null, state = 'wait', msgs = [], msgId = 0, dest = null;
+  let missoes = { opcoes: () => [], lani: () => [], coisas: () => [], passo() {}, sinal: () => '' }, news = null, match = null, myAct = ['', '', 0], live = null, state = 'wait', msgs = [], msgId = 0, dest = null;
   function share(to) {
     if (to) dest = [Math.round(to[0]), Math.round(to[1])]; if (!live || !me.name || cover) return; const [x, y] = dest || tileOf(), e = { ...disc.estado };
     live.presence({ n: me.name, l: { ...me.look, name: '' }, x, y, d: DIRS.indexOf(me.dir), s: me.seat ? me.seat.lie ? 2 : 1 : 0, c: CUPS.indexOf(me.cup), m: msgs, z: me.pose || undefined, u: J.vivo(), o: Object.fromEntries(Object.entries(world).filter(([q]) => q === 'lani' || !HOME[q] || HOME[q] === isle(me))), k: e, w: talkLog.podeGravar ? 1 : 0, v: voz.ligado ? 1 : 0, a: myAct, j: match }).catch(() => {});
@@ -285,6 +299,7 @@
   function follow(p, x, y, sit) {
     if (distant(x)) { p.route = []; p.seat = null; p.goal = null; p.x = p.tx = x; p.y = p.ty = y; return; }
     const s = sit ? seatAt(x, y, sit === 2) : null; if (!s && !Casa.free(x, y)) return; if (p.goal && p.goal[0] === x && p.goal[1] === y && p.sitting === s) return;
+    { const a = isle(p), b = Casa.isle(x); if (p.goal && a !== b && MUNDO[a] && MUNDO[b] && !s && !document.hidden) { const [u, v] = desvio(a, b); if (Math.hypot(p.x + u - x, p.y + v - y) < 6) { p.goal = [x, y]; p.sitting = null; p.seat = null; p.x += u; p.y += v; if (Casa.isle(Math.round(p.x)) !== b) p.x = Math.max(b * UP - .49, p.x); p.route = [[x, y]]; p.done = () => { if (p.endDir) p.dir = p.endDir; }; return; } } }
     const fresh = !p.goal; p.goal = [x, y]; p.sitting = s; const ends = s ? Casa.beside(x, y) : [[x, y]];
     const land = () => { if (s) place(p, s); else if (p.endDir) p.dir = p.endDir; };
     if (fresh || document.hidden) { p.route = []; p.seat = null; p.x = p.tx = x; p.y = p.ty = y; land(); p.hop = 1; return; }
@@ -382,8 +397,8 @@
   /* ---------- input ---------- */
   const local = e => { const r = cvs.getBoundingClientRect(); return [(e.clientX - r.left) / zoom + cam.x, (e.clientY - r.top) / zoom + cam.y]; };
   let drawn = []; const WALL = {};
-  function hit(sx, sy) {
-    for (let i = drawn.length - 1; i >= 0; i--) { const n = drawn[i]; if (n.a < .6) continue; if (n.coisa) { const o = n.coisa; if (o.item && Math.abs(sx - n.ax) < (o.r || 12) && sy < n.ay + 4 && sy > n.ay - (o.h || 12) - 8) return o.item; continue; } if (n.avatar?.dog) { const x = Math.floor(sx - n.ax + Lani.AX), y = Math.floor(sy - n.ay + Lani.AY), c = Lani.sprite(dog.dir, dog.mood || 'stand', 0); if (x >= 0 && y >= 0 && x < c.width && y < c.height && c.getContext('2d').getImageData(x, y, 1, 1).data[3]) return dogItem; continue; } if (n.avatar) { const c = Avatar.sprite(n.avatar.look, n.avatar.dir, n.avatar.seat ? 'sit' : 'stand'), x = Math.floor(sx - n.ax + Avatar.AX), y = Math.floor(sy - n.ay + Avatar.AY); if (n.avatar.npc && x >= 0 && y >= 0 && x < c.width && y < c.height && c.getContext('2d').getImageData(x, y, 1, 1).data[3]) return npcItems[npcs.indexOf(n.avatar)]; continue; } if (!n.item && !n.tall) continue; const s = n.get(), x = Math.floor(sx - s.sx), y = Math.floor(sy - s.sy); if (x < 0 || y < 0 || x >= s.img.width || y >= s.img.height) continue; if (s.img.getContext('2d').getImageData(x, y, 1, 1).data[3]) return n.item || WALL; }
+  function hit(px, py) {
+    for (let i = drawn.length - 1; i >= 0; i--) { const n = drawn[i]; if (n.a < .6) continue; const [ox, oy] = n.salto || [0, 0], sx = px + ox, sy = py + oy; if (n.coisa) { const o = n.coisa; if (o.item && Math.abs(sx - n.ax) < (o.r || 12) && sy < n.ay + 4 && sy > n.ay - (o.h || 12) - 8) return o.item; continue; } if (n.avatar?.dog) { const x = Math.floor(sx - n.ax + Lani.AX), y = Math.floor(sy - n.ay + Lani.AY), c = Lani.sprite(dog.dir, dog.mood || 'stand', 0); if (x >= 0 && y >= 0 && x < c.width && y < c.height && c.getContext('2d').getImageData(x, y, 1, 1).data[3]) return dogItem; continue; } if (n.avatar) { const c = Avatar.sprite(n.avatar.look, n.avatar.dir, n.avatar.seat ? 'sit' : 'stand'), x = Math.floor(sx - n.ax + Avatar.AX), y = Math.floor(sy - n.ay + Avatar.AY); if (n.avatar.npc && x >= 0 && y >= 0 && x < c.width && y < c.height && c.getContext('2d').getImageData(x, y, 1, 1).data[3]) return npcItems[npcs.indexOf(n.avatar)]; continue; } if (!n.item && !n.tall) continue; const s = n.get(), x = Math.floor(sx - s.sx), y = Math.floor(sy - s.sy); if (x < 0 || y < 0 || x >= s.img.width || y >= s.img.height) continue; if (s.img.getContext('2d').getImageData(x, y, 1, 1).data[3]) return n.item || WALL; }
     return null;
   }
   function toward(x, y) {
@@ -391,9 +406,9 @@
     if (Casa.free(x, y) && !crowded(x, y)) return go([[x, y]]); if (!Casa.inside(x, y)) return;
     const near = []; for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) if (Casa.free(x + a, y + b) && !crowded(x + a, y + b) && Casa.zone(x + a, y + b) === Casa.zone(x, y)) near.push([x + a, y + b]); if (near.length) go(near);
   }
-  cvs.addEventListener('click', e => { if (!cam) return; $('palco').focus({ preventScroll: true }); if (!menu.hidden) return closeMenu(); wake(); emojis(false); const [sx, sy] = local(e), it = hit(sx, sy), [x, y] = Casa.toTile(sx, sy); if (it === WALL) return; if (it?.verb) { hover = null; return use(it, { x, y }, e.clientX, e.clientY); } toward(x, y); });
+  cvs.addEventListener('click', e => { if (!cam) return; $('palco').focus({ preventScroll: true }); if (!menu.hidden) return closeMenu(); wake(); emojis(false); const [sx, sy] = local(e), it = hit(sx, sy), [x, y] = real(...Casa.toTile(sx, sy)); if (it === WALL) return; if (it?.verb) { hover = null; return use(it, { x, y }, e.clientX, e.clientY); } toward(x, y); });
   const tip = $('dica');
-  cvs.addEventListener('pointermove', e => { if (e.pointerType === 'touch' || !cam) return; const [sx, sy] = local(e), it = hit(sx, sy), [x, y] = Casa.toTile(sx, sy); hover = it?.verb ? { it } : !it && Casa.free(x, y) ? { x, y } : null; cvs.style.cursor = hover ? 'pointer' : 'default'; tip.hidden = !hover?.it || !menu.hidden; if (hover?.it) { tip.textContent = hover.it.label; tip.style.transform = `translate(${Math.min(e.clientX + 14, innerWidth - 230)}px,${e.clientY + 18}px)`; } });
+  cvs.addEventListener('pointermove', e => { if (e.pointerType === 'touch' || !cam) return; const [sx, sy] = local(e), it = hit(sx, sy), [x, y] = real(...Casa.toTile(sx, sy)); hover = it?.verb ? { it } : !it && Casa.free(x, y) ? { x, y } : null; cvs.style.cursor = hover ? 'pointer' : 'default'; tip.hidden = !hover?.it || !menu.hidden; if (hover?.it) { tip.textContent = hover.it.label; tip.style.transform = `translate(${Math.min(e.clientX + 14, innerWidth - 230)}px,${e.clientY + 18}px)`; } });
   cvs.addEventListener('pointerleave', () => { hover = null; tip.hidden = true; });
   // Arrows follow the screen, two together walk the diagonal between them, and the body moves freely, not tile by tile.
   const CLOCK = ['ne', 'se', 'sw', 'nw'], AHEAD = { ne: [0, -1], se: [1, 0], sw: [0, 1], nw: [-1, 0], e: [1, -1], w: [-1, 1], s: [1, 1], n: [-1, -1] };
@@ -415,15 +430,27 @@
   // keyboard focus goes back to the scene after a click on the header, so Enter does not press the button again
   $('botoes').addEventListener('click', e => { if (e.detail && !dlg.open && !e.target.closest('#som')) $('palco').focus({ preventScroll: true }); });
   function touchNear() { const near = [...npcItems, dogItem, ...Casa.ITEMS.filter(i => i.verb)].map(it => ({ it, d: it === dogItem ? gap2(dog, me) : it.who ? gap2(it.who, me) : Math.min(...(it.via ? it.via.map(v => byId[v].seats[0]) : it.seats || it.use.map(u => ({ x: u[0], y: u[1] }))).map(q => Math.hypot(q.x - me.x, q.y - me.y))) })).filter(o => o.d < 5).sort((a, b) => a.d - b.d)[0]; if (near) { wake(); const [a, b] = Casa.toScreen((near.it.who || near.it).x + .5 || me.x + .5, (near.it.who || near.it).y + .5 || me.y + .5, 20); use(near.it, null, (a - cam.x) * zoom, (b - cam.y) * zoom, true); } }
+  // on ice the keys push instead of walking: speed builds up slowly, stays when they are let go and bounces off the boards
+  let ice = [0, 0]; const icy = p => !!Casa.PLACES[isle(p)]?.gelo?.(p.x - isle(p) * UP + .5, p.y + .5);
+  function glide(v, left) {
+    const dt = left / PACE, top = v ? 2.3 / cost(...v) : 0, k = 1 - Math.exp(-dt * (v ? 2.6 : 1.1)), [x, y] = tileOf(), was = me.dir; ice = ice.map((q, i) => q + ((v ? v[i] * top : 0) - q) * k);
+    if (!v && cost(...ice) < .12) { ice = [0, 0]; me.free = false; share([x, y]); return false; }
+    const go = (a, b) => { const X = me.x + a, Y = me.y + b, tx = Math.round(X), ty = Math.round(Y); if (!Casa.fits(X, Y) || (tx !== x || ty !== y) && crowded(tx, ty)) return false; me.x = X; me.y = Y; me.walked += tread(a, b); return true; };
+    const a = ice[0] * left, b = ice[1] * left; if (!go(a, b)) { if (go(a, 0)) ice[1] *= -.35; else if (go(0, b)) ice[0] *= -.35; else ice = ice.map(q => q * -.35); }
+    if (v) face(me, ...v); me.free = true; const [p, q] = tileOf(); if (p !== x || q !== y || was !== me.dir) share([p, q]); return true;
+  }
+  let spinT = 0; function spin() { clearTimeout(spinT); me.pose = 'giro'; ice = [0, 0]; share(); spinT = setTimeout(() => { if (me.pose === 'giro') { me.pose = ''; share(); } }, 1500); }
   // Walks `left` pixels in the direction of the keys, sliding along whatever is in the way. False when nobody is steering
   function steer(left) {
     const now = performance.now();
     // two fingers never lift at the same instant, so the last heading stays for a moment; a quick tap still moves a little
     const v = held.size ? (now - liftedAt < 70 ? want : pressed()) : now < tapUntil ? want : null;
+    if (icy(me) && !me.seat && !climbing && (v || ice[0] || ice[1])) return glide(v, left); ice = [0, 0];
     if (!v || me.seat || climbing) { if (me.free) { me.free = false; share(tileOf()); } return false; }
     want = v; const [dx, dy] = v, k = left / cost(dx, dy), [x, y] = tileOf(), was = me.dir;
     const move = (a, b) => { const X = me.x + a, Y = me.y + b, tx = Math.round(X), ty = Math.round(Y); if ((!a && !b) || !Casa.fits(X, Y) || ((tx !== x || ty !== y) && crowded(tx, ty))) return false; me.x = X; me.y = Y; me.walked += tread(a, b); face(me, a, b); return true; };
     let ok = move(dx * k, dy * k);
+    if (!ok && emenda(x, y, dx, dy)) return true;
     if (!ok) { const d = doorAt(x, y, dx, dy); if (d) { cross(d); return true; } }
     if (!ok && dx && dy) ok = move(dx * k, 0) || move(0, dy * k);
     // the tile ahead is open but the shoulder catches the corner: ease toward the middle of the way
@@ -471,18 +498,29 @@
   const DOORS = { portaoRua: [2, [2 * UP + 13, 10], 'se'], portaCasa: [0, [27, 10], 'nw'], portaBib: [3, [3 * UP + 15, 15], 'ne'], saidaBib: [2, [2 * UP + 29, 1], 'sw'], portaJogos: [4, [4 * UP + 13, 14], 'ne'], portaBurger: [5, [5 * UP + 13, 14], 'ne'] };
   Object.entries(Cidade.PORTAS).forEach(([k, [n, [x, y], d]]) => { DOORS[k] = [n, [x, y], d]; });
   const FROM = { 1: 0, 2: 0, 3: 2 }; Lugares.LISTA.forEach(l => { FROM[l.n] = Cidade.PAI[l.n] ?? 2; }); Object.assign(FROM, Cidade.PAI); // the bus takes to every place without a door of its own
-  const doorFrom = (a, b) => Casa.ITEMS.find(i => i.portal && Casa.isle(i.x) === a && DOORS[i.id]?.[0] === b) || (a === 2 && Lugares.por[b] ? { id: 'onibus', use: byId.ponto.use, para: b } : null);
-  const landing = it => { const n = it.para ?? DOORS[it.id][0], e = Casa.PLACES[n]?.entrada; return e ? [n, [e[0] + n * UP, e[1]], e[2]] : DOORS[it.id]; }; // the way into each place starts in FROM
+  const doorFrom = (a, b) => Casa.ITEMS.find(i => i.portal && Casa.isle(i.x) === a && DOORS[i.id]?.[0] === b) || (a === 42 && b === 40 ? { id: 'escadaBosque', use: [[42 * UP + 15, 7, 'ny'], [42 * UP + 16, 7, 'ny']], para: 40 } : null) || (a === 2 && Lugares.por[b] ? { id: 'onibus', use: byId.ponto.use, para: b } : null);
+  const landing = it => { const n = it.para ?? DOORS[it.id][0], e = !DOORS[it.id]?.[3] && Casa.PLACES[n]?.entrada; return e ? [n, [e[0] + n * UP, e[1]], e[2]] : DOORS[it.id]; }; // the way into each place starts in FROM
   function nextIsle(a, b) { for (let n = b; n !== undefined; n = FROM[n]) if (FROM[n] === a) return n; return FROM[a]; }
   function feet(a, b) { if (a + b === 1) return a ? [[UP + 24, 15], [24, 13]] : [[24, 13], [UP + 24, 15]]; const d = doorFrom(a, b); return [d.use[0].slice(0, 2), landing(d)[1]]; }
   const doorAt = (x, y, dx, dy) => Casa.ITEMS.find(i => i.portal && DOORS[i.id] && i.use.some(([a, b, d]) => a === x && b === y && (d === 'px' ? dx > 0 : d === 'nx' ? dx < 0 : d === 'py' ? dy > 0 : dy < 0)));
   const hop = (to, then) => { const a = isle(me), b = nextIsle(a, to); return a + b === 1 ? climb(then) : cross(doorFrom(a, b), then); };
   function appear(x, y, dir, then) { const was = lugar(); me.pose = ''; me.seat = null; me.route = []; me.done = null; me.x = me.tx = x; me.y = me.ty = y; me.dir = dir; cam = null; climbing = false; Papo.fechar(); J.troca(was); share([x, y]); if (then) then(); }
+  // from one street to the next: the ground goes on, so the character, the keys and the camera go on too
+  const muro = (x, y, dx, dy) => { const Y = !!dy, c = Y ? dy > 0 ? y + 1 : y : dx > 0 ? x + 1 : x, t = Y ? x : y; return Casa.WALLS.some(w => (w.ax === 'Y') === Y && w.c === c && t >= w.a && t < w.b && Casa.wallIsle(w) === Casa.isle(x) && !(w.doors || []).includes(t)); };
+  function emenda(x, y, dx, dy, then) {
+    const p = isle(me); if (!MUNDO[p]) return false;
+    for (const [a, b] of dx && dy ? [[dx, 0], [0, dy]] : [[dx, dy]]) {
+      const [X, Y] = real(x + a, y + b, p), n = Casa.isle(X); if (n === p || Casa.isle(x + a) === p && Casa.inside(x + a, y + b) || !Casa.free(X, Y) || crowded(X, Y) || muro(x, y, a, b) || muro(X, Y, -a, -b)) continue;
+      const [u, v] = desvio(p, n), s = salto(n), was = lugar(); me.x += u; me.y += v; if (Casa.isle(Math.round(me.x)) !== n) me.x = X - Math.sign(X - me.x) * .49; if (cam) { cam.fx += s[0]; cam.fy += s[1]; cam.x += s[0]; cam.y += s[1]; }
+      me.tx = X; me.ty = Y; me.seat = null; me.route = [[X, Y]]; me.done = then || null; face(me, a, b); me.pose = ''; Papo.fechar(); J.troca(was); share([X, Y]); return true;
+    }
+    return false;
+  }
   function leaveBy(then) { climbing = 'porta'; held.clear(); tapUntil = 0; me.free = false; mark = null; fade(then); }
   function cross(it, then) {
     const n = it.para ?? DOORS[it.id][0], L = Lugares.por[n]; if (trancado(L)) return go(it.use, () => { held.clear(); tapUntil = 0; me.free = false; if (!dlg.open) pedeSenha(L, () => cross(it, then)); }); const ready = Lugares.carregar(n);
     return go(it.use, async () => {
-      const u = it.use.find(q => q[0] === me.x && q[1] === me.y) || it.use[0]; me.dir = Casa.FACE[u[2]]; climbing = 'porta'; held.clear(); tapUntil = 0; me.free = false;
+      const u = it.use.find(q => q[0] === me.x && q[1] === me.y) || it.use[0], [ux, uy] = { px: [1, 0], nx: [-1, 0], py: [0, 1], ny: [0, -1] }[u[2]] || [0, 0]; if (MUNDO[n] && emenda(u[0], u[1], ux, uy, then)) return; me.dir = Casa.FACE[u[2]]; climbing = 'porta'; held.clear(); tapUntil = 0; me.free = false;
       if (!await ready) { climbing = false; return say('Esse lugar não abriu agora. Tente de novo daqui a pouco.'); } adopt(n);
       const [, [x, y], dir] = landing(it); leaveBy(() => appear(x, y, dir, then));
     });
@@ -496,7 +534,7 @@
   }
   async function ride(n) {
     if (climbing) return; const L = Lugares.por[n]; if (trancado(L)) return pedeSenha(L); me.route = []; me.done = null; climbing = 'porta'; held.clear(); if (!await Lugares.carregar(n)) { climbing = false; return say('Esse lugar não abriu agora. Tente de novo daqui a pouco.'); }
-    climbing = false; adopt(n); const e = Casa.PLACES[n].entrada; travel(e[0] + n * UP, e[1], e[2], 'Chegamos: ' + L.nome + '!', 'Bi-bi! Todos a bordo.');
+    climbing = false; adopt(n); const e = Casa.PLACES[n].entrada; travel(e[0] + n * UP, e[1], e[2], n === 40 ? 'Que altura! Cuidado com o degrau.' : 'Chegamos: ' + L.nome + '!', n === 40 ? 'Subindo a escada de corda…' : 'Bi-bi! Todos a bordo.');
   }
   function travel(x, y, dir, t, go = 'Vrum, vrum!') { say(go); leaveBy(() => appear(x, y, dir, () => say(t))); }
 
@@ -505,7 +543,7 @@
   function npcLife(dt) {
     const now = performance.now(), t = Date.now() / 1000, home = isle(me); if (home < 2) return;
     npcs.forEach(p => {
-      if (isle(p) !== home) return;
+      if (isle(p) !== home && !(MUNDO[home] && MUNDO[isle(p)])) return;
       const m = p.npc; if (p.talk && gap2(p, me) > 6) Papo.fechar(); if (now < p.stopT || p.talk) { p.late += dt; p.free = false; p.walked = 0; if (!p.seat) face(p, Math.round(me.x - p.x), Math.round(me.y - p.y)); return; } // stops and looks at who is talking
       if (p.late > 0) p.late = p.late > 60 ? 0 : Math.max(0, p.late - dt * .5); // then hurries back to the shared clock
       const q = Moradores.onde(m, calm ? 0 : t - p.late); p.x = p.tx = q.x; p.y = p.ty = q.y; p.free = q.andou > 0; p.walked = q.andou; if (p.seat) p.dir = Casa.FACE[p.seat.dir]; else if (p.free) face(p, q.dx, q.dy); else if (q.dir) p.dir = q.dir;
@@ -516,7 +554,7 @@
   function npcOptions(p) {
     const m = p.npc, near = f => () => { p.stopT = performance.now() + 9000; const [x, y] = tileOf(p); go(m.atende ? m.atende.map(([a, b]) => [a + isle(p) * UP, b]) : p.seat ? Casa.beside(x, y) : [[x, y], ...around(x, y)].slice(1), () => { face(me, Math.round(p.x) - me.x, Math.round(p.y) - me.y); share(); f(); }); };
     const chat = () => { p.talk = true; Papo.abrir({ guia: m.guia ? Guia : null, modelo: m.modelo, id: m.id, nome: p.name, look: p.look, quem: me.name, lugar: whereIs(p), falas: m.falas, aoFalar: t => talkTo(p, t.length > 150 ? t.slice(0, 147) + '…' : t, 9000), aoFechar: () => { p.talk = false; if (!dlg.open) $('palco').focus({ preventScroll: true }); } }); };
-    return [[m.guia ? 'Perguntar sobre o jogo' : 'Conversar', near(chat)], ...(m.loja ? J.loja(m.loja, near) : []), ...(m.acoes?.(J, p) || []).map(([n, f, v]) => [n, near(f), ...(v === undefined ? [] : [v])]), ...(m.id === 'zeca' ? SNACKS.map(([n, c, t]) => ['Pedir ' + n.toLowerCase(), near(() => { hold(c); talkTo(p, pick(['Saindo no capricho!', 'Para você é por conta da casa!'])); })]) : []),
+    return [...missoes.opcoes(m.id).map(([t, f]) => [t, near(() => f(p))]), [m.guia ? 'Perguntar sobre o jogo' : 'Conversar', near(chat)], ...(m.loja ? J.loja(m.loja, near) : []), ...(m.acoes?.(J, p) || []).map(([n, f, v]) => [n, near(f), ...(v === undefined ? [] : [v])]), ...(m.id === 'zeca' ? SNACKS.map(([n, c, t]) => ['Pedir ' + n.toLowerCase(), near(() => { hold(c); talkTo(p, pick(['Saindo no capricho!', 'Para você é por conta da casa!'])); })]) : []),
       ['Dar joinha', near(() => { act(me, 'joia'); send('joia', ''); act(p, 'joia'); talkTo(p, pick(['Joia!', 'Valeu!', 'Tamo junto!']), 2500); setTimeout(() => { me.actT = p.actT = 0; send('', ''); }, 1800); })]];
   }
 
@@ -568,6 +606,7 @@
   function dash() {
     const now = performance.now(); if (me.seat || climbing || now - dashAt < 700) return;
     if (me.route.length && !me.free) { dashAt = now; me.fast = now + ACTS.dash; act(me, 'dash'); send('dash'); return; } // on the way to a click: sprint and carry on to it
+    if (icy(me) && !pressed() && !me.route.length) { dashAt = now; return spin(); } // standing on the ice: a pirouette
     const from = tileOf(), [dx, dy] = pressed() || AHEAD[me.dir], way = []; let [x, y] = from;
     for (let i = 0; i < 3 && Casa.can(x, y, dx, dy) && !crowded(x + dx, y + dy); i++) way.push([x += dx, y += dy]); while (way.length && Casa.isSoft(...way.at(-1))) way.pop();
     if (!way.length) return; dashAt = now; me.route = way; me.done = null; mark = null; me.fast = true; act(me, 'dash'); dest = way.at(-1); send('dash');
@@ -676,15 +715,15 @@
   /* ---------- header ---------- */
   trilha = Trilha.criar(); trilha.botao($('som'));
   $('bmic').onclick = toggleMic; micPaint();
-  $('bplanta').onclick = () => panel('plan');
+  $('bplanta').onclick = () => panel('plan'); $('bmissoes').onclick = () => J.painel('Missões', missoes.painel());
   // what each person wants on the screen; arrows and gestures start on only where there is touch
   const TELA = [['setas', 'Setinhas para andar', 'Segure o dedo ou o mouse e deslize de uma para outra', TOUCH], ['gestos', 'Botões de gestos', 'Dash, Soco, Joia, Salute, Sim, Não e Saudar', TOUCH], ['zoom', 'Aproximar e afastar', 'Os botões + e −', true], ['mapinha', 'Mini mapa', 'Você, as pessoas e as portas em volta', true], ['nomes', 'Nomes das pessoas', 'As plaquinhas em cima de cada um', true], ['filtro', 'Filtro da conversa', 'Esconde links, contatos e palavrões nas mensagens novas', true]], mostra = { ...Object.fromEntries(TELA.map(([k, , , v]) => [k, v])), ...store.get('tela', {}) };
   const arruma = () => TELA.forEach(([k]) => { document.body.classList.toggle('com-' + k, !!mostra[k]); document.body.classList.toggle('sem-' + k, !mostra[k]); document.body.style.setProperty('--seta', { p: .8, m: 1, g: 1.4 }[mostra.tam] || 1); talkLog.filtro = !!mostra.filtro; }); arruma();
   $('bopcoes').onclick = () => {
     const el = document.createElement('div'); el.append(...TELA.map(([k, t, d]) => { const l = document.createElement('label'), s = document.createElement('span'), m = document.createElement('small'), i = document.createElement('input'); l.className = 'liga'; i.type = 'checkbox'; i.setAttribute('role', 'switch'); i.checked = !!mostra[k]; m.textContent = d; s.append(t, m); i.onchange = () => { mostra[k] = i.checked; store.set('tela', mostra); arruma(); }; l.append(s, i); return l; }));
-    const tam = document.createElement('div'), nome = document.createElement('span'); tam.className = 'tam'; tam.setAttribute('role', 'group'); tam.setAttribute('aria-label', 'Tamanho das setinhas'); nome.textContent = 'Tamanho das setinhas';
-    tam.append(nome, ...[['p', 'Pequenas'], ['m', 'Médias'], ['g', 'Grandes']].map(([k, t]) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = t; b.setAttribute('aria-pressed', (mostra.tam || 'm') === k); b.onclick = () => { mostra.tam = k; store.set('tela', mostra); arruma(); tam.querySelectorAll('button').forEach(o => o.setAttribute('aria-pressed', o === b)); }; return b; })); el.children[0].after(tam);
-    const p = document.createElement('p'); p.textContent = 'Vale só neste aparelho.'; el.append(p); J.painel('Opções da tela', el);
+    const escolha = (titulo, k, padrao, ops) => { const c = document.createElement('div'), t = document.createElement('span'); c.className = 'tam'; c.setAttribute('role', 'group'); c.setAttribute('aria-label', titulo); t.textContent = titulo; c.append(t, ...ops.map(([v, r]) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = r; b.setAttribute('aria-pressed', (mostra[k] || padrao) === v); b.onclick = () => { mostra[k] = v; store.set('tela', mostra); arruma(); c.querySelectorAll('button').forEach(o => o.setAttribute('aria-pressed', o === b)); }; return b; })); return c; };
+    el.children[0].after(escolha('Tamanho das setinhas', 'tam', 'm', [['p', 'Pequenas'], ['m', 'Médias'], ['g', 'Grandes']])); el.prepend(escolha('Velocidade ao andar', 'vel', 'n', [['n', 'Normal'], ['r', 'Rápida'], ['m', 'Muito rápida']]));
+    const p = document.createElement('p'); p.textContent = 'Vale só neste aparelho.'; el.append(p); J.painel('Opções', el);
   };
   // null follows the clock of the device; a number stays until the person changes it
   function setHora(h) { fixa = HORAS[h] ? h : null; store.set('periodo', fixa); hora = fixa ?? relogio(); pintaHora(); }
@@ -724,14 +763,15 @@
   /* ---------- frame ---------- */
   // Speed is even on screen, not on the grid: 60 px/s, with vertical moves weighted because the floor is foreshortened.
   // floor pixels per second; the floor is seen at an angle, so moving up or down the screen takes longer
+  const VEL = { n: 1, r: 1.5, m: 2.1 }; let shift = false; ['keydown', 'keyup'].forEach(t => addEventListener(t, e => { shift = e.shiftKey && !typing(e.target); })); addEventListener('blur', () => { shift = false; });
   const PACE = 56, cost = (dx, dy) => Math.hypot((dx - dy) * 16, (dx + dy) * 8 * 1.6);
   // what the feet cover, in the units Avatar.walkPose expects: screen pixels, longer when walking straight up or down
   const tread = (dx, dy) => { const a = (dx - dy) * 16, b = (dx + dy) * 8; return Math.abs(a) < Math.abs(b) * .5 ? Math.abs(b) * 1.7 : Math.hypot(a, b); };
   function advance(p, dt) {
     if (p.hop < 1) p.hop = Math.min(1, p.hop + dt / (calm ? .01 : .22));
     if (!p.route.length && !p.free) p.walked = p.dog ? 5 : Avatar.stride(p.look) / 4; // the first step leaves from feet together
-    let left = dt * PACE; if (!p.mine) { let far = 0, x = p.x, y = p.y; p.route.forEach(q => { far += cost(q[0] - x, q[1] - y); [x, y] = q; }); if (far > 130) left *= 1.5; }
-    if (p.dog && p.run) left *= 2; if (p.mine && climbing) left *= 1.5;
+    let left = dt * PACE; if (!p.mine) { let far = 0, x = p.x, y = p.y; p.route.forEach(q => { far += cost(q[0] - x, q[1] - y); [x, y] = q; }); if (far > 130) left *= far > 260 ? 3 : 1.5; } else if (!icy(p)) left *= Math.max(VEL[mostra.vel] || 1, shift ? 1.7 : 1);
+    if (icy(p) && (p.route.length || !p.mine)) { left *= 1.8; if (p.mine) ice = [0, 0]; } if (p.dog && p.run) left *= 2; if (p.mine && climbing) left *= 1.5;
     if (p.fast) { if (p.route.length && (p.fast === true || performance.now() < p.fast)) { left *= p.fast === true ? 4.5 : 2.6; if (p.av) (p.trail ||= []).push({ ...p.av, dir: p.dir, t: performance.now() }); } else p.fast = false; }
     while (left > 0) {
       if (!p.route.length) { if (p.mine) steer(left); break; }
@@ -741,13 +781,13 @@
     }
     [p.tx, p.ty] = tileOf(p);
   }
-  function update(dt) { if (veil?.fn && performance.now() - veil.t > 240) { const f = veil.fn; veil.fn = null; f(); } folk.forEach(p => advance(p, dt)); advance(dog, dt); dogLife(); room(); hear(); voice(); reach(); tableLife(); npcLife(dt); if (isle(me) > 3) lugar()?.passo?.(J, dt); }
-  function sortVisible() {
+  function update(dt) { if (veil?.fn && performance.now() - veil.t > 240) { const f = veil.fn; veil.fn = null; f(); } folk.forEach(p => advance(p, dt)); advance(dog, dt); dogLife(); room(); hear(); voice(); reach(); tableLife(); npcLife(dt); if (isle(me) > 3) lugar()?.passo?.(J, dt); if (me.name && !cover && !climbing) missoes.passo(isle(me), me.x - isle(me) * UP, me.y); }
+  function sortVisible(top = isle(me)) {
     const z = here(), vis = [], seen = new Set(), out = [], box = { sx: cam.x, sy: cam.y, img: { width: view.w, height: view.h } };
-    const top = isle(me);
-    nodes.forEach(n => { if (n.isle !== top) return; const want = n.tall ? (n.wall.tall(z) ? 1 : 0) : n.ghost && n.ghost.split(' ').includes(z) ? .16 : n.flight2 && climbing === true && !top && me.y < 14.4 && me.x > 24.4 ? .25 : 1; n.a = calm ? want : n.a + (want - n.a) * .22; if (Math.abs(n.a - want) < .02) n.a = want; if (n.a > 0 && rects(n.get(), box)) vis.push(n); });
+    const home = isle(me), frente = top !== home && FUNDO.indexOf(top) > FUNDO.indexOf(home), [mx, my] = Casa.toScreen(...(([x, y]) => [x + .5, y + .5])(top === home ? [me.x, me.y] : (([a, b]) => [me.x + a, me.y + b])(desvio(home, top)))), perto = { sx: mx - 70, sy: my - 80, img: { width: 140, height: 90 } };
+    nodes.forEach(n => { if (n.isle !== top) return; const want = frente ? (n.box[1] < 1.2 && rects(n.get(), perto) ? .12 : 1) : n.tall ? (n.wall.tall(z) ? 1 : 0) : n.ghost && n.ghost.split(' ').includes(z) ? .16 : n.flight2 && climbing === true && !top && me.y < 14.4 && me.x > 24.4 ? .25 : 1; n.a = calm ? want : n.a + (want - n.a) * .22; if (Math.abs(n.a - want) < .02) n.a = want; if (n.a > 0 && rects(n.get(), box)) vis.push(n); });
     const extra = new Map(), avs = [];
-    [...folk.values(), ...npcs, dog].forEach(p => { if (isle(p) !== top) { p.av = null; return; }
+    [...folk.values(), ...npcs, dog].forEach(p => { if (isle(p) !== top) return;
       const s = p.seat, h = s ? p.hop : 1, px = p.x + (s ? s.ox : .5), py = p.y + (s ? s.oy : .5), z0 = s ? s.z : p === me && climbing === true && !top && p.x > 24.4 ? Casa.stair(p.x, p.y) : 0; let [ax, ay] = Casa.toScreen(px, py, s ? s.lie ? s.z : s.z - 7 : z0);
       if (h < 1) { const [fx, fy] = Casa.toScreen(p.from[0] + .5, p.from[1] + .5), e = h * h * (3 - 2 * h); ax = fx + (ax - fx) * e; ay = fy + (ay - fy) * e - Math.sin(h * Math.PI) * 5; }
       const [lx, ly] = lean(p); ax += lx; ay += ly; const sw = s && h === 1 && swingOf(s); if (sw) { const v = sw[0].swing[(quick + sw[1] * 3) % 8] * 2; ax -= v * 16; ay += v * 8 - Math.abs(v) * 9; } if (p === me && slideT) ay -= Math.max(0, 22 - (p.x - slideT) * 13); const M = p.dog ? Lani : Avatar;
@@ -756,7 +796,7 @@
       if (!rects(av.rect, box)) return; vis.forEach(n => { if (!rects(n.get(), av.rect, 2)) return; const o = Casa.order(av.box, n.box); if (o > 0) av.behind.push(n); else if (o < 0) extra.has(n) ? extra.get(n).push(av) : extra.set(n, [av]); }); avs.push(av);
     });
     avs.sort((a, b) => a.box[0] + a.box[1] - b.box[0] - b.box[1]).forEach((a, i) => avs.slice(0, i).forEach(b => a.behind.push(b))); vis.push(...avs);
-    (top > 3 && lugar()?.coisas?.(J) || []).forEach(c => { // things a place moves by itself: balls, fish, karts
+    [...(top > 3 && top === home && lugar()?.coisas?.(J) || []), ...missoes.coisas(top)].forEach(c => { // things a place moves by itself: balls, fish, karts
       const { x, y, z = 0, w = .5, d = .5, h = 12, r = 30 } = c, X = x + top * UP, [ax, ay] = Casa.toScreen(X, y, z), n = { coisa: c, a: c.a ?? 1, ax, ay, box: [X - w / 2, y - d / 2, z, X + w / 2, y + d / 2, z + h], behind: [], rect: { sx: ax - r, sy: ay - r * 2, img: { width: r * 2, height: r * 3 } } }; if (!rects(n.rect, box)) return;
       vis.forEach(q => { const o = q.avatar || q.coisa ? (q.box[0] + q.box[1] + q.box[3] + q.box[4] < n.box[0] + n.box[1] + n.box[3] + n.box[4] ? 1 : -1) : rects(q.get(), n.rect, 2) ? Casa.order(n.box, q.box) : 0; if (o > 0) n.behind.push(q); else if (o < 0) extra.has(q) ? extra.get(q).push(n) : extra.set(q, [n]); }); vis.push(n); });
     const V = new Set(vis), visit = n => { if (seen.has(n)) return; seen.add(n); n.behind.forEach(b => V.has(b) && visit(b)); extra.get(n)?.forEach(visit); out.push(n); }; vis.forEach(visit); return out;
@@ -772,15 +812,19 @@
       else Avatar.draw(g, p.look, { x: 0, y: 0, dir, pose: moving ? Avatar.walkPose(p.walked, p.look) : 'stand', gesture: signOf(p), breath: calm || moving ? 0 : Avatar.breathe(performance.now(), p.seed) }); g.restore(); });
     g.imageSmoothingEnabled = false; g.globalAlpha = .22; g.fillStyle = '#dff1f1'; g.fillRect(Math.min(x0, x0 - m.w) - 2, y0, m.w * 2 + 4, m.top + 20); g.restore();
   }
+  // a street nearby that was not drawn yet: one at a time, so walking does not stop
+  let assando = 0; const noite = { c: document.createElement('canvas') }, assa = n => { const t = performance.now(); if (t < assando) return false; assando = t + 350; sheet(n); return true; };
   function draw(now, dt) {
     const [lx0, ly0] = isle(me) > 3 && cam && lugar()?.olha?.(J) || [0, 0], [cx, cy] = Casa.toScreen(me.x + .5, me.y + .5, 20), gx = cx - view.w / 2 + lx0, gy = cy - view.h / 2 + ly0 - (isle(me) === 2 && me.x < 2 * UP + 16 ? Math.min(60, view.h * .2) : 0); // looks up a little in front of the house, which is tall
    
     if (!cam) cam = { fx: gx, fy: gy }; const k = calm ? 1 : 1 - Math.exp(-dt * 7), snap = v => Math.round(v * zoom) / zoom; cam.fx += (gx - cam.fx) * k; cam.fy += (gy - cam.fy) * k; const [ax, ay] = Casa.toScreen(me.x + .5, me.y + .5); cam.x = snap(ax) - snap(ax - cam.fx); cam.y = snap(ay) - snap(ay - cam.fy); /* same rounding as the character, so it does not shiver */ g.setTransform(zoom, 0, 0, zoom, 0, 0); g.imageSmoothingEnabled = false;
-    g.globalCompositeOperation = 'source-over'; if (luz().ceu) g.drawImage(skyOf(), 0, 0); else { g.fillStyle = luz().fundo; g.fillRect(0, 0, view.w, view.h); } const place = isle(me), [offX, offY] = OFF(place), ox = offX - cam.x, oy = offY - cam.y; g.drawImage(sheet(place), ox, oy);
-    const tile = (x, y, col) => { const [a, b] = Casa.toScreen(x + .5, y); g.fillStyle = col; const X = a - 8 - cam.x, Y = b - 4 - cam.y; for (let i = 0; i < 16; i++) { const h = Math.floor(i / 2); [[X - 1 - i, Y + h], [X + i, Y + h], [X - 1 - i, Y + 15 - h], [X + i, Y + 15 - h]].forEach(q => g.fillRect(q[0], q[1], 1, 1)); } };
+    g.globalCompositeOperation = 'source-over'; if (luz().ceu) g.drawImage(skyOf(), 0, 0); else { g.fillStyle = luz().fundo; g.fillRect(0, 0, view.w, view.h); } const place = isle(me), chao = cam, partes = vizinhas(place).map(n => { const [a, b] = salto(n), [u, v] = OFF(n), S = Casa.sizeOf(n), q = { n, s: [a, b], cam: { ...chao, x: chao.x + a, y: chao.y + b }, x: u - chao.x - a, y: v - chao.y - b, w: S.w, h: S.h }; return q; }).filter(q => q.n === place || q.x < view.w && q.y < view.h && q.x + q.w > 0 && q.y + q.h > 0 && feitas.has(q.n) && (sheets[q.n] || assa(q.n)));
+    garante(place); partes.forEach(q => g.drawImage(sheet(q.n), q.x, q.y));
+    const tile = (x, y, col) => { [x, y] = daqui(x, y); const [a, b] = Casa.toScreen(x + .5, y); g.fillStyle = col; const X = a - 8 - cam.x, Y = b - 4 - cam.y; for (let i = 0; i < 16; i++) { const h = Math.floor(i / 2); [[X - 1 - i, Y + h], [X + i, Y + h], [X - 1 - i, Y + 15 - h], [X + i, Y + 15 - h]].forEach(q => g.fillRect(q[0], q[1], 1, 1)); } };
     if (hover && !hover.it) tile(hover.x, hover.y, '#ffffff'); if (mark) tile(mark.x, mark.y, '#e8623a');
-    drawn = sortVisible();
-    drawn.forEach(n => {
+    drawn = []; [...folk.values(), ...npcs, dog].forEach(p => { p.av = null; });
+    partes.forEach(q => { cam = q.cam; const l = sortVisible(q.n); l.forEach(n => { n.salto = q.s; if (n.avatar) n.avatar.av.cam = q.cam; }); drawn.push(...l);
+    l.forEach(n => {
       g.globalAlpha = n.a; if (n.coisa) { g.save(); n.coisa.pinta(g, snap(n.ax - cam.x), snap(n.ay - cam.y), J); g.restore(); g.imageSmoothingEnabled = false; return; }
       if (n.avatar?.dog) {
         const X = snap(n.ax - cam.x), Y = snap(n.ay - cam.y), walk = dog.route.length > 0, now = performance.now(), wag = calm ? 0 : Math.floor(now / (dog.mood === 'happy' || walk ? 150 : 420)) % 2, pose = walk ? Lani.walkPose(dog.walked) : dog.mood || 'stand', top = Lani.head(dog.dir, pose);
@@ -803,10 +847,10 @@
         }
       }
       if (n.avatar) { const p = n.avatar;
-        const moving = (p.route.length || p.free) && !p.seat,  deed = doing(p), gesture = signOf(p), pose = p.seat ? 'sit' : deed === 'dash' ? 'd' + (Math.floor(performance.now() / 60) % 4) : moving ? Avatar.walkPose(p.walked, p.look) : 'stand', X = snap(n.ax - cam.x), G = snap(n.ay - cam.y), Y = G;
+        const slip = !p.seat && icy(p), moving = (p.route.length || p.free) && !p.seat,  deed = doing(p), gesture = signOf(p), pose = p.seat ? 'sit' : deed === 'dash' ? 'd' + (Math.floor(performance.now() / 60) % 4) : moving ? Avatar.walkPose(slip ? p.walked * .4 : p.walked, p.look) : 'stand', X = snap(n.ax - cam.x), G = snap(n.ay - cam.y), Y = G;
         if (p.trail?.length) { const now = performance.now(); p.trail = p.trail.filter(t => now - t.t < 260 && t.ax); p.trail.forEach((t, i) => { if (i % 3) return; g.globalAlpha = .3 * (1 - (now - t.t) / 260); Avatar.draw(g, p.look, { x: snap(t.ax - cam.x), y: snap(t.ay - cam.y), dir: t.dir, pose }); }); g.globalAlpha = n.a; }
         if (!p.seat) { g.fillStyle = 'rgba(29,33,48,.28)'; g.fillRect(X - 8, G - 1, 16, 3); g.fillRect(X - 6, G - 2, 12, 5); }
-        g.save(); g.translate(X, Y); const how = { x: 0, y: 0, dir: p.dir, pose: p.seat && p.hop < .5 ? 'stand' : pose, gesture, breath: calm || moving || deed === 'dash' ? 0 : Avatar.breathe(performance.now(), p.seed), ...(deed && !moving && greeting(p)) }; if (!moving && place > 3 && lugar()?.boneco?.(g, p, how, J)) { g.restore(); g.imageSmoothingEnabled = false; return; } Avatar.draw(g, p.look, how); g.restore(); g.imageSmoothingEnabled = false;
+        g.save(); g.translate(X, Y); const how = { x: 0, y: 0, dir: p.dir, pose: p.seat && p.hop < .5 ? 'stand' : pose, gesture, breath: calm || moving || deed === 'dash' ? 0 : Avatar.breathe(performance.now(), p.seed), ...(deed && !moving && greeting(p)) }; if (!moving && place > 3 && lugar()?.boneco?.(g, p, how, J)) { g.restore(); g.imageSmoothingEnabled = false; return; } Avatar.draw(g, p.look, how); if (slip) { g.fillStyle = '#5f7d92'; g.fillRect(-7, 1, 6, 1); g.fillRect(1, 1, 6, 1); g.fillStyle = '#f4fbff'; g.fillRect(-7, 0, 6, 1); g.fillRect(1, 0, 6, 1); } g.restore(); g.imageSmoothingEnabled = false;
         if (p.seat && p.hop === 1 && THRONES.has(p.seat)) [0, .25, .5, .75].forEach((o, i) => { // green fumes
           const e = calm ? o : (performance.now() / 2600 + o) % 1, x = Math.round(X + [-9, 8, -4, 11][i] + (calm ? 0 : Math.sin(e * 9 + i * 2) * 3)), y = Math.round(Y - 4 - e * 34), r = e < .15 ? 1 : e < .55 ? 2 : 3;
           g.globalAlpha = n.a * Math.min(1, e < .1 ? e * 10 : (1 - e) * 1.6); g.fillStyle = '#3f7d2c'; g.fillRect(x - r, y - r + 1, r * 2 + 1, r * 2 - 1); g.fillRect(x - r + 1, y - r, r * 2 - 1, r * 2 + 1); g.fillStyle = '#8fd14a'; g.fillRect(x - r + 1, y - r + 1, r * 2 - 1, r * 2 - 1); g.globalAlpha = n.a;
@@ -816,21 +860,23 @@
       }
       const s = n.get(); if (hover?.it && n.item === hover.it) { g.filter = 'brightness(1.16)'; g.drawImage(s.img, s.sx - cam.x, s.sy - cam.y); g.filter = 'none'; } else g.drawImage(s.img, s.sx - cam.x, s.sy - cam.y);
       if (n.item?.mirror && n.a > .9) reflect(n.item, snap);
-    });
+    }); }); cam = chao;
     g.globalAlpha = 1;
     { const seen = new Set(), now = performance.now(); folk.forEach(p => { // hearts over a kiss or a hug
-      if (!CUDDLE[doing(p)] || GREET[doing(p)] || !p.hug || !p.av || seen.has(p.hug[2])) return; seen.add(p.hug[2]); const t = ACTS[p.act] - (p.actT - now), n = p.act === 'beijo' ? 5 : p.act === 'familia' ? 8 : 3, w = p.act === 'familia' ? 30 : 12, cx = p.hug[2].reduce((s, o) => s + (o.av?.ax || 0), 0) / p.hug[2].length - cam.x, top = Math.min(...p.hug[2].map(o => o.av?.ay || 1e9)) - cam.y - 34;
+      if (!CUDDLE[doing(p)] || GREET[doing(p)] || !p.hug || !p.av || seen.has(p.hug[2])) return; seen.add(p.hug[2]); const t = ACTS[p.act] - (p.actT - now), n = p.act === 'beijo' ? 5 : p.act === 'familia' ? 8 : 3, w = p.act === 'familia' ? 30 : 12, cx = p.hug[2].reduce((s, o) => s + (o.av?.ax || 0), 0) / p.hug[2].length - (p.av.cam || cam).x, top = Math.min(...p.hug[2].map(o => o.av?.ay || 1e9)) - (p.av.cam || cam).y - 34;
       for (let i = 0; i < n; i++) { const e = (t - 260 - i * 150) / 1500; if (e < 0 || e > 1) continue; const x = Math.round(cx + (n > 1 ? (i * 7 % n) / (n - 1) - .5 : 0) * 2 * w + (calm ? 0 : Math.sin(e * 6 + i * 2) * 2)), y = Math.round(top - (calm ? 6 : e * 26)); g.globalAlpha = Math.min(1, (1 - e) * 2.5);
         [['#1d2130', [[-4, -1, 9, 3], [-3, -2, 7, 5], [-2, 3, 5, 1], [-1, 4, 3, 1]]], [i % 3 === 1 ? '#f08bb4' : '#e2453a', [[-3, -1, 3, 2], [1, -1, 3, 2], [-3, 0, 7, 2], [-2, 2, 5, 1], [-1, 3, 3, 1]]], ['#ffd9e2', [[-2, -1, 1, 1]]]].forEach(([c, l]) => { g.fillStyle = c; l.forEach(r => g.fillRect(x + r[0], y + r[1], r[2], r[3])); }); }
       g.globalAlpha = 1; }); }
     for (let i = pows.length; i--;) { const q = pows[i], e = (performance.now() - q.t) / 300; if (e < 0) continue; if (e >= 1) { pows.splice(i, 1); continue; } if (q.top !== isle(me)) continue; const [a, b] = Casa.toScreen(q.x + .5, q.y + .5, 20), X = Math.round(a - cam.x), Y = Math.round(b - cam.y), R = 6 + e * 5; [[R + 2, '#2b2230'], [R, '#f2b13c'], [R * .55, '#fff4c2']].forEach(([z, k]) => { g.fillStyle = k; for (let y = -Math.ceil(z); y <= z; y++) for (let x = -Math.ceil(z); x <= z; x++) { const w = Math.atan2(y, x), l = z * (.62 + .38 * Math.abs(Math.cos(w * 4))); if (x * x + y * y <= l * l) g.fillRect(X + x, Y + y, 1, 1); } }); }
     if (spark) { const e = (performance.now() - spark.t) / 420; if (e >= 1) spark = null; else { const [a, b] = Casa.toScreen(spark.x + .5, spark.y + .5, 26), r = 3 + e * 11; for (let i = 0; i < 8; i++) { const w = i * Math.PI / 4; g.fillStyle = i % 2 ? '#fff4c2' : '#f2b13c'; g.fillRect(Math.round(a - cam.x + Math.cos(w) * r) - 1, Math.round(b - cam.y + Math.sin(w) * r * .8) - 1, e < .6 ? 3 : 2, e < .6 ? 3 : 2); } } }
-    if (luz().luz) { const x = ox, y = oy, S = Casa.sizeOf(place); g.globalCompositeOperation = 'multiply'; g.fillStyle = luz().luz; g.fillRect(0, 0, view.w, y); g.fillRect(0, y + S.h, view.w, view.h); g.fillRect(0, Math.max(0, y), x, S.h + Math.min(0, y)); g.fillRect(x + S.w, Math.max(0, y), view.w, S.h + Math.min(0, y)); g.drawImage(darkOf(place), x, y); g.globalCompositeOperation = 'source-over'; }
+    if (luz().luz && partes.length > 1) { // several streets in sight: the lamps of all of them on one sheet, brightest wins, then over the scene
+      const c = noite.c, q = c.getContext('2d'); if (c.width !== view.w || c.height !== view.h) { c.width = view.w; c.height = view.h; } q.globalCompositeOperation = 'source-over'; q.fillStyle = luz().luz; q.fillRect(0, 0, view.w, view.h); q.globalCompositeOperation = 'lighten'; partes.forEach(p => q.drawImage(darkOf(p.n), Math.round(p.x), Math.round(p.y))); g.globalCompositeOperation = 'multiply'; g.drawImage(c, 0, 0); g.globalCompositeOperation = 'source-over';
+    } else if (luz().luz) { const { x, y } = partes.find(q => q.n === place), S = Casa.sizeOf(place); g.globalCompositeOperation = 'multiply'; g.fillStyle = luz().luz; g.fillRect(0, 0, view.w, y); g.fillRect(0, y + S.h, view.w, view.h); g.fillRect(0, Math.max(0, y), x, S.h + Math.min(0, y)); g.fillRect(x + S.w, Math.max(0, y), view.w, S.h + Math.min(0, y)); g.drawImage(darkOf(place), x, y); g.globalCompositeOperation = 'source-over'; }
     if (place > 3 && lugar()?.sobre) { g.save(); lugar().sobre(g, J); g.restore(); g.imageSmoothingEnabled = false; }
     if (veil) { const e = (performance.now() - veil.t) / 240; g.globalAlpha = Math.max(0, Math.min(1, e < 1 ? e : 2.2 - e)); g.fillStyle = '#1d2130'; g.fillRect(0, 0, view.w, view.h); g.globalAlpha = 1; if (e > 2.2 && !veil.fn) veil = null; }
-    [...folk.values(), ...npcs].forEach(p => { if (!p.av) { p.el.hidden = true; return; } const X = (p.av.ax - cam.x) * zoom, Y = (p.av.ay - cam.y - 37) * zoom, w = p.st.offsetWidth / 2 + 8, off = X < -40 || X > innerWidth + 40 || Y < -40 || Y > innerHeight + 160; p.el.hidden = off; if (off) return; p.nm.style.visibility = CUDDLE[doing(p)] ? 'hidden' : ''; p.el.style.transform = `translate(${Math.round(X)}px,${Math.round(Y)}px)`; p.st.style.marginLeft = Math.max(w - X, Math.min(0, innerWidth - w - X)) + 'px'; });
+    [...folk.values(), ...npcs].forEach(p => { if (!p.av) { p.el.hidden = true; return; } const c = p.av.cam || cam, X = (p.av.ax - c.x) * zoom, Y = (p.av.ay - c.y - 37) * zoom, w = p.st.offsetWidth / 2 + 8, off = X < -40 || X > innerWidth + 40 || Y < -40 || Y > innerHeight + 160; p.el.hidden = off; if (off) return; p.nm.style.visibility = CUDDLE[doing(p)] ? 'hidden' : ''; p.el.style.transform = `translate(${Math.round(X)}px,${Math.round(Y)}px)`; p.st.style.marginLeft = Math.max(w - X, Math.min(0, innerWidth - w - X)) + 'px'; });
   }
-  let last = 0; function loop(t) { const dt = Math.min(.05, (t - last) / 1000 || 0); last = t; frame = calm ? 0 : Math.floor(t / 220) % 4; quick = calm ? 0 : Math.floor(t / 130) % 8; requestAnimationFrame(loop); try { update(dt); draw(t, dt); } catch (e) { rescue(t, e); } }
+  let last = 0; function loop(t) { const dt = Math.min(.05, (t - last) / 1000 || 0); last = t; frame = calm ? 0 : Math.floor(t / 220) % 4; quick = calm ? 0 : Math.floor(t / 130) % 8; requestAnimationFrame(loop); try { update(dt); draw(t, dt); if (!cover || t > 4000) adianta(cover || MUNDO[isle(me)] ? 8 : 4); } catch (e) { rescue(t, e); } }
   // something a visitor sent broke the drawing: find whose it is, ignore that data and carry on
   let rescued = 0;
   function rescue(t, e) {
@@ -843,8 +889,8 @@
   Cidade.RUAS.forEach(povoa);
   const adopted = new Set(); let loose = null, closing = null, mineNow = null, shared = '';
   function adopt(n) {
-    const L = Casa.PLACES[n]; if (n < 4 || !L || L.rua || adopted.has(n)) return; adopted.add(n); const its = Casa.ITEMS.filter(i => Casa.isle(i.x) === n), street = Casa.ITEMS.find(i => i.portal && DOORS[i.id]?.[0] === n), back = street ? [street.use[0][0], 1] : byId.ponto.use[0];
-    its.forEach(i => { byId[i.id] = i; if (i.swing) swings.push(i); if (i.saida || i.id === 'saidaBurger') { Object.assign(i, { portal: true, noSolid: true, noShadow: true, verb: i.verb || 'Sair' }); DOORS[i.id] = [Casa.isle(back[0]), [back[0], back[1]], 'sw']; } if (i.estados || Array.isArray(i.verb)) { SHARED[i.id] = i.estados || [true]; HOME[i.id] = n; } });
+    const L = Casa.PLACES[n]; if (n < 4 || !L || L.rua || adopted.has(n)) return; adopted.add(n); const its = Casa.ITEMS.filter(i => Casa.isle(i.x) === n), street = Casa.ITEMS.find(i => i.portal && DOORS[i.id]?.[0] === n), back = n === 40 ? [42 * UP + 16, 8] : street ? [street.use[0][0], 1] : byId.ponto.use[0];
+    its.forEach(i => { byId[i.id] = i; if (i.swing) swings.push(i); if (i.saida || i.id === 'saidaBurger') { Object.assign(i, { portal: true, noSolid: true, noShadow: true, verb: i.verb || 'Sair' }); DOORS[i.id] = [Casa.isle(back[0]), [back[0], back[1]], n === 40 ? 'nw' : 'sw', n === 40]; } if (i.estados || Array.isArray(i.verb)) { SHARED[i.id] = i.estados || [true]; HOME[i.id] = n; } });
     Object.entries(L.partilha || {}).forEach(([k, f]) => { SHARED[k] = f; HOME[k] = n; });
     addNodes(Casa.buildWalls(Casa.WALLS.filter(w => Casa.wallIsle(w) === n)).map(Casa.place), its);
     povoa(n);
@@ -884,7 +930,9 @@
       if (it.loja) l.push(...J.loja(it.loja, at)); if (it.acoes) l.push(...it.acoes(J, it).map(([n, f, v]) => [n, at(f), ...(v === undefined ? [] : [v])])); if (!l.length) return null;
       if (it.seats) l.push(['Sentar', () => sit(nearest([...it.seats].sort((a, b) => taken(a) - taken(b)).filter((s, i) => !i || !taken(s)), p || me))]); return l;
     }
-  }; purseLine(); $('qfechar').onclick = () => J.fechaQuadro();
+  };
+  missoes = Missoes.criar({ lembra: (k, d) => store.get(k, d), guarda: (k, v) => store.set(k, v), ganha: (n, t) => J.ganha(n, t), diz: t => say(t, 6000), toca: (f, d, em) => J.bip(f, d, 'triangle', .06, em), fala: (p, t) => { talkTo(p, t, 8000); say(p.name + ': ' + t, 8000); marcas(); }, calmo: calm }); const marcas = () => npcs.forEach(p => { const s = missoes.sinal(p.npc.id); if (s) p.nm.dataset.sinal = s; else delete p.nm.dataset.sinal; }); marcas(); setInterval(marcas, 1000);
+  purseLine(); $('qfechar').onclick = () => J.fechaQuadro();
 
   /* ---------- little map: same directions as the screen, you in the middle ---------- */
   const mini = { c: $('mapinha'), base: null, key: '', T: 10 }; // T = half the width of a tile on the canvas, drawn at twice the size
@@ -899,9 +947,10 @@
     return b;
   }
   function drawMini() {
-    if (cover || !me.name || document.hidden || !mini.c.offsetWidth) return; const n = isle(me), k = n + '/' + Casa.ITEMS.length; if (k !== mini.key) { mini.key = k; mini.base = miniBase(n); }
-    const q = mini.c.getContext('2d'), [cx, cy] = miniAt(me.x + .5 - n * UP, me.y + .5), W = mini.c.width, H = mini.c.height, ox = W / 2 - cx, oy = H / 2 - cy; q.fillStyle = '#3f4a5c'; q.fillRect(0, 0, W, H); q.drawImage(mini.base, Math.round(ox), Math.round(oy));
-    const dot = (p, col, r) => { if (isle(p) !== n) return; const [X, Y] = miniAt(p.x + .5 - n * UP, p.y + .5), x = Math.max(r + 2, Math.min(W - r - 2, X + ox)), y = Math.max(r + 2, Math.min(H - r - 2, Y + oy)); if (r < 9 && (x !== X + ox || y !== Y + oy)) return; q.fillStyle = '#23262e'; q.beginPath(); q.arc(x, y, r + 2, 0, 7); q.fill(); q.fillStyle = col; q.beginPath(); q.arc(x, y, r, 0, 7); q.fill(); };
+    if (cover || !me.name || document.hidden || !mini.c.offsetWidth) return; const n = isle(me), t = MUNDO[n] ? 'ruas' : n + '/' + Casa.ITEMS.length; if (t !== mini.key) { mini.key = t; mini.base = vizinhas(n).map(q => [q, miniBase(q)]); }
+    const lado = q => { if (q === n) return [0, 0]; const [a, b] = desvio(q, n); return [a + (q - n) * UP, b]; }; // where another street lies, in tiles of mine
+    const q = mini.c.getContext('2d'), [cx, cy] = miniAt(me.x + .5 - n * UP, me.y + .5), W = mini.c.width, H = mini.c.height, ox = W / 2 - cx, oy = H / 2 - cy; q.fillStyle = '#3f4a5c'; q.fillRect(0, 0, W, H); mini.base.forEach(([k, c]) => { const [a, b] = lado(k); q.drawImage(c, Math.round(ox + (a - b) * mini.T), Math.round(oy + (a + b) * mini.T / 2)); });
+    const dot = (p, col, r) => { const i = isle(p); if (i !== n && !(MUNDO[n] && MUNDO[i])) return; const [la, lb] = lado(i), [X, Y] = miniAt(p.x + .5 - i * UP + la, p.y + .5 + lb), x = Math.max(r + 2, Math.min(W - r - 2, X + ox)), y = Math.max(r + 2, Math.min(H - r - 2, Y + oy)); if (r < 9 && (x !== X + ox || y !== Y + oy)) return; q.fillStyle = '#23262e'; q.beginPath(); q.arc(x, y, r + 2, 0, 7); q.fill(); q.fillStyle = col; q.beginPath(); q.arc(x, y, r, 0, 7); q.fill(); };
     npcs.forEach(p => dot(p, '#7cc48a', 6)); dot(dog, '#f2cf56', 6); [...folk.values()].filter(p => !p.mine).forEach(p => dot(p, '#7ab8f5', 9)); dot(me, '#ffffff', 12); dot(me, '#e0562c', 8);
   }
   // under the plate on wide screens, under the buttons on phones
@@ -930,5 +979,5 @@
     zoom = store.get('zoom', 0) || (innerWidth < 560 ? 2 : Math.max(2, Math.min(4, Math.round(Math.min(innerWidth / 420, innerHeight / 290))))); fit(); if (d?.msg) $('msg').value = d.msg; requestAnimationFrame(loop); connect(); lugar()?.chegou?.(J); [0, 1, 2, 3].forEach(n => setTimeout(() => sheet(n), 600 + n * 500)); if (d && Number.isInteger(d.x)) { if (!me.name) who(); } else openCover(() => me.name ? say('Que bom te ver de novo!') : who());
   };
   window.claude?.hot?.snapshot?.(() => ({ x: me.tx, y: me.ty, on, msg: $('msg').value })); window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
-  window.__casa = { J, adopt, ride, byId, hora: setHora, damas, me, dog, dogOptions, sendDog, folk, share, voz, listeners, npcs, npcOptions, world, on: () => on, options: id => options(byId[id]), disc, go, cam: () => cam, zoom: () => zoom, nodes };
+  window.__casa = { get trilha() { return trilha; }, J, adopt, ride, byId, hora: setHora, damas, me, dog, dogOptions, sendDog, folk, share, voz, listeners, npcs, npcOptions, world, on: () => on, options: id => options(byId[id]), disc, go, cam: () => cam, zoom: () => zoom, nodes };
 }

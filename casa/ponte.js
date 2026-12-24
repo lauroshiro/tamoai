@@ -7,9 +7,13 @@ const Ponte = (() => {
   const PASSO = 700, PULSO = 15000, VIVE = 45000, LIXO = 36e5;
   function criar({ banco }) {
     const eu0 = 'b' + Math.random().toString(36).slice(2, 12) + Math.random().toString(36).slice(2, 8), gente = banco?.collection('lugares/aovivo/gente'), docs = new Map(); // peer -> { peer, presence, sem, s, visto }
+    const CHAVE = 'casa.ponte'; let velho = null; try { velho = localStorage.getItem(CHAVE); localStorage.setItem(CHAVE, eu0); } catch { /* private window */ }
+    if (gente && /^b[a-z0-9]{8,24}$/.test(velho || '')) gente.doc(velho).delete().catch(() => {}); // this device came back: its last page is over
     let sala = null, minha = {}, ouve = null, liga = null, desliga = null, lido = false, ligado = null, soltar = [];
     let meu = eu0, gravando = false, sujo = false, ultimo = 0, passo = PASSO, erros = 0;
-    const agora = () => performance.now(), semSala = () => !sala, vivos = () => [...docs.values()].filter(o => o.peer !== meu && agora() - o.visto < VIVE && (semSala() || o.sem));
+    const agora = () => performance.now(), semSala = () => !sala, vivos = () => [...docs.values()].filter(o => o.peer !== meu && agora() - o.visto < VIVE && (semSala() || o.sem) && !fantasma(o));
+    // a phone that closes the page without saying goodbye leaves its old self behind: when the same person comes back, the silent copy goes
+    const quem = o => o.par ? o.par.presence.n + JSON.stringify(o.par.presence.l) : o.peer, fantasma = o => agora() - o.visto > PULSO + 4000 && (o.par && minha.n + JSON.stringify(minha.l) === quem(o) || [...docs.values()].some(q => q !== o && q.visto > o.visto && quem(q) === quem(o)));
     const outros = () => { const l = sala ? sala.peers().map(o => o.peer) : []; return vivos().filter(o => !l.includes(o.peer)).map(o => o.par); };
     const todos = () => [...(sala ? sala.peers() : [{ peer: meu, sameTab: true, isMe: true, kind: 'viewer', guest: false, by: null, presence: minha }]), ...outros()];
     let antes = new Map(); const avisa = (left = []) => { const l = outros(), hoje = new Map(l.map(o => [o.peer, o])), foram = [...antes.values()].filter(o => !hoje.has(o.peer)); antes = hoje; ouve?.({ peers: todos(), left: [...left, ...foram], joined: [], updated: [] }); };
@@ -30,6 +34,7 @@ const Ponte = (() => {
           let p = null; try { p = JSON.parse(v.p); } catch { return; } if (!p || typeof p !== 'object' || Array.isArray(p)) return;
           docs.set(d.id, { peer: d.id, k, sem: v.sem === 1, visto: agora(), par: Object.freeze({ peer: d.id, sameTab: false, isMe: false, kind: 'viewer', guest: true, by: null, presence: p }) }); mudou = true;
         });
+        if (ultimo && lido && !gravando && !vistos.has(meu) && precisa()) sujo = true; // another tab of the same device cleaned it
         docs.forEach((o, k) => { if (!vistos.has(k)) { docs.delete(k); mudou = true; } });
         if (mudou) { const tinha = antes.size; avisa(); estado(); if (precisa() && (semSala() || antes.size > tinha)) { sujo = true; } grava(); }
       }, e => { lido = false; if (semSala()) desliga?.({ code: 'banco-' + (e?.code || 'erro') }); });
