@@ -245,11 +245,12 @@ const Casa = (() => {
   const hooks = { borda: null, limpa: null }, RGB = {}, tinta = c => RGB[c] ??= /^#[0-9a-f]{6}$/i.test(c) ? (255 << 24 | parseInt(c.slice(5, 7), 16) << 16 | parseInt(c.slice(3, 5), 16) << 8 | parseInt(c.slice(1, 3), 16)) >>> 0 : 0;
   // painted a few rows at a time, so that walking does not stop; the last value is the finished sheet
   function* bakeSteps(n) {
-    const S = sizeOf(n), c = cv(S.w, S.h), p = new Pen(c, SCENE.ox, SCENE.oy), L = PLACES[n], [x0, y0, x1, y1] = L.rect, o = n * UP, W = (x1 - y0 - x0 + y1) * 16, X0 = (x0 - y1) * 16, R = 8, img = new ImageData(W, R), px = new Uint32Array(img.data.buffer), faixa = cv(W, R), q = faixa.getContext('2d'); // solta: joins other pieces, so no slab and no outline
+    const S = sizeOf(n), c = cv(S.w, S.h), p = new Pen(c, SCENE.ox, SCENE.oy), L = PLACES[n], [x0, y0, x1, y1] = L.rect, o = n * UP, W = (x1 - y0 - x0 + y1) * 16, X0 = (x0 - y1) * 16, R = 8, img = new ImageData(W, R), px = new Uint32Array(img.data.buffer), folha = L.solta ? c : cv(W, (x1 + y1 - x0 - y0) * 8), q = folha.getContext('2d'), [fx, fy] = L.solta ? [SCENE.ox + X0, SCENE.oy] : [0, -(x0 + y0) * 8]; // rows go straight to a sheet that is never reused: Safari may copy a canvas late. solta: joins other pieces, so no slab and no outline
     if (!L.solta) { p.box(x0 - .3, y0 - .3, -14, x1 - x0 + .6, y1 - y0 + .6, 8, L.slab?.[0] || '#7a5b46'); p.box(x0 - .3, y0 - .3, -6, x1 - x0 + .6, y1 - y0 + .6, 6, L.slab?.[1] || '#8f8b84'); }
     for (let s0 = (x0 + y0) * 8; s0 < (x1 + y1) * 8; s0 += R) { px.fill(0);
       for (let j = 0; j < R; j++) for (let i = 0; i < W; i++) { const a = (i + X0 + .5) / 16, b = (s0 + j + .5) / 8, x = (a + b) / 2, y = (b - a) / 2; if (x < x0 || y < y0 || x >= x1 || y >= y1) continue; const k = L.solta && hooks.borda?.(n, x, y) || L.floor(x, y); if (k) px[j * W + i] = tinta(k); }
-      q.putImageData(img, 0, 0); c.getContext('2d').drawImage(faixa, SCENE.ox + X0, SCENE.oy + s0); yield; }
+      q.putImageData(img, fx, fy + s0); yield; }
+    if (folha !== c) c.getContext('2d').drawImage(folha, SCENE.ox + X0, SCENE.oy + (x0 + y0) * 8);
     ITEMS.forEach(i => { if (!i.noShadow && isle(i.x) === n) p.flat(i.x - o + .1, i.y + .14, i.w + .12, i.d + .06, 0, 'rgba(42,35,80,.2)'); });
     WALLS.forEach(w => { if (wallIsle(w) !== n) return; const Y = w.ax === 'Y'; for (let t = w.a; t < w.b; t++) if (!(w.doors || []).includes(t)) Y ? p.flat(t - o, w.c, 1, .3, 0, 'rgba(42,35,80,.16)') : p.flat(w.c - o, t, .3, 1, 0, 'rgba(42,35,80,.16)'); });
     return L.solta ? c : outline(c, INK);
