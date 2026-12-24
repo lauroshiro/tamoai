@@ -22,31 +22,46 @@
   const UP = Casa.UP, isUp = p => isle(p) >= 1, isle = p => Casa.isle(Math.round(p.x)), OFF = n => Casa.toScreen(n * UP, 0).map((v, i) => v - Casa.toScreen(0, 0)[i]);
   const wallSprites = Casa.buildWalls(Casa.WALLS.filter(w => Casa.wallIsle(w) < 2)).map(Casa.place), sheets = [];
   // the ground of each island, painted the first time it is needed (start() warms them up one by one)
-  let recent = []; const sheet = n => sheets[n] || keep(n), keep = n => { recent = [n, ...recent.filter(q => q !== n)]; recent.slice(4).filter(q => q > 3 && !(MUNDO[q] && MUNDO[isle(me)])).forEach(q => { delete sheets[q]; delete darks[q]; Casa.forget(q); recent = recent.filter(o => o !== q); }); return sheets[n] = paint(n); };
+  let recent = []; const sheet = n => sheets[n] || keep(n), keep = n => { if (MUNDO[n] || n < 4) return sheets[n] = paint(n); recent = [n, ...recent.filter(q => q !== n)]; recent.slice(3).forEach(q => { delete sheets[q]; delete darks[q]; Casa.forget(q); recent = recent.filter(o => o !== q); }); return sheets[n] = paint(n); };
   const paint = n => n > 1 ? Casa.bakePlace(n) : n ? Casa.bakeUpper(sheet(0), wallSprites) : Casa.bakeFloor();
   // the swings move only under somebody, and faster than the other animations
   let quick = 0; const stateOf = it => it.swing ? it.seats.map(s => +[...folk.values()].some(p => p.seat === s)).join('') : it.mostra ? it.mostra(J) : on[it.like || it.id], frameOf = it => it.swing ? quick : frame;
   /* The streets are one piece of land. Each keeps its own island on the grid, and MUNDO says where it lies, in tiles, seen from the square.
      vizinhas(n): the streets around n from back to front; salto(n): what to add to the camera to draw n from where I stand;
      real(x, y): tile of the grid under a point beyond the edge of my street; daqui(x, y): the way back */
-  const MUNDO = Cidade.MUNDO, FUNDO = Cidade.FUNDO, vizinhas = n => MUNDO[n] ? FUNDO : [n], desvio = (a, b) => [(b - a) * UP - MUNDO[b][0] + MUNDO[a][0], MUNDO[a][1] - MUNDO[b][1]];
+  const { MUNDO, FUNDO } = Terras, vizinhas = n => MUNDO[n] ? FUNDO : [n], desvio = (a, b) => [(b - a) * UP - MUNDO[b][0] + MUNDO[a][0], MUNDO[a][1] - MUNDO[b][1]];
   const salto = n => { const p = isle(me); if (n === p || !MUNDO[n] || !MUNDO[p]) return [0, 0]; const [a, b] = desvio(p, n); return [(a - b) * 16, (a + b) * 8]; };
   const real = (x, y, p = isle(me)) => { if (!MUNDO[p] || Casa.isle(x) === p && Casa.inside(x, y)) return [x, y]; for (const n of FUNDO) { if (n === p) continue; const [a, b] = desvio(p, n); if (Casa.isle(x + a) === n && Casa.inside(x + a, y + b)) return [x + a, y + b]; } return [x, y]; };
   const daqui = (x, y) => { const n = Casa.isle(x), p = isle(me); if (n === p || !MUNDO[n] || !MUNDO[p]) return [x, y]; const [a, b] = desvio(p, n); return [x - a, y - b]; };
-  const nodes = [], rects = (a, b, m = 0) => a.sx < b.sx + b.img.width + m && b.sx < a.sx + a.img.width + m && a.sy < b.sy + b.img.height + m && b.sy < a.sy + a.img.height + m;
+  const adopted = new Set(); let foco = null; // the piece whose moving things are being drawn, when it is not mine
+  const porIlha = [], rects = (a, b, m = 0) => a.sx < b.sx + b.img.width + m && b.sx < a.sx + a.img.width + m && a.sy < b.sy + b.img.height + m && b.sy < a.sy + a.img.height + m;
   function* juntaNos(walls, items) {
     const l = walls.map(s => ({ box: s.box, get: () => s, wall: s.wall, tall: s.tall, a: s.tall && s.wall.tall(Casa.zone(me.x, me.y)) ? 1 : 0 }));
     for (const it of items) { yield; Casa.itemSprites(it, false, 0).forEach((s, i) => { Casa.place(s); l.push({ box: s.box, item: it, flight2: it.id === 'escada' && i > 6 && i < 11, ghost: s.ghost, a: 1, get: () => { const q = Casa.itemSprites(it, stateOf(it), frameOf(it))[i]; return q.box ? q : Casa.place(q); } }); }); }
     l.forEach(n => { n.behind = []; n.isle = n.wall ? Casa.wallIsle(n.wall) : Casa.isle(n.item.x); });
     for (let i = 0; i < l.length; i++) { if (i % 12 === 0) yield; for (let j = i + 1; j < l.length; j++) { const a = l[i], b = l[j]; if (a.isle !== b.isle || !rects(a.get(), b.get(), 14)) continue; const o = Casa.order(a.box, b.box); if (o < 0) b.behind.push(a); else if (o > 0) a.behind.push(b); } }
-    nodes.push(...l);
+    l.forEach(n => (porIlha[n.isle] ||= []).push(n));
   }
   const addNodes = (walls, items) => { for (const _ of juntaNos(walls, items)); };
-  // The house is ready at the start; the streets and the library are put together a little per frame, or at once for who arrives first
-  const obras = new Map(), feitas = new Set([0, 1]), RUAS = [2, 7, 6, 8, 3];
-  const obra = n => { if (!obras.has(n)) obras.set(n, (function* () { const w = Casa.WALLS.filter(q => Casa.wallIsle(q) === n), l = []; for (const q of w) { yield; l.push(...Casa.buildWalls([q]).map(Casa.place)); } yield* juntaNos(l, Casa.ITEMS.filter(i => Casa.isle(i.x) === n)); })()); return obras.get(n); };
-  const garante = n => { if (feitas.has(n) || !RUAS.includes(n)) return; while (!obra(n).next().done); feitas.add(n); };
-  const adianta = ms => { const n = RUAS.find(q => !feitas.has(q)), t = performance.now(); if (n === undefined) return; while (performance.now() - t < ms) if (obra(n).next().done) { feitas.add(n); return; } };
+  /* The house is ready at the start. The pieces of the map around me are read, put together and painted a little per frame, the nearest first;
+     the ones left far behind are thrown away, so a tablet never holds the whole world */
+  const obras = new Map(), feitas = new Set([0, 1]), pedidas = new Map(), pesa = n => MUNDO[n] || n === 3;
+  const obra = n => { if (!obras.has(n)) obras.set(n, (function* () { const l = []; delete porIlha[n]; for (const q of Casa.WALLS.filter(q => Casa.wallIsle(q) === n)) { yield; l.push(...Casa.buildWalls([q]).map(Casa.place)); } yield* juntaNos(l, Casa.ITEMS.filter(i => Casa.isle(i.x) === n)); if (!sheets[n]) sheets[n] = yield* Casa.bakeSteps(n); })()); return obras.get(n); };
+  const aberta = n => !Lugares.por[n] || adopted.has(n); // its file was already read
+  const trabalha = (n, ms) => { if (feitas.has(n)) return true; if (!aberta(n)) return false; const t = performance.now(); do { if (obra(n).next().done) { feitas.add(n); return true; } } while (performance.now() - t < ms); return false; };
+  const garante = n => { if (pesa(n)) trabalha(n, 1e9); };
+  const pede = n => { if (!pedidas.has(n)) pedidas.set(n, Lugares.carregar(n).then(ok => { if (ok) adopt(n); else pedidas.delete(n); return ok; })); return pedidas.get(n); };
+  const preso = new Map(); // pieces somebody is on the way to: kept until they arrive
+  async function prontifica(n) { if (n < 2) return true; if (Lugares.por[n] && !await pede(n)) return false; if (!pesa(n)) return true; preso.set(n, Infinity); while (!trabalha(n, 16)) await new Promise(ok => setTimeout(ok, 4)); preso.set(n, performance.now() + 6000); return true; }
+  // where something is in the whole world, in tiles; whoever is indoors is at the door
+  const fora = n => { let q = n; while (q !== undefined && !MUNDO[q]) q = q < 2 ? 2 : FROM[q]; return q ?? 2; }, filho = (n, q) => { if (n < 2) return 0; let k = n; while (FROM[k] !== q && FROM[k] !== undefined) k = FROM[k]; return k; };
+  const noMundo = (x, y) => { let n = Casa.isle(Math.round(x)); if (!MUNDO[n]) { const q = fora(n), d = doorFrom(q, filho(n, q)); [x, y] = d ? d.use[0] : [q * UP + 5, 9]; n = q; } return [x - n * UP + MUNDO[n][0], y + MUNDO[n][1]]; };
+  const longe = (n, X, Y) => { if (!MUNDO[n]) n = 2; const [a, b, w] = MUNDO[n]; return Math.max(a - X, X - a - w, b - Y, Y - b - 20, 0); };
+  let revista = 0; function adianta(ms) {
+    const [X, Y] = noMundo(me.x, me.y), R = view.w / 64 + view.h / 32 + 12, perto = [...FUNDO, 3].map(n => [longe(n, X, Y), n]).sort((a, b) => a[0] - b[0]), n = perto.find(([d, n]) => d < R && !feitas.has(n) && (aberta(n) || (pede(n), false)));
+    if (n) trabalha(n[1], n[0] < R - 8 ? ms + 5 : ms); const t = performance.now(); if (t < revista) return; revista = t + 2000;
+    perto.forEach(([d, n]) => { if (d > R + 22 && n !== isle(me) && obras.has(n) && !(preso.get(n) > t)) { delete porIlha[n]; delete sheets[n]; delete darks[n]; obras.delete(n); feitas.delete(n); Casa.forget(n); } });
+  }
   let J = null; addNodes(wallSprites, Casa.ITEMS.filter(i => Casa.isle(i.x) < 2));
 
   /* ---------- time of day: the light is multiplied over the scene, lamps open lighter rings in it ---------- */
@@ -87,13 +102,13 @@
   const same = (a, b) => !!a && a.x === b.x && a.y === b.y, taken = s => npcs.some(p => same(p.seat, s)) || [...folk.values()].some(p => !p.mine && (same(p.seat, s) || same(p.sitting, s))), crowded = (x, y) => [...folk.values()].some(p => !p.mine && p.goal && p.goal[0] === x && p.goal[1] === y);
   const swings = Casa.ITEMS.filter(i => i.swing), swingOf = s => { for (const i of swings) { const k = i.seats.indexOf(s); if (k >= 0) return [i, k]; } return null; };
   const THRONES = new Set(Casa.ITEMS.filter(i => i.label === 'Vaso').flatMap(i => i.seats));
-  const VERSAO = '1.6'; // goes up with every update of the game
+  const VERSAO = '2.0'; // goes up with every update of the game
   let mark = null, climbing = false, cover = false;
   // A new order in mid step finishes the step first, so nobody slides back to the last tile
   const heading = p => p.route.length && !p.seat ? [Math.sign(p.route[0][0] - p.x), Math.sign(p.route[0][1] - p.y)] : [0, 0];
   function go(goals, done, fail) {
     if (climbing) return false; if (!goals.length) return false;
-    if (!goals.some(q => Casa.isle(q[0]) === isle(me))) return hop(Casa.isle(goals[0][0]), () => go(goals, done, fail)); // another place: take the stairs or the door first
+    if (!goals.some(q => Casa.isle(q[0]) === isle(me))) return hop(Casa.isle(goals[0][0]), () => go(goals, done, fail), goals[0]); // another place: take the stairs or the door first
     const starts = me.seat ? Casa.beside(me.seat.x, me.seat.y) : [me.route[0] || tileOf()], h = heading(me);
     let best = null; starts.forEach(s => { const r = Casa.path(s[0], s[1], goals, ...h); if (r && (!best || r.length < best.r.length)) best = { s, r }; });
     if (!best) { say(fail || 'Não dá para chegar aí.'); return false; }
@@ -159,9 +174,9 @@
     const [x, y, mood, , run] = world.lani[0], from = dog.route[0] || tileOf(dog), r = jump || document.hidden ? null : Casa.path(from[0], from[1], [[x, y]], ...heading(dog), true); dog.mood = ''; dog.run = run; const land = () => { dog.mood = mood; if (run === 1) dog.run = 2; };
     if (!jump && !document.hidden && isle(dog) !== Casa.isle(x)) { // stairs and doors: out of sight in one place, back in the next
       const legs = []; let at = [...from], h = heading(dog);
-      for (let n = isle(dog); n !== Casa.isle(x);) { const m = nextIsle(n, Casa.isle(x)), [foot, top] = feet(n, m), a = Casa.path(...at, [foot], ...h, true); if (!a) break; legs.push([at, ...a]); at = top; h = [0, 0]; n = m; }
+      for (let i = 0; i < 14 && Casa.isle(at[0]) !== Casa.isle(x); i++) { const e = entre(at, [x, y]), a = e && Casa.path(...at, [e[0]], ...h, true); if (!a) break; legs.push([at, ...a]); at = e[1]; h = [0, 0]; }
       const b = Casa.isle(at[0]) === Casa.isle(x) && Casa.path(...at, [[x, y]], 0, 0, true);
-      if (b) { legs.push([at, ...b]); const run2 = () => { const l = legs.shift(); [dog.x, dog.y] = l[0]; dog.route = l; dog.done = legs.length ? run2 : land; }; run2(); return; }
+      if (b) { legs.push([at, ...b]); let longe = legs.reduce((q, l) => q + l.length, 0); if (longe > 55) { while (legs.length > 1 && longe - legs[0].length > 20) longe -= legs.shift().length; if (legs.length === 1) legs[0] = legs[0].slice(-22); } /* from the other end of town she knows a shortcut */ const run2 = () => { const l = legs.shift(); [dog.x, dog.y] = l[0]; dog.route = l; dog.done = legs.length ? run2 : land; }; run2(); return; }
     }
     if (!r) { dog.route = []; dog.x = dog.tx = x; dog.y = dog.ty = y; return land(); }
     if (!r.length && !dog.route.length) return land(); dog.route = [from, ...r]; dog.done = land;
@@ -218,7 +233,7 @@
 
   /* ---------- record player: heard up to 5 tiles away, in the open living space ---------- */
   // One AudioContext for the voices and the record player. Voice reaches people in the same space, up to Voz.ALCANCE tiles.
-  const TEMA = ['casa', 'andar', 'rua', 'biblioteca', , , 'delicias', 'avenida', 'caminho'];
+  const TEMA = { 0: 'casa', 1: 'andar', 2: 'rua', 3: 'biblioteca', ...Terras.TEMA };
   let trilha = null, ducked = false, channel = '', heardAt = 0;
   const OPEN = ['cozinha', 'jantar', 'estar'], space = p => { const z = Casa.zone(...tileOf(p)); return OPEN.includes(z) ? 'dentro' : z === 'garagem' ? 'frente' : z; };
   const gap = p => isle(p) > 3 && isle(p) === isle(me) && lugar()?.palco?.(p.x % UP, p.y, p) ? 1 : space(p) === space(me) ? Math.hypot(p.x - me.x, p.y - me.y) : Infinity;
@@ -352,7 +367,7 @@
   const dlg = $('painel');
   function panel(k) {
     const T = { notes: 'Bloco de notas', plan: 'Mapa', eu: 'Seu personagem', livro: '', onibus: 'Para onde vamos?', online: 'Quem está online', lugar: '' }[k]; if (k === 'onibus') busList(); if (k === 'online') peopleList(); $('ptitulo').textContent = T; dlg.classList.toggle('eu', k === 'eu'); ['notes', 'plan', 'eu', 'livro', 'onibus', 'online', 'lugar'].forEach(q => { $('p-' + q).hidden = q !== k; });
-    if (k === 'notes') { on.mesaE = true; $('notas').value = store.get('notas', ''); } if (k === 'plan') { planOf = isle(me); drawPlan(); } if (!dlg.open) dlg.showModal(); if (k === 'notes') $('notas').focus();
+    if (k === 'notes') { on.mesaE = true; $('notas').value = store.get('notas', ''); } if (!dlg.open) dlg.showModal(); dlg.classList.toggle('largo', k === 'plan'); if (k === 'plan') { planOf = 'mundo'; abrePlano(); } if (k === 'notes') $('notas').focus();
   }
   // who is here and where; opened by the plate in the corner
   const eRua = n => !!Casa.PLACES[n]?.rua, whereIs = p => { const n = isle(p); if (n > 3 && !eRua(n)) return Lugares.por[n]?.nome || 'Rua'; const z = Casa.ZONES[Casa.zone(...tileOf(p))]; return (n < 2 ? 'Casa, ' : '') + (z ? n < 2 ? z[0].toLowerCase().replace('da criança', 'Família 3').replace('fam2 e fam1', 'Principal') : z[0] : 'rua'); };
@@ -363,13 +378,13 @@
       if (!p.mine) { const go2 = document.createElement('button'); go2.type = 'button'; go2.textContent = 'Ir até lá'; go2.onclick = () => { dlg.close(); goTo(p); }; const mute = document.createElement('button'); mute.type = 'button'; mute.textContent = p.mudo ? 'Ouvir de novo' : 'Silenciar'; mute.setAttribute('aria-pressed', !!p.mudo); mute.onclick = () => { p.mudo = !p.mudo; p.el.classList.toggle('mudo', p.mudo); if (p.mudo) p.st.querySelectorAll('.balao').forEach(b => b.remove()); peopleList(); }; li.append(go2, mute); } ul.append(li); });
     note.textContent = state === 'on' ? (l.length < 2 ? 'Só você por enquanto.' : '') + (live && !live.sala ? ' Você entrou pelo caminho reserva: dá para conversar e brincar junto, com um segundinho de atraso e sem microfone.' : '') : 'Sem conexão ao vivo agora: a lista mostra só você. ' + motivo; $('p-online').replaceChildren(ul, note);
   }
-  function goTo(p) { if (!folk.has(p.id)) return say(p.name + ' já saiu.'); const n = isle(p), there = () => { const [x, y] = tileOf(p), s = [[x + 1, y], [x, y + 1], [x - 1, y], [x, y - 1]].filter(([a, b]) => Casa.free(a, b)); go(s.length ? s : Casa.beside(x, y)); }; Lugares.por[n] && n !== isle(me) ? ride(n).then(() => setTimeout(there, 700)) : there(); }
+  function goTo(p) { if (!folk.has(p.id)) return say(p.name + ' já saiu.'); const [x, y] = tileOf(p), l = () => { const s = [[x + 1, y], [x, y + 1], [x - 1, y], [x, y - 1]].filter(([a, b]) => Casa.free(a, b)); return s.length ? s : Casa.beside(x, y); }; if (isle(p) === isle(me)) return go(l()); prontifica(isle(p)).then(ok => { const q = ok && l()[0]; if (q) teleporta(...q, 'se', 'Você chegou perto de ' + p.name + '!'); else say('Não dá para chegar lá agora.'); }); }
   $('placa').onclick = () => { if (me.name && !cover) panel('online'); }; setInterval(() => { if (dlg.open && !$('p-online').hidden) peopleList(false); }, 1000);
   dlg.addEventListener('close', () => { if (dlg.open) return; on.mesaE = false; ed.fechar(); J.fechou(); }); dlg.addEventListener('click', e => { if (e.target === dlg) dlg.close(); });
   $('fechar').onclick = () => dlg.close();
   $('notas').oninput = e => store.set('notas', e.target.value);
   // floor plan drawn
-  let planOf = 0; const planN = () => planOf, TABS = ['terreo', 'superior', 'rua', 'biblio'];
+  let planOf = 'mundo'; const planN = () => planOf, TABS = ['mundo', 'terreo', 'superior', 'aqui'];
   function planColor(x, y, planOf = planN()) {
     if (planOf > 1) { const L = Casa.PLACES[planOf], [a, b, c, d] = L.rect; return x < a || y < b || x >= c || y >= d ? '#5d6f66' : L.floor(x, y); }
     return planOf ? (x < 2 || y < 3 || x >= 32 || y >= 17 ? '#5d6f66' : Casa.floorUp(x, y) || (x > 24 ? '#8a4a2e' : '#3a404a')) : Casa.floorColor(x, y);
@@ -381,18 +396,26 @@
     q.fillStyle = 'rgba(35,38,46,.55)'; Casa.ITEMS.forEach(i => { if (!i.noSolid && mine(i.x)) q.fillRect(2 + (20 - i.y - i.d) * k + 1, 2 + (i.x - o) * k + 1, i.d * k - 2, i.w * k - 2); });
     q.fillStyle = '#23262e'; Casa.WALLS.forEach(w => { if (Casa.wallIsle(w) !== planOf) return; const thin = w.rail ? 2 : 4; for (let t = w.a; t < w.b; t++) if (!(w.doors || []).includes(t)) w.ax === 'Y' ? q.fillRect(2 + (20 - w.c) * k - 2, 2 + (t - o) * k - 2, thin, k + 4) : q.fillRect(2 + (19 - t) * k - 2, 2 + (w.c - o) * k - 2, k + 4, thin); });
     if (isle(me) === planOf) { const at = [2 + (19.5 - me.y) * k, 2 + (me.x - o + .5) * k]; q.fillStyle = '#ffffff'; q.beginPath(); q.arc(...at, 8, 0, 7); q.fill(); q.fillStyle = '#c4562f'; q.beginPath(); q.arc(...at, 5.5, 0, 7); q.fill(); }
-    TABS.forEach((id, i) => $(id).setAttribute('aria-pressed', i === planOf)); $('outros').value = planOf > 3 ? planOf : '';
-    $('lugares').replaceChildren(...Object.values(Casa.ZONES).filter(z => z[2] && mine(z[2][0])).map(z => { const b = document.createElement('button'), s = document.createElement('span'); b.type = 'button'; s.textContent = z[1]; b.append(z[0], s); b.onclick = () => { dlg.close(); Lugares.por[planOf] && isle(me) !== planOf ? ride(planOf) : go([z[2]]); }; return b; }));
-    // on a street, also the doors that open onto it: the walk ends inside
-    if (planOf > 1 && !Lugares.por[planOf]) $('lugares').append(...Casa.ITEMS.filter(i => i.portal && mine(i.x) && DOORS[i.id] && i.label).map(i => { const b = document.createElement('button'); b.type = 'button'; b.textContent = i.label; b.onclick = () => { dlg.close(); go(i.use, () => cross(i)); }; return b; }));
+    $('lugares').replaceChildren(...Object.values(Casa.ZONES).filter(z => z[2] && mine(z[2][0])).map(z => { const b = document.createElement('button'); b.type = 'button'; b.append(z[0]); b.onclick = () => { dlg.close(); teleporta(...z[2]); }; return b; }));
   }
-  TABS.forEach((id, i) => { $(id).onclick = () => { planOf = i; drawPlan(); }; });
-  $('mapa').onclick = e => { const r = e.target.getBoundingClientRect(), x = Math.floor((e.clientY - r.top) / r.height * planLen()) + planOf * UP, y = 19 - Math.floor((e.clientX - r.left) / r.width * 20); dlg.close(); Lugares.por[planOf] && isle(me) !== planOf ? ride(planOf) : toward(x, y); };
-  const groups = () => [...new Set(Lugares.LISTA.filter(l => l.pronto).map(l => l.grupo))].map(g => [g, Lugares.LISTA.filter(l => l.pronto && l.grupo === g)]);
-  { const o = document.createElement('optgroup'); o.label = 'Ruas'; o.append(...Cidade.RUAS.map(n => new Option(Casa.PLACES[n].nome, n))); $('outros').append(o); }
-  $('outros').append(...groups().map(([g, l]) => { const o = document.createElement('optgroup'); o.label = g; o.append(...l.map(q => new Option(q.nome, q.n))); return o; })); $('outros').hidden = !groups().length;
-  $('outros').onchange = async e => { const n = +e.target.value; if (!n) return; if (await Lugares.carregar(n)) { adopt(n); planOf = n; } drawPlan(); };
-  function busList() { $('p-onibus').replaceChildren(...groups().flatMap(([g, l]) => { const h = document.createElement('h3'), d = document.createElement('div'); h.textContent = g; d.append(...l.map(q => { const b = document.createElement('button'); b.type = 'button'; b.textContent = q.nome; b.onclick = () => { dlg.close(); ride(q.n); }; return b; })); return [h, d]; })); }
+  // the whole world in one picture (mapa.webp, made from the game itself); a touch on a name takes you there at once
+  const FOTO = new Image(); FOTO.src = 'mapa.webp';
+  const CENTRO = [[0, 'Nossa casa'], [2, 'Pracinha'], [3, 'Biblioteca'], [6, 'Rua das Delícias'], [7, 'Avenida da Diversão']], NATUREZA = Terras.PECAS.map(n => [n, Casa.PLACES[n].nome]);
+  const PINO = { 0: [9, 3], 2: [31, 13], 6: [128, 12], 7: [-13, -7], 53: [14, -53], 54: [130, -51], 55: [71, -12], 56: [163, -11], 57: [34, -33], 13: [18, 27], 14: [84, 30], 40: [106, -35], 42: [95, -29], 51: [16, 47], 52: [100, 47] }, pino = n => PINO[n] || (MUNDO[n] ? [MUNDO[n][0] + MUNDO[n][2] / 2, MUNDO[n][1] + 10] : n === 3 ? [16.5, 1] : noMundo(n * UP + 5, 5).map((v, i) => v - i * 3)), pinos = () => [...CENTRO, ...Lugares.LISTA.filter(l => l.pronto || l.senha).map(l => [l.n, l.nome]), ...NATUREZA];
+  const vaiPara = n => { dlg.close(); if (climbing) return; ride(n); }, botao = (t, f) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = t; b.onclick = f; return b; };
+  function drawWorld() {
+    const l = $('mundi'), alvo = (el, X, Y) => { const [u, v] = Terras.naFoto(X, Y); el.style.left = u * 100 + '%'; el.style.top = v * 100 + '%'; return el; }, eu = noMundo(me.x, me.y), im = FOTO.cloneNode(); im.alt = ''; im.draggable = false;
+    const dot = (p, c, t) => { const d = document.createElement('i'); d.className = c; d.title = t; return alvo(d, ...noMundo(p.x, p.y)); };
+    l.replaceChildren(im, ...pinos().map(([n, t]) => { const b = botao(t, () => vaiPara(n)), k = MUNDO[n] || n < 2 ? '' : 'porta'; b.className = k; b.setAttribute('aria-label', 'Ir para ' + t); return alvo(b, ...pino(n)); }), ...[...folk.values()].filter(p => !p.mine).map(p => dot(p, 'outro', p.name)), dot(me, 'eu', 'Você'));
+    const c = l.parentElement, [u, v] = Terras.naFoto(...eu); requestAnimationFrame(() => { c.scrollLeft = u * l.offsetWidth - c.clientWidth / 2; c.scrollTop = v * l.offsetHeight - c.clientHeight / 2; });
+    $('destinos').replaceChildren(...busGroups());
+  }
+  const abrePlano = () => { const w = planOf === 'mundo', n = isle(me); $('aqui').hidden = n < 3 || !!MUNDO[n]; $('aqui').textContent = Lugares.por[n]?.nome || 'Biblioteca'; $('mundiv').hidden = $('destinos').hidden = !w; $('plantav').hidden = w; TABS.forEach((id, i) => $(id).setAttribute('aria-pressed', ['mundo', 0, 1, n][i] === planOf)); w ? drawWorld() : drawPlan(); };
+  TABS.forEach((id, i) => { $(id).onclick = () => { planOf = ['mundo', 0, 1, isle(me)][i]; abrePlano(); }; });
+  $('mapa').onclick = e => { const r = e.target.getBoundingClientRect(), x = Math.floor((e.clientY - r.top) / r.height * planLen()) + planOf * UP, y = 19 - Math.floor((e.clientX - r.left) / r.width * 20); dlg.close(); if (Casa.free(x, y)) teleporta(x, y); else if (isle(me) === planOf) toward(x, y); };
+  const groups = () => [...new Set(Lugares.LISTA.filter(l => l.pronto).map(l => l.grupo))].map(g => [g, Lugares.LISTA.filter(l => l.pronto && l.grupo === g).map(l => [l.n, l.nome])]);
+  const busGroups = () => [['Casa e centro', CENTRO], ...groups(), ['Natureza', NATUREZA]].flatMap(([g, l]) => { const h = document.createElement('h3'), d = document.createElement('div'); h.textContent = g; d.append(...l.map(([n, t]) => botao(t, () => vaiPara(n)))); return [h, d]; });
+  function busList() { $('p-onibus').replaceChildren(...busGroups()); }
 
   /* ---------- input ---------- */
   const local = e => { const r = cvs.getBoundingClientRect(); return [(e.clientX - r.left) / zoom + cam.x, (e.clientY - r.top) / zoom + cam.y]; };
@@ -441,10 +464,12 @@
   }
   let spinT = 0; function spin() { clearTimeout(spinT); me.pose = 'giro'; ice = [0, 0]; share(); spinT = setTimeout(() => { if (me.pose === 'giro') { me.pose = ''; share(); } }, 1500); }
   // Walks `left` pixels in the direction of the keys, sliding along whatever is in the way. False when nobody is steering
+  let degrau = false, solto = 0;
   function steer(left) {
     const now = performance.now();
     // two fingers never lift at the same instant, so the last heading stays for a moment; a quick tap still moves a little
     const v = held.size ? (now - liftedAt < 70 ? want : pressed()) : now < tapUntil ? want : null;
+    if (climbing || v) solto = now; if (degrau && !climbing && (now - solto > 300 || me.x % UP < 23.4)) degrau = false;
     if (icy(me) && !me.seat && !climbing && (v || ice[0] || ice[1])) return glide(v, left); ice = [0, 0];
     if (!v || me.seat || climbing) { if (me.free) { me.free = false; share(tileOf()); } return false; }
     want = v; const [dx, dy] = v, k = left / cost(dx, dy), [x, y] = tileOf(), was = me.dir;
@@ -452,10 +477,12 @@
     let ok = move(dx * k, dy * k);
     if (!ok && emenda(x, y, dx, dy)) return true;
     if (!ok) { const d = doorAt(x, y, dx, dy); if (d) { cross(d); return true; } }
+    // pushing against the stairs climbs them, before the slide along the edge; after a climb the keys must rest first
+    if (!ok && dx > 0 && !degrau && isle(me) < 2 && !Casa.fits(me.x + k, me.y) && byId[isUp(me) ? 'descida' : 'escada'].use.some(u => u[0] === x && u[1] === y)) { face(me, 1, 0); me.x = me.tx = x; me.y = me.ty = y; me.route = []; climb(); return true; }
     if (!ok && dx && dy) ok = move(dx * k, 0) || move(0, dy * k);
     // the tile ahead is open but the shoulder catches the corner: ease toward the middle of the way
     if (!ok && !(dx && dy) && Casa.can(x, y, dx, dy)) { const c = dx ? y - me.y : x - me.x, n = Math.sign(c) * Math.min(Math.abs(c), k); ok = move(dx ? 0 : n, dx ? n : 0); if (ok) face(me, dx, dy); }
-    if (!ok) { face(me, dx, dy); if (dx > 0 && isle(me) < 2 && byId[isUp(me) ? 'descida' : 'escada'].use.some(u => u[0] === x && u[1] === y)) { climb(); return true; } }
+    if (!ok) face(me, dx, dy);
     me.free = ok; const [a, b] = tileOf(); if (a !== x || b !== y || was !== me.dir) share([a, b]); return true;
   }
 
@@ -485,9 +512,9 @@
   function climb(then) {
     const upNow = isUp(me), it = byId[upNow ? 'descida' : 'escada'];
     return go(it.use, () => {
-      climbing = true; held.clear(); tapUntil = 0; me.free = false; me.dir = 'se'; const line = l => l.map(q => [...q]);
+      climbing = degrau = true; held.clear(); tapUntil = 0; me.free = false; me.dir = 'se'; const line = l => l.map(q => [...q]);
       const end = (x, y, dir, way) => { me.x = me.tx = x; me.y = me.ty = y; me.dir = dir; cam = null; me.route = line(way); };
-      const out = () => { climbing = false; share(tileOf()); if (then) then(); };
+      const out = () => { climbing = false; solto = performance.now(); share(tileOf()); if (then) then(); };
       if (!upNow) { me.route = line([[25, 13], [26, 13], [27, 13], [28, 13], [29, 13], [30, 13], [30, 14], [30, 15], [29, 15], [28, 15]]); me.done = () => fade(() => { end(UP + 25, 15, 'nw', [[UP + 24, 15]]); me.done = out; }); }
       else fade(() => { end(28, 15, 'se', [[29, 15], [30, 15], [30, 14], [30, 13], [29, 13], [28, 13], [27, 13], [26, 13], [25, 13], [24, 13]]); me.done = out; });
     });
@@ -497,20 +524,36 @@
   // each door: [where it leads, tile where you come out, heading]
   const DOORS = { portaoRua: [2, [2 * UP + 13, 10], 'se'], portaCasa: [0, [27, 10], 'nw'], portaBib: [3, [3 * UP + 15, 15], 'ne'], saidaBib: [2, [2 * UP + 29, 1], 'sw'], portaJogos: [4, [4 * UP + 13, 14], 'ne'], portaBurger: [5, [5 * UP + 13, 14], 'ne'] };
   Object.entries(Cidade.PORTAS).forEach(([k, [n, [x, y], d]]) => { DOORS[k] = [n, [x, y], d]; });
-  const FROM = { 1: 0, 2: 0, 3: 2 }; Lugares.LISTA.forEach(l => { FROM[l.n] = Cidade.PAI[l.n] ?? 2; }); Object.assign(FROM, Cidade.PAI); // the bus takes to every place without a door of its own
+  const FROM = { 1: 0, 2: 0, 3: 2 }; Lugares.LISTA.forEach(l => { FROM[l.n] = Cidade.PAI[l.n] ?? 2; }); Object.assign(FROM, Cidade.PAI); FUNDO.forEach(n => { if (n !== 2) FROM[n] = 2; }); // the bus takes to every place without a door of its own
   const doorFrom = (a, b) => Casa.ITEMS.find(i => i.portal && Casa.isle(i.x) === a && DOORS[i.id]?.[0] === b) || (a === 42 && b === 40 ? { id: 'escadaBosque', use: [[42 * UP + 15, 7, 'ny'], [42 * UP + 16, 7, 'ny']], para: 40 } : null) || (a === 2 && Lugares.por[b] ? { id: 'onibus', use: byId.ponto.use, para: b } : null);
   const landing = it => { const n = it.para ?? DOORS[it.id][0], e = !DOORS[it.id]?.[3] && Casa.PLACES[n]?.entrada; return e ? [n, [e[0] + n * UP, e[1]], e[2]] : DOORS[it.id]; }; // the way into each place starts in FROM
   function nextIsle(a, b) { for (let n = b; n !== undefined; n = FROM[n]) if (FROM[n] === a) return n; return FROM[a]; }
   function feet(a, b) { if (a + b === 1) return a ? [[UP + 24, 15], [24, 13]] : [[24, 13], [UP + 24, 15]]; const d = doorFrom(a, b); return [d.use[0].slice(0, 2), landing(d)[1]]; }
   const doorAt = (x, y, dx, dy) => Casa.ITEMS.find(i => i.portal && DOORS[i.id] && i.use.some(([a, b, d]) => a === x && b === y && (d === 'px' ? dx > 0 : d === 'nx' ? dx < 0 : d === 'py' ? dy > 0 : dy < 0)));
-  const hop = (to, then) => { const a = isle(me), b = nextIsle(a, to); return a + b === 1 ? climb(then) : cross(doorFrom(a, b), then); };
+// one piece of the map to the next: which tiles of the edge are open, and which parts of a piece hang together
+  const DIRS4 = [[1, 0], [-1, 0], [0, 1], [0, -1]], partesDe = [], elos = []; let versao = 0;
+  const passa = (x, y, a, b) => { const p = Casa.isle(x); if (Casa.isle(x + a) === p && Casa.inside(x + a, y + b)) return null; const [X, Y] = real(x + a, y + b, p), n = Casa.isle(X); return X === x + a && Y === y + b || n === p || !MUNDO[n] || !aberta(n) || !Casa.free(X, Y) || muro(x, y, a, b) || muro(X, Y, -a, -b) ? null : [X, Y]; };
+  const parteDe = (x, y) => { const n = Casa.isle(x), P = partesDe[n] ||= new Map(), k = x + ',' + y; if (P.has(k) || !Casa.free(x, y)) return P.get(k); const id = n + ':' + P.size, l = [[x, y]]; P.set(k, id); while (l.length) { const [u, v] = l.pop(); DIRS4.forEach(([a, b]) => { const q = (u + a) + ',' + (v + b); if (Casa.isle(u + a) === n && !P.has(q) && Casa.can(u, v, a, b)) { P.set(q, id); l.push([u + a, v + b]); } }); } return id; };
+  const elosDe = n => { if (elos[n]?.v === versao) return elos[n]; const l = [], w = MUNDO[n][2]; for (let x = 0; x < w; x++) for (let y = 0; y < 20; y++) if ((!x || !y || x === w - 1 || y === 19) && Casa.free(x + n * UP, y)) DIRS4.forEach(([a, b]) => { const q = passa(x + n * UP, y, a, b); if (q) l.push({ x: x + n * UP, y, a, b, X: q[0], Y: q[1], de: parteDe(x + n * UP, y), para: parteDe(...q) }); }); l.v = versao; return elos[n] = l; };
+  function trecho(de, alvo) { // the best place to leave the piece where `de` is, on the way to `alvo`
+    const a = parteDe(...de), z = parteDe(...alvo); if (!a || !z || a === z) return null; // the shortest walk over the pieces, measured from edge to edge
+    const veio = new Map([[a, null]]), ate = new Map([[a, [0, ...noMundo(...de)]]]), feito = new Set();
+    while (!feito.has(z)) { let q = null; ate.forEach((v, k) => { if (!feito.has(k) && (q === null || v[0] < ate.get(q)[0])) q = k; }); if (q === null) return null; feito.add(q); const [d, u, v] = ate.get(q); elosDe(+q.split(':')[0]).forEach(e => { if (e.de !== q || feito.has(e.para)) return; const [x, y] = noMundo(e.X, e.Y), c = d + Math.hypot(x - u, y - v); if (!ate.has(e.para) || c < ate.get(e.para)[0]) { ate.set(e.para, [c, x, y]); veio.set(e.para, q); } }); }
+    let k = z; while (veio.get(k) !== a) k = veio.get(k); const [X, Y] = noMundo(...alvo), [U, V] = noMundo(...de); return elosDe(Casa.isle(de[0])).filter(e => e.de === a && e.para === k).map(e => { const [u, v] = noMundo(e.x, e.y); return [Math.hypot(u - U, v - V) + Math.hypot(u - X, v - Y), e]; }).sort((p, q) => p[0] - q[0])[0]?.[1] || null;
+  }
+  const rumo = (n, alvo) => { const q = fora(n); return q === n ? alvo || PLACES_IN(n) : doorFrom(q, filho(n, q))?.use[0].slice(0, 2); }, PLACES_IN = n => { const e = Casa.PLACES[n].entrada || [30, 10]; return [e[0] + n * UP, e[1]]; };
+  const entre = (de, alvo) => { const a = Casa.isle(de[0]), b = Casa.isle(alvo[0]); if (MUNDO[a] && fora(b) !== a) { const t = trecho(de, rumo(b, alvo)); return t && [[t.x, t.y], [t.X, t.Y]]; } return feet(a, nextIsle(a, b)); };
+  function hop(to, then, alvo) {
+    const a = isle(me); if (MUNDO[a] && fora(to) !== a) { const p = me.route[0] || tileOf(), t = trecho(p, rumo(to, alvo)); if (!t) { const [x, y] = rumo(to, alvo); return teleporta(x, y, 's', '', then); } return go([[t.x, t.y]], () => { if (!emenda(t.x, t.y, t.a, t.b, then)) say('O caminho está ocupado. Tente de novo.'); }); }
+    const b = nextIsle(a, to); return a + b === 1 ? climb(then) : cross(doorFrom(a, b), then);
+  }
   function appear(x, y, dir, then) { const was = lugar(); me.pose = ''; me.seat = null; me.route = []; me.done = null; me.x = me.tx = x; me.y = me.ty = y; me.dir = dir; cam = null; climbing = false; Papo.fechar(); J.troca(was); share([x, y]); if (then) then(); }
   // from one street to the next: the ground goes on, so the character, the keys and the camera go on too
   const muro = (x, y, dx, dy) => { const Y = !!dy, c = Y ? dy > 0 ? y + 1 : y : dx > 0 ? x + 1 : x, t = Y ? x : y; return Casa.WALLS.some(w => (w.ax === 'Y') === Y && w.c === c && t >= w.a && t < w.b && Casa.wallIsle(w) === Casa.isle(x) && !(w.doors || []).includes(t)); };
   function emenda(x, y, dx, dy, then) {
     const p = isle(me); if (!MUNDO[p]) return false;
     for (const [a, b] of dx && dy ? [[dx, 0], [0, dy]] : [[dx, dy]]) {
-      const [X, Y] = real(x + a, y + b, p), n = Casa.isle(X); if (n === p || Casa.isle(x + a) === p && Casa.inside(x + a, y + b) || !Casa.free(X, Y) || crowded(X, Y) || muro(x, y, a, b) || muro(X, Y, -a, -b)) continue;
+      const [X, Y] = real(x + a, y + b, p), n = Casa.isle(X); if (n === p || !aberta(n) || Casa.isle(x + a) === p && Casa.inside(x + a, y + b) || !Casa.free(X, Y) || crowded(X, Y) || muro(x, y, a, b) || muro(X, Y, -a, -b)) continue;
       const [u, v] = desvio(p, n), s = salto(n), was = lugar(); me.x += u; me.y += v; if (Casa.isle(Math.round(me.x)) !== n) me.x = X - Math.sign(X - me.x) * .49; if (cam) { cam.fx += s[0]; cam.fy += s[1]; cam.x += s[0]; cam.y += s[1]; }
       me.tx = X; me.ty = Y; me.seat = null; me.route = [[X, Y]]; me.done = then || null; face(me, a, b); me.pose = ''; Papo.fechar(); J.troca(was); share([X, Y]); return true;
     }
@@ -534,10 +577,14 @@
     const f = document.createElement('form'), p = document.createElement('p'), i = document.createElement('input'), b = document.createElement('button'); p.textContent = L.dica; p.setAttribute('role', 'status'); i.maxLength = 20; i.autocomplete = 'off'; i.setAttribute('aria-label', 'Senha'); i.style.cssText = 'font:inherit;padding:8px 10px;width:min(240px,100%);border:2px solid #2b2230'; b.className = 'vai'; b.textContent = 'Entrar'; b.style.marginLeft = '8px'; f.append(p, i, b);
     f.onsubmit = e => { e.preventDefault(); if (i.value.normalize('NFD').replace(/[^a-z]/gi, '').toLowerCase() === L.senha) { store.set('senha.' + L.id, 1); fecha(); entra(); } else { p.textContent = ++errou > 2 ? 'Psiu… começa com J e é um docinho de goma.' : 'Não é essa. ' + L.dica; i.select(); } }; const fecha = J.painel('Qual é a senha?', f); i.focus();
   }
+  const CHEGA = { 0: [27, 10, 'nw'], 1: [24, 14, 'nw'], 2: [33, 11, 's'], 3: [15, 15, 'ne'], 6: [30, 10, 's'], 7: [44, 11, 's'] };
   async function ride(n) {
-    if (climbing) return; const L = Lugares.por[n]; if (trancado(L)) return pedeSenha(L); me.route = []; me.done = null; climbing = 'porta'; held.clear(); if (!await espera(Lugares.carregar(n))) { climbing = false; return say('Esse lugar não abriu agora. Tente de novo daqui a pouco.'); }
-    climbing = false; adopt(n); const e = Casa.PLACES[n].entrada; travel(e[0] + n * UP, e[1], e[2], n === 40 ? 'Que altura! Cuidado com o degrau.' : 'Chegamos: ' + L.nome + '!', n === 40 ? 'Subindo a escada de corda…' : 'Bi-bi! Todos a bordo.');
+    if (climbing) return; const L = Lugares.por[n]; if (trancado(L)) return pedeSenha(L); if (!await chama(n, ...(MUNDO[n] && !L ? [n * UP + (Casa.PLACES[n]?.entrada || CHEGA[n])[0], (Casa.PLACES[n]?.entrada || CHEGA[n])[1]] : []))) return; const e = Casa.PLACES[n]?.entrada || CHEGA[n]; travel(e[0] + n * UP, e[1], e[2], n === 40 ? 'Que altura! Cuidado com o degrau.' : 'Chegamos: ' + (L?.nome || CENTRO.find(q => q[0] === n)?.[1] || Casa.PLACES[n].nome) + '!', n === 40 ? 'Subindo a escada de corda…' : 'Zup!');
   }
+  // the piece and what will be on the screen around it, but nobody waits long for the neighbours
+  async function regiao(n, x, y) { if (!await prontifica(n)) return false; const [X, Y] = noMundo(x, y), R = view.w / 64 + view.h / 32, fim = performance.now() + 2500, l = FUNDO.map(q => [longe(q, X, Y), q]).filter(([d, q]) => d < R && q !== n && !feitas.has(q)).sort((a, b) => a[0] - b[0]); for (const [, q] of l) { const falta = fim - performance.now(); if (falta < 0) break; await Promise.race([prontifica(q), new Promise(ok => setTimeout(ok, falta))]); } return true; }
+  async function chama(n, x = n * UP + (CHEGA[n]?.[0] || 10), y = 10) { me.route = []; me.done = null; climbing = 'porta'; held.clear(); const ok = await espera(regiao(n, x, y)); climbing = false; if (!ok) say('Esse lugar não abriu agora. Tente de novo daqui a pouco.'); return ok; }
+  async function teleporta(x, y, dir = 's', t = '', then) { if (climbing || !await chama(Casa.isle(x), x, y)) return; leaveBy(() => appear(x, y, dir, () => { if (t) say(t); then?.(); })); }
   function travel(x, y, dir, t, go = 'Vrum, vrum!') { say(go); leaveBy(() => appear(x, y, dir, () => say(t))); }
 
   /* ---------- the people of the square: where they are comes from the clock, what they answer is only for who asked ---------- */
@@ -784,10 +831,11 @@
     [p.tx, p.ty] = tileOf(p);
   }
   function update(dt) { if (veil?.fn && performance.now() - veil.t > 240) { const f = veil.fn; veil.fn = null; f(); } folk.forEach(p => advance(p, dt)); advance(dog, dt); dogLife(); room(); hear(); voice(); reach(); tableLife(); npcLife(dt); if (isle(me) > 3) lugar()?.passo?.(J, dt); if (me.name && !cover && !climbing) missoes.passo(isle(me), me.x - isle(me) * UP, me.y); }
+  const coisasDe = n => { const f = Casa.PLACES[n]?.coisas; if (!f) return []; if (n === isle(me)) return f(J) || []; try { foco = n; return f(J) || []; } catch { return []; } finally { foco = null; } };
   function sortVisible(top = isle(me)) {
     const z = here(), vis = [], seen = new Set(), out = [], box = { sx: cam.x, sy: cam.y, img: { width: view.w, height: view.h } };
     const home = isle(me), frente = top !== home && FUNDO.indexOf(top) > FUNDO.indexOf(home), [mx, my] = Casa.toScreen(...(([x, y]) => [x + .5, y + .5])(top === home ? [me.x, me.y] : (([a, b]) => [me.x + a, me.y + b])(desvio(home, top)))), perto = { sx: mx - 70, sy: my - 80, img: { width: 140, height: 90 } };
-    nodes.forEach(n => { if (n.isle !== top) return; const want = frente ? (n.box[1] < 1.2 && rects(n.get(), perto) ? .12 : 1) : n.tall ? (n.wall.tall(z) ? 1 : 0) : n.ghost && n.ghost.split(' ').includes(z) ? .16 : n.flight2 && climbing === true && !top && me.y < 14.4 && me.x > 24.4 ? .25 : 1; n.a = calm ? want : n.a + (want - n.a) * .22; if (Math.abs(n.a - want) < .02) n.a = want; if (n.a > 0 && rects(n.get(), box)) vis.push(n); });
+    (porIlha[top] || []).forEach(n => { const want = frente ? ((n.box[1] < 1.2 || n.item?.predio) && rects(n.get(), perto) ? .12 : 1) : n.item?.predio ? (top === home && me.y < n.box[1] && rects(n.get(), perto) ? .12 : 1) : n.tall ? (n.wall.tall(z) ? 1 : 0) : n.ghost && n.ghost.split(' ').includes(z) ? 0 : n.flight2 && climbing === true && !top && me.y < 14.4 && me.x > 24.4 ? .25 : 1; n.a = calm ? want : n.a + (want - n.a) * .22; if (Math.abs(n.a - want) < .02) n.a = want; if (n.a > 0 && rects(n.get(), box)) vis.push(n); });
     const extra = new Map(), avs = [];
     [...folk.values(), ...npcs, dog].forEach(p => { if (isle(p) !== top) return;
       const s = p.seat, h = s ? p.hop : 1, px = p.x + (s ? s.ox : .5), py = p.y + (s ? s.oy : .5), z0 = s ? s.z : p === me && climbing === true && !top && p.x > 24.4 ? Casa.stair(p.x, p.y) : 0; let [ax, ay] = Casa.toScreen(px, py, s ? s.lie ? s.z : s.z - 7 : z0);
@@ -798,7 +846,7 @@
       if (!rects(av.rect, box)) return; vis.forEach(n => { if (!rects(n.get(), av.rect, 2)) return; const o = Casa.order(av.box, n.box); if (o > 0) av.behind.push(n); else if (o < 0) extra.has(n) ? extra.get(n).push(av) : extra.set(n, [av]); }); avs.push(av);
     });
     avs.sort((a, b) => a.box[0] + a.box[1] - b.box[0] - b.box[1]).forEach((a, i) => avs.slice(0, i).forEach(b => a.behind.push(b))); vis.push(...avs);
-    [...(top > 3 && top === home && lugar()?.coisas?.(J) || []), ...missoes.coisas(top)].forEach(c => { // things a place moves by itself: balls, fish, karts
+    [...(top > 3 && coisasDe(top) || []), ...missoes.coisas(top)].forEach(c => { // things a place moves by itself: balls, fish, karts
       const { x, y, z = 0, w = .5, d = .5, h = 12, r = 30 } = c, X = x + top * UP, [ax, ay] = Casa.toScreen(X, y, z), n = { coisa: c, a: c.a ?? 1, ax, ay, box: [X - w / 2, y - d / 2, z, X + w / 2, y + d / 2, z + h], behind: [], rect: { sx: ax - r, sy: ay - r * 2, img: { width: r * 2, height: r * 3 } } }; if (!rects(n.rect, box)) return;
       vis.forEach(q => { const o = q.avatar || q.coisa ? (q.box[0] + q.box[1] + q.box[3] + q.box[4] < n.box[0] + n.box[1] + n.box[3] + n.box[4] ? 1 : -1) : rects(q.get(), n.rect, 2) ? Casa.order(n.box, q.box) : 0; if (o > 0) n.behind.push(q); else if (o < 0) extra.has(q) ? extra.get(q).push(n) : extra.set(q, [n]); }); vis.push(n); });
     const V = new Set(vis), visit = n => { if (seen.has(n)) return; seen.add(n); n.behind.forEach(b => V.has(b) && visit(b)); extra.get(n)?.forEach(visit); out.push(n); }; vis.forEach(visit); return out;
@@ -814,20 +862,23 @@
       else Avatar.draw(g, p.look, { x: 0, y: 0, dir, pose: moving ? Avatar.walkPose(p.walked, p.look) : 'stand', gesture: signOf(p), breath: calm || moving ? 0 : Avatar.breathe(performance.now(), p.seed) }); g.restore(); });
     g.imageSmoothingEnabled = false; g.globalAlpha = .22; g.fillStyle = '#dff1f1'; g.fillRect(Math.min(x0, x0 - m.w) - 2, y0, m.w * 2 + 4, m.top + 20); g.restore();
   }
-  // a street nearby that was not drawn yet: one at a time, so walking does not stop
-  let assando = 0; const noite = { c: document.createElement('canvas') }, assa = n => { const t = performance.now(); if (t < assando) return false; assando = t + 350; sheet(n); return true; };
+  const noite = { c: document.createElement('canvas') };
+  // the sea around the island: the same colour as the edge of the last pieces, with short waves that stay on the water
+  function mar(now) { g.fillStyle = Terras.AGUA; g.fillRect(0, 0, view.w, view.h); const [a, b] = salto(2), X = cam.x + a, Y = cam.y + b, t = calm ? 0 : now / 900; for (let i = Math.floor(X / 46) - 1; i * 46 < X + view.w; i++) for (let j = Math.floor(Y / 22) - 1; j * 22 < Y + view.h; j++) { const h = Math.sin(i * 12.9 + j * 78.2) * 43758.5, k = h - Math.floor(h), s = Math.sin(t + k * 20); if (k < .25 || s < -.2) continue; g.fillStyle = k > .6 ? '#5fb3ca' : '#3f97b3'; g.fillRect(Math.round(i * 46 + k * 40 - X), Math.round(j * 22 + k * 113 % 20 - Y), Math.round(6 + s * 8), 1); } }
+  // land that is still being painted shows in its plain colour, never as a hole of sea
+  function rascunho(chao, prontas) { FUNDO.forEach(n => { if (Terras.COSTA[n] || prontas.some(q => q.n === n)) return; const [a, b] = salto(n), w = MUNDO[n][2], l = [[0, 0], [w, 0], [w, 20], [0, 20]].map(([x, y]) => { const [X, Y] = Casa.toScreen(n * UP + x, y); return [X - chao.x - a, Y - chao.y - b]; }), xs = l.map(q => q[0]), ys = l.map(q => q[1]); if (Math.max(...xs) < 0 || Math.max(...ys) < 0 || Math.min(...xs) > view.w || Math.min(...ys) > view.h) return; g.fillStyle = { n: '#ebf2fa', m: '#9db894', g: '#69995a', a: '#ecd3a0', c: '#c4b9a4' }[MUNDO[n][3]]; g.beginPath(); l.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.fill(); }); }
   function draw(now, dt) {
     const [lx0, ly0] = isle(me) > 3 && cam && lugar()?.olha?.(J) || [0, 0], [cx, cy] = Casa.toScreen(me.x + .5, me.y + .5, 20), gx = cx - view.w / 2 + lx0, gy = cy - view.h / 2 + ly0 - (isle(me) === 2 && me.x < 2 * UP + 16 ? Math.min(60, view.h * .2) : 0); // looks up a little in front of the house, which is tall
    
     if (!cam) cam = { fx: gx, fy: gy }; const k = calm ? 1 : 1 - Math.exp(-dt * 7), snap = v => Math.round(v * zoom) / zoom; cam.fx += (gx - cam.fx) * k; cam.fy += (gy - cam.fy) * k; const [ax, ay] = Casa.toScreen(me.x + .5, me.y + .5); cam.x = snap(ax) - snap(ax - cam.fx); cam.y = snap(ay) - snap(ay - cam.fy); /* same rounding as the character, so it does not shiver */ g.setTransform(zoom, 0, 0, zoom, 0, 0); g.imageSmoothingEnabled = false;
-    g.globalCompositeOperation = 'source-over'; if (luz().ceu) g.drawImage(skyOf(), 0, 0); else { g.fillStyle = luz().fundo; g.fillRect(0, 0, view.w, view.h); } const place = isle(me), chao = cam, partes = vizinhas(place).map(n => { const [a, b] = salto(n), [u, v] = OFF(n), S = Casa.sizeOf(n), q = { n, s: [a, b], cam: { ...chao, x: chao.x + a, y: chao.y + b }, x: u - chao.x - a, y: v - chao.y - b, w: S.w, h: S.h }; return q; }).filter(q => q.n === place || q.x < view.w && q.y < view.h && q.x + q.w > 0 && q.y + q.h > 0 && feitas.has(q.n) && (sheets[q.n] || assa(q.n)));
-    garante(place); partes.forEach(q => g.drawImage(sheet(q.n), q.x, q.y));
+    g.globalCompositeOperation = 'source-over'; if (MUNDO[isle(me)]) mar(now); else if (luz().ceu) g.drawImage(skyOf(), 0, 0); else { g.fillStyle = luz().fundo; g.fillRect(0, 0, view.w, view.h); } const place = isle(me), chao = cam, partes = vizinhas(place).map(n => { const [a, b] = salto(n), [u, v] = OFF(n), S = Casa.sizeOf(n), q = { n, s: [a, b], cam: { ...chao, x: chao.x + a, y: chao.y + b }, x: u - chao.x - a, y: v - chao.y - b, w: S.w, h: S.h }; return q; }).filter(q => q.n === place || q.x < view.w && q.y < view.h && q.x + q.w > 0 && q.y + q.h > 0 && feitas.has(q.n) && sheets[q.n]);
+    garante(place); if (MUNDO[place]) rascunho(chao, partes); partes.forEach(q => g.drawImage(sheet(q.n), q.x, q.y));
     const tile = (x, y, col) => { [x, y] = daqui(x, y); const [a, b] = Casa.toScreen(x + .5, y); g.fillStyle = col; const X = a - 8 - cam.x, Y = b - 4 - cam.y; for (let i = 0; i < 16; i++) { const h = Math.floor(i / 2); [[X - 1 - i, Y + h], [X + i, Y + h], [X - 1 - i, Y + 15 - h], [X + i, Y + 15 - h]].forEach(q => g.fillRect(q[0], q[1], 1, 1)); } };
     if (hover && !hover.it) tile(hover.x, hover.y, '#ffffff'); if (mark) tile(mark.x, mark.y, '#e8623a');
     drawn = []; [...folk.values(), ...npcs, dog].forEach(p => { p.av = null; });
     partes.forEach(q => { cam = q.cam; const l = sortVisible(q.n); l.forEach(n => { n.salto = q.s; if (n.avatar) n.avatar.av.cam = q.cam; }); drawn.push(...l);
     l.forEach(n => {
-      g.globalAlpha = n.a; if (n.coisa) { g.save(); n.coisa.pinta(g, snap(n.ax - cam.x), snap(n.ay - cam.y), J); g.restore(); g.imageSmoothingEnabled = false; return; }
+      g.globalAlpha = n.a; if (n.coisa) { g.save(); foco = q.n === place ? null : q.n; try { n.coisa.pinta(g, snap(n.ax - cam.x), snap(n.ay - cam.y), J); } finally { foco = null; } g.restore(); g.imageSmoothingEnabled = false; return; }
       if (n.avatar?.dog) {
         const X = snap(n.ax - cam.x), Y = snap(n.ay - cam.y), walk = dog.route.length > 0, now = performance.now(), wag = calm ? 0 : Math.floor(now / (dog.mood === 'happy' || walk ? 150 : 420)) % 2, pose = walk ? Lani.walkPose(dog.walked) : dog.mood || 'stand', top = Lani.head(dog.dir, pose);
         const ball = (x, y) => { g.fillStyle = '#1d2130'; g.fillRect(x - 3, y - 2, 6, 4); g.fillRect(x - 2, y - 3, 4, 6); g.fillStyle = '#cfe08a'; g.fillRect(x - 2, y - 2, 4, 4); g.fillStyle = '#ffffff'; g.fillRect(x - 1, y - 1, 2, 1); };
@@ -871,14 +922,14 @@
       g.globalAlpha = 1; }); }
     for (let i = pows.length; i--;) { const q = pows[i], e = (performance.now() - q.t) / 300; if (e < 0) continue; if (e >= 1) { pows.splice(i, 1); continue; } if (q.top !== isle(me)) continue; const [a, b] = Casa.toScreen(q.x + .5, q.y + .5, 20), X = Math.round(a - cam.x), Y = Math.round(b - cam.y), R = 6 + e * 5; [[R + 2, '#2b2230'], [R, '#f2b13c'], [R * .55, '#fff4c2']].forEach(([z, k]) => { g.fillStyle = k; for (let y = -Math.ceil(z); y <= z; y++) for (let x = -Math.ceil(z); x <= z; x++) { const w = Math.atan2(y, x), l = z * (.62 + .38 * Math.abs(Math.cos(w * 4))); if (x * x + y * y <= l * l) g.fillRect(X + x, Y + y, 1, 1); } }); }
     if (spark) { const e = (performance.now() - spark.t) / 420; if (e >= 1) spark = null; else { const [a, b] = Casa.toScreen(spark.x + .5, spark.y + .5, 26), r = 3 + e * 11; for (let i = 0; i < 8; i++) { const w = i * Math.PI / 4; g.fillStyle = i % 2 ? '#fff4c2' : '#f2b13c'; g.fillRect(Math.round(a - cam.x + Math.cos(w) * r) - 1, Math.round(b - cam.y + Math.sin(w) * r * .8) - 1, e < .6 ? 3 : 2, e < .6 ? 3 : 2); } } }
-    if (luz().luz && partes.length > 1) { // several streets in sight: the lamps of all of them on one sheet, brightest wins, then over the scene
+    if (luz().luz && MUNDO[place]) { // several streets in sight: the lamps of all of them on one sheet, brightest wins, then over the scene
       const c = noite.c, q = c.getContext('2d'); if (c.width !== view.w || c.height !== view.h) { c.width = view.w; c.height = view.h; } q.globalCompositeOperation = 'source-over'; q.fillStyle = luz().luz; q.fillRect(0, 0, view.w, view.h); q.globalCompositeOperation = 'lighten'; partes.forEach(p => q.drawImage(darkOf(p.n), Math.round(p.x), Math.round(p.y))); g.globalCompositeOperation = 'multiply'; g.drawImage(c, 0, 0); g.globalCompositeOperation = 'source-over';
     } else if (luz().luz) { const { x, y } = partes.find(q => q.n === place), S = Casa.sizeOf(place); g.globalCompositeOperation = 'multiply'; g.fillStyle = luz().luz; g.fillRect(0, 0, view.w, y); g.fillRect(0, y + S.h, view.w, view.h); g.fillRect(0, Math.max(0, y), x, S.h + Math.min(0, y)); g.fillRect(x + S.w, Math.max(0, y), view.w, S.h + Math.min(0, y)); g.drawImage(darkOf(place), x, y); g.globalCompositeOperation = 'source-over'; }
     if (place > 3 && lugar()?.sobre) { g.save(); lugar().sobre(g, J); g.restore(); g.imageSmoothingEnabled = false; }
     if (veil) { const e = (performance.now() - veil.t) / 240; g.globalAlpha = Math.max(0, Math.min(1, e < 1 ? e : 2.2 - e)); g.fillStyle = '#1d2130'; g.fillRect(0, 0, view.w, view.h); g.globalAlpha = 1; if (e > 2.2 && !veil.fn) veil = null; }
     [...folk.values(), ...npcs].forEach(p => { if (!p.av) { p.el.hidden = true; return; } const c = p.av.cam || cam, X = (p.av.ax - c.x) * zoom, Y = (p.av.ay - c.y - 37) * zoom, w = p.st.offsetWidth / 2 + 8, off = X < -40 || X > innerWidth + 40 || Y < -40 || Y > innerHeight + 160; p.el.hidden = off; if (off) return; p.nm.style.visibility = CUDDLE[doing(p)] ? 'hidden' : ''; p.el.style.transform = `translate(${Math.round(X)}px,${Math.round(Y)}px)`; p.st.style.marginLeft = Math.max(w - X, Math.min(0, innerWidth - w - X)) + 'px'; });
   }
-  let last = 0; function loop(t) { const dt = Math.min(.05, (t - last) / 1000 || 0); last = t; frame = calm ? 0 : Math.floor(t / 220) % 4; quick = calm ? 0 : Math.floor(t / 130) % 8; requestAnimationFrame(loop); try { update(dt); draw(t, dt); if (!cover || t > 4000) adianta(cover || MUNDO[isle(me)] ? 8 : 4); } catch (e) { rescue(t, e); } }
+  let last = 0; function loop(t) { const dt = Math.min(.05, (t - last) / 1000 || 0); last = t; frame = calm ? 0 : Math.floor(t / 220) % 4; quick = calm ? 0 : Math.floor(t / 130) % 8; requestAnimationFrame(loop); try { update(dt); draw(t, dt); if (!cover || t > 2500) adianta(cover ? 8 : 6); } catch (e) { rescue(t, e); } }
   // something a visitor sent broke the drawing: find whose it is, ignore that data and carry on
   let rescued = 0;
   function rescue(t, e) {
@@ -888,23 +939,24 @@
 
   /* ---------- places of lugares/: what a file there may use is J, explained in lugares/LEIA.md ---------- */
   const povoa = n => (Casa.PLACES[n].gente || []).forEach((m, k) => { const p = npcOf(Moradores.prepara(m, k + n * 7, n * UP)); npcTag(p); npcs.push(p); npcItems.push(npcCard(p)); });
-  Cidade.RUAS.forEach(povoa);
-  const adopted = new Set(); let loose = null, closing = null, mineNow = null, shared = '';
+  Object.keys(Casa.PLACES).filter(n => Casa.PLACES[n].rua && Casa.PLACES[n].gente).forEach(n => povoa(+n));
+  let loose = null, closing = null, mineNow = null, shared = '';
   function adopt(n) {
     const L = Casa.PLACES[n]; if (n < 4 || !L || L.rua || adopted.has(n)) return; adopted.add(n); const its = Casa.ITEMS.filter(i => Casa.isle(i.x) === n), street = Casa.ITEMS.find(i => i.portal && DOORS[i.id]?.[0] === n), back = n === 40 ? [42 * UP + 16, 8] : street ? [street.use[0][0], 1] : byId.ponto.use[0];
     its.forEach(i => { byId[i.id] = i; if (i.swing) swings.push(i); if (i.saida || i.id === 'saidaBurger') { Object.assign(i, { portal: true, noSolid: true, noShadow: true, verb: i.verb || 'Sair' }); DOORS[i.id] = [Casa.isle(back[0]), [back[0], back[1]], n === 40 ? 'nw' : 'sw', n === 40]; } if (i.estados || Array.isArray(i.verb)) { SHARED[i.id] = i.estados || [true]; HOME[i.id] = n; } });
     Object.entries(L.partilha || {}).forEach(([k, f]) => { SHARED[k] = f; HOME[k] = n; });
-    addNodes(Casa.buildWalls(Casa.WALLS.filter(w => Casa.wallIsle(w) === n)).map(Casa.place), its);
+    versao++; if (!MUNDO[n]) addNodes(Casa.buildWalls(Casa.WALLS.filter(w => Casa.wallIsle(w) === n)).map(Casa.place), its);
     povoa(n);
     folk.forEach(p => { if (!p.mine && isle(p) === n && p.last) { p.goal = null; follow(p, p.last.x, p.last.y, p.last.s === 1 || p.last.s === 2 ? p.last.s : 0); } }); bakeDark();
   }
   Nuvem.aoMudar('lani', o => { dog.roupa = o && typeof o === 'object' && !Array.isArray(o) ? Object.fromEntries(Object.entries(o).slice(0, 8).filter(([, v]) => ['string', 'number', 'boolean'].includes(typeof v)).map(([k, v]) => [k, typeof v === 'string' ? v.slice(0, 24) : v])) : null; });
   let purse = store.get('moedas', 60); const purseLine = () => { $('moedas').textContent = purse + (purse === 1 ? ' moeda' : ' moedas'); };
   const near = it => f => () => { const use = (it.use || []).filter(u => Casa.free(u[0], u[1])); go(use, () => { const [x, y] = tileOf(), u = use.find(q => q[0] === x && q[1] === y); if (u) me.dir = Casa.FACE[u[2]]; share(); f(); }); };
+  const base = () => foco ?? isle(me);
   J = {
     eu: me, dir: d => { me.dir = d; share(); }, diz: say, balao: (p, t, ms = 4000) => bubble(p, t, ms), falaMorador: (id, t) => { const p = npcs.find(q => q.id === 'm-' + id); if (p) talkTo(p, t, 4000); },
-    get ilha() { return isle(me); }, get x() { return me.x - isle(me) * UP; }, get y() { return me.y; }, get hora() { return luz().nome; }, calmo: calm, sorteia: pick, get toque() { return TOUCH; },
-    outros: () => [...folk.values()].filter(p => !p.mine && isle(p) === isle(me)).map(p => ({ id: p.id, nome: p.name, look: p.look, x: p.x - isle(p) * UP, y: p.y, dir: p.dir, dados: p.last?.u?.i === isle(p) && !p.ruim ? p.last.u.d ?? null : null, pose: p.pose })), get meuId() { return myPeer; },
+    get ilha() { return base(); }, get x() { return me.x + (foco === null ? 0 : desvio(isle(me), foco)[0]) - base() * UP; }, get y() { return me.y + (foco === null ? 0 : desvio(isle(me), foco)[1]); }, get hora() { return luz().nome; }, calmo: calm, sorteia: pick, get toque() { return TOUCH; },
+    outros: () => [...folk.values()].filter(p => !p.mine && isle(p) === base()).map(p => ({ id: p.id, nome: p.name, look: p.look, x: p.x - isle(p) * UP, y: p.y, dir: p.dir, dados: p.last?.u?.i === isle(p) && !p.ruim ? p.last.u.d ?? null : null, pose: p.pose })), get meuId() { return myPeer; },
     // onde: quadro solto sobre a cena, sem escurecer; teclas e ponteiro ficam com o lugar enquanto ele existe
     quadro(t, el, { aoFechar, aoTeclar } = {}) {
       J.fechaQuadro(); const q = $('quadro'); $('qtitulo').textContent = t; $('qcorpo').replaceChildren(el); q.hidden = false; loose = { aoFechar, aoTeclar }; held.clear(); if (climbing === false) climbing = 'lugar'; q.focus({ preventScroll: true }); return () => J.fechaQuadro();
@@ -925,7 +977,7 @@
     loja: (l, near) => l.map(o => [`${o.nome}, ${o.preco} ${o.preco === 1 ? 'moeda' : 'moedas'}`, near(() => { if (!J.paga(o.preco)) return; if (o.tipo) hold(o.tipo, 45000); o.faz?.(J); say(o.frase || 'Bom apetite!'); })]),
     veste: l => { me.look = Avatar.clean({ ...me.look, ...l, name: me.name }); store.set('eu', { name: me.name, look: me.look }); share(); return conta.gravar(me.look); }, espelho: () => who(),
     get som() { return voz.som; }, bip(f = 660, d = .08, tipo = 'square', v = .04, em = 0) { const c = voz.som; if (!c || c.state !== 'running') return; const o = c.createOscillator(), a = c.createGain(), t = c.currentTime + em; o.type = tipo; o.frequency.value = f; a.gain.setValueAtTime(v, t); a.gain.exponentialRampToValueAtTime(.0001, t + d); o.connect(a).connect(c.destination); o.start(t); o.stop(t + d); }, abaixaTrilha: v => trilha?.abaixar(v), calaTrilha: v => trilha?.calar(v), microfone: { get ligado() { return voz.ligado; }, alterna: () => toggleMic() },
-    tela: (x, y, z = 0) => { const [a, b] = Casa.toScreen(x + isle(me) * UP, y, z); return [Math.round(a - cam.x), Math.round(b - cam.y)]; }, get vista() { return view; }, lani: { get x() { return dog.x - isle(me) * UP; }, get y() { return dog.y; }, get aqui() { return isle(dog) === isle(me); }, vem: heel, manda: (x, y, m = '', ms = 5000) => sendDog(x + isle(me) * UP, y, m, ms), opcoes: dogOptions, get roupa() { return dog.roupa; }, vestir: o => Nuvem.gravar('lani', o) }, nuvem: Nuvem,
+    tela: (x, y, z = 0) => { const [a, b] = Casa.toScreen(x + base() * UP, y, z); return [Math.round(a - cam.x), Math.round(b - cam.y)]; }, get vista() { return view; }, lani: { get x() { return dog.x - isle(me) * UP; }, get y() { return dog.y; }, get aqui() { return isle(dog) === isle(me); }, vem: heel, manda: (x, y, m = '', ms = 5000) => sendDog(x + isle(me) * UP, y, m, ms), opcoes: dogOptions, get roupa() { return dog.roupa; }, vestir: o => Nuvem.gravar('lani', o) }, nuvem: Nuvem,
     troca: was => { J.fechaQuadro(); mineNow = null; shared = ''; const now = lugar(); if (was !== now) { was?.saiu?.(J); now?.chegou?.(J); } },
     opcoes(it, p) {
       if (isle(it) < 4 || it.portal) return null; const at = it.seats && it.sentado ? f => () => sit(nearest([...it.seats].sort((a, b) => taken(a) - taken(b)).filter((s, i) => !i || !taken(s)), p || me), f) : it.semAndar ? f => f : near(it), l = [];
@@ -936,28 +988,16 @@
   missoes = Missoes.criar({ lembra: (k, d) => store.get(k, d), guarda: (k, v) => store.set(k, v), ganha: (n, t) => J.ganha(n, t), diz: t => say(t, 6000), toca: (f, d, em) => J.bip(f, d, 'triangle', .06, em), fala: (p, t) => { talkTo(p, t, 8000); say(p.name + ': ' + t, 8000); marcas(); }, calmo: calm }); const marcas = () => npcs.forEach(p => { const s = missoes.sinal(p.npc.id); if (s) p.nm.dataset.sinal = s; else delete p.nm.dataset.sinal; }); marcas(); setInterval(marcas, 1000);
   purseLine(); $('qfechar').onclick = () => J.fechaQuadro();
 
-  /* ---------- little map: same directions as the screen, you in the middle ---------- */
-  const mini = { c: $('mapinha'), base: null, key: '', T: 10 }; // T = half the width of a tile on the canvas, drawn at twice the size
-  const miniAt = (x, y) => [(x - y + 20) * mini.T, (x + y) * mini.T / 2];
-  function miniBase(n) {
-    const N = Math.max(40, Casa.PLACES[n]?.rect?.[2] || 0), b = document.createElement('canvas'), q = b.getContext('2d'), o = n * UP, T = mini.T; b.width = (N + 20) * T; b.height = (N + 20) * T / 2;
-    const tile = (x, y, w, d, col) => { q.fillStyle = col; q.beginPath(); [[x, y], [x + w, y], [x + w, y + d], [x, y + d]].forEach((p, i) => q[i ? 'lineTo' : 'moveTo'](...miniAt(...p))); q.fill(); };
-    for (let x = 0; x < N; x++) for (let y = 0; y < 20; y++) { const c = planColor(x + .5, y + .5, n); if (c && c !== '#5d6f66') tile(x - .04, y - .04, 1.08, 1.08, c); }
-    Casa.ITEMS.forEach(i => { if (!i.noSolid && Casa.isle(i.x) === n) tile(i.x - o + .1, i.y + .1, i.w - .2, i.d - .2, 'rgba(35,38,46,.5)'); });
-    q.strokeStyle = '#23262e'; q.lineWidth = 3; Casa.WALLS.forEach(w => { if (Casa.wallIsle(w) !== n) return; q.beginPath(); for (let t = w.a; t < w.b; t++) if (!(w.doors || []).includes(t)) w.ax === 'Y' ? (q.moveTo(...miniAt(t - o, w.c)), q.lineTo(...miniAt(t + 1 - o, w.c))) : (q.moveTo(...miniAt(w.c - o, t)), q.lineTo(...miniAt(w.c - o, t + 1))); q.stroke(); });
-    Casa.ITEMS.forEach(i => { if (Casa.isle(i.x) === n && (i.portal || DOORS[i.id] || i.id === 'escada' || i.id === 'descida' || i.id === 'ponto')) { const [X, Y] = miniAt(i.x - o + i.w / 2, i.y + i.d / 2); q.fillStyle = '#23262e'; q.fillRect(X - 6, Y - 6, 12, 12); q.fillStyle = '#ffd65c'; q.fillRect(X - 4, Y - 4, 8, 8); } });
-    return b;
-  }
+  /* ---------- little map: the whole world, same directions as the screen ---------- */
+  const mini = $('mapinha');
   function drawMini() {
-    if (cover || !me.name || document.hidden || !mini.c.offsetWidth) return; const n = isle(me), t = MUNDO[n] ? 'ruas' : n + '/' + Casa.ITEMS.length; if (t !== mini.key) { mini.key = t; mini.base = vizinhas(n).map(q => [q, miniBase(q)]); }
-    const lado = q => { if (q === n) return [0, 0]; const [a, b] = desvio(q, n); return [a + (q - n) * UP, b]; }; // where another street lies, in tiles of mine
-    const q = mini.c.getContext('2d'), [cx, cy] = miniAt(me.x + .5 - n * UP, me.y + .5), W = mini.c.width, H = mini.c.height, ox = W / 2 - cx, oy = H / 2 - cy; q.fillStyle = '#3f4a5c'; q.fillRect(0, 0, W, H); mini.base.forEach(([k, c]) => { const [a, b] = lado(k); q.drawImage(c, Math.round(ox + (a - b) * mini.T), Math.round(oy + (a + b) * mini.T / 2)); });
-    const dot = (p, col, r) => { const i = isle(p); if (i !== n && !(MUNDO[n] && MUNDO[i])) return; const [la, lb] = lado(i), [X, Y] = miniAt(p.x + .5 - i * UP + la, p.y + .5 + lb), x = Math.max(r + 2, Math.min(W - r - 2, X + ox)), y = Math.max(r + 2, Math.min(H - r - 2, Y + oy)); if (r < 9 && (x !== X + ox || y !== Y + oy)) return; q.fillStyle = '#23262e'; q.beginPath(); q.arc(x, y, r + 2, 0, 7); q.fill(); q.fillStyle = col; q.beginPath(); q.arc(x, y, r, 0, 7); q.fill(); };
-    npcs.forEach(p => dot(p, '#7cc48a', 6)); dot(dog, '#f2cf56', 6); [...folk.values()].filter(p => !p.mine).forEach(p => dot(p, '#7ab8f5', 9)); dot(me, '#ffffff', 12); dot(me, '#e0562c', 8);
+    if (cover || !me.name || document.hidden || !mini.offsetWidth) return; const q = mini.getContext('2d'), W = mini.width, H = mini.height; q.fillStyle = Terras.AGUA; q.fillRect(0, 0, W, H); q.imageSmoothingQuality = 'high'; if (FOTO.naturalWidth) q.drawImage(FOTO, 0, 0, W, H);
+    const dot = (p, col, r) => { const [u, v] = Terras.naFoto(...noMundo(p.x, p.y)), x = Math.max(r + 2, Math.min(W - r - 2, u * W)), y = Math.max(r + 2, Math.min(H - r - 2, v * H)); [[r + 2, '#23262e'], [r, col]].forEach(([k, c]) => { q.fillStyle = c; q.beginPath(); q.arc(x, y, k, 0, 7); q.fill(); }); };
+    dot(dog, '#f2cf56', 5); [...folk.values()].filter(p => !p.mine).forEach(p => dot(p, '#7ab8f5', 7)); dot(me, '#ffffff', 11); dot(me, '#e0562c', 7);
   }
   // under the plate on wide screens, under the buttons on phones
-  function placeMini() { const a = $('placa').getBoundingClientRect(), b = $('botoes').getBoundingClientRect(), s = $('bmapinha').style, low = innerHeight <= 520, slim = innerWidth <= 620 || low; s.setProperty('--mw', slim ? '104px' : '150px'); s.setProperty('--mh', slim ? '66px' : '92px'); s.left = (low && innerWidth > 620 ? a.right + 24 : a.left) + 'px'; s.top = (slim ? Math.max(a.bottom, b.bottom) : a.bottom) + 8 + 'px'; }
-  new ResizeObserver(placeMini).observe($('placa')); new ResizeObserver(placeMini).observe($('botoes')); addEventListener('resize', placeMini); placeMini(); setInterval(drawMini, 120); $('bmapinha').onclick = () => { if (me.name) panel('plan'); };
+  function placeMini() { const a = $('placa').getBoundingClientRect(), b = $('botoes').getBoundingClientRect(), s = $('bmapinha').style, low = innerHeight <= 520, slim = innerWidth <= 620 || low; s.setProperty('--mw', slim ? '124px' : '200px'); s.setProperty('--mh', slim ? '67px' : '108px'); s.left = (low && innerWidth > 620 ? a.right + 24 : a.left) + 'px'; s.top = (slim ? Math.max(a.bottom, b.bottom) : a.bottom) + 8 + 'px'; }
+  new ResizeObserver(placeMini).observe($('placa')); new ResizeObserver(placeMini).observe($('botoes')); addEventListener('resize', placeMini); placeMini(); setInterval(drawMini, 200); $('bmapinha').onclick = () => { if (me.name) panel('plan'); };
 
   /* ---------- cover ---------- */
   function whoIsIn() {
@@ -976,10 +1016,10 @@
     $('jogar').onclick = () => { cancelAnimationFrame(raf); cover = false; document.body.classList.remove('capa'); $('capa').hidden = true; rest.forEach(e => { e.inert = false; }); $('palco').focus({ preventScroll: true }); share(); done(); };
   }
   const start = async d => {
-    const goTo = Lugares.LISTA.find(l => l.id === new URLSearchParams(location.search).get('lugar')), far = Number.isInteger(d?.x) ? Casa.isle(d.x) : goTo ? goTo.n : 0; if (far > 3 && await Lugares.carregar(far)) { adopt(far); if (goTo) { const e = Casa.PLACES[far].entrada; d = { x: e[0] + far * UP, y: e[1] }; } }
+    const goTo = Lugares.LISTA.find(l => l.id === new URLSearchParams(location.search).get('lugar')), far = Number.isInteger(d?.x) ? Casa.isle(d.x) : goTo ? goTo.n : 0; if (far > 3 && await prontifica(far)) {  adopt(far); if (goTo) { const e = Casa.PLACES[far].entrada; d = { x: e[0] + far * UP, y: e[1] }; } }
     if (d && Number.isInteger(d.x) && Casa.free(d.x, d.y)) { me.x = me.tx = d.x; me.y = me.ty = d.y; on = { ...d.on, vitrola: false }; bakeDark(); } else { const spots = [[24, 11], [23, 12], [24, 13], [26, 11], [22, 13], [16, 11], [17, 10]]; [me.x, me.y] = [me.tx, me.ty] = pick(spots); }
-    zoom = store.get('zoom', 0) || (innerWidth < 560 ? 2 : Math.max(2, Math.min(4, Math.round(Math.min(innerWidth / 420, innerHeight / 290))))); fit(); if (d?.msg) $('msg').value = d.msg; requestAnimationFrame(loop); connect(); lugar()?.chegou?.(J); [0, 1, 2, 3].forEach(n => setTimeout(() => sheet(n), 600 + n * 500)); if (d && Number.isInteger(d.x)) { if (!me.name) who(); } else openCover(() => me.name ? say('Que bom te ver de novo!') : who());
+    zoom = store.get('zoom', 0) || (innerWidth < 560 ? 2 : Math.max(2, Math.min(4, Math.round(Math.min(innerWidth / 420, innerHeight / 290))))); fit(); if (d?.msg) $('msg').value = d.msg; requestAnimationFrame(loop); connect(); lugar()?.chegou?.(J); [0, 1].forEach(n => setTimeout(() => sheet(n), 600 + n * 500)); if (d && Number.isInteger(d.x)) { if (!me.name) who(); } else openCover(() => me.name ? say('Que bom te ver de novo!') : who());
   };
   window.claude?.hot?.snapshot?.(() => ({ x: me.tx, y: me.ty, on, msg: $('msg').value })); window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
-  window.__casa = { get trilha() { return trilha; }, J, adopt, ride, byId, hora: setHora, damas, me, dog, dogOptions, sendDog, folk, share, voz, listeners, npcs, npcOptions, world, on: () => on, options: id => options(byId[id]), disc, go, cam: () => cam, zoom: () => zoom, nodes };
+  window.__casa = { get trilha() { return trilha; }, J, adopt, ride, byId, hora: setHora, damas, me, dog, dogOptions, sendDog, folk, share, voz, listeners, npcs, npcOptions, world, on: () => on, options: id => options(byId[id]), disc, go, cam: () => cam, zoom: () => zoom, get nodes() { return porIlha.flat(); }, feitas, sheets, trecho, prontifica, teleporta, noMundo, parteDe, elosDe, entre };
 }

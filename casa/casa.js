@@ -111,8 +111,8 @@ const Casa = (() => {
     { id: 'suiteBanho', ax: 'Y', c: 13, a: 4, b: 12, doors: [11], tall: only('bwcSuite'), face: tiles },
     { id: 'suiteF', ax: 'X', c: 12, a: 3, b: 17, doors: [10, 11], tall: not('suite', 'bwcSuite', 'varanda'), face: (r, w, h) => { plain(r, w, h); tiles(r, 112, h); r(166, 14, 40, 26, C.black); r(168, 16, 36, 22, '#efe6d6'); r(174, 22, 12, 12, '#c4562f'); r(184, 19, 14, 10, '#e6a13c'); } },
     { id: 'corredorE', ax: 'Y', c: 10, a: 12, b: 26, doors: [22, 24], tall: only('circ'), face: (r, w, h) => { plain(r, w, h); [[22, '#3f6f78'], [54, '#c4562f'], [86, '#5f8d57'], [118, '#e6a13c']].forEach(([x, k]) => { r(x, 14, 20, 26, C.black); r(x + 1, 15, 18, 24, '#fff6e0'); r(x + 4, 20, 12, 12, k); r(x + 8, 24, 8, 11, dim(k, .3)); }); } },
-    { id: 'banhoMF', ax: 'X', c: 15, a: 3, b: 10, doors: [8], tall: only('quartoFilha', 'quarto2'), face: (r, w, h) => plain(r, w, h, '#ecd2c8') },
-    { id: 'quartoMF', ax: 'X', c: 24, a: 3, b: 10, tall: only('quarto2'), face: (r, w, h) => plain(r, w, h, '#c3cbb9') },
+    { id: 'banhoMF', ax: 'X', c: 15, a: 3, b: 10, doors: [8], tall: only('quartoFilha', 'quarto2', 'circ'), face: (r, w, h) => plain(r, w, h, '#ecd2c8') },
+    { id: 'quartoMF', ax: 'X', c: 24, a: 3, b: 10, tall: only('quarto2', 'circ'), face: (r, w, h) => plain(r, w, h, '#c3cbb9') },
     { id: 'socialF', ax: 'X', c: 26, a: 9, b: 12, doors: [11], tall: only('bwcSocial'), face: tiles },
     { id: 'socialD', ax: 'Y', c: 9, a: 26, b: 32, tall: only('bwcSocial'), face: tiles },
     { id: 'escadaE', ax: 'Y', c: 12, a: 25, b: 32, tall: () => false }, { id: 'frente2', ax: 'X', c: 32, a: 3, b: 17, tall: () => false }, { id: 'esquerda2', ax: 'Y', c: 17, a: 2, b: 32, tall: () => false },
@@ -146,7 +146,7 @@ const Casa = (() => {
   ];
 
   function sprite(fp, draw, line, ghost, small) {
-    const W = small ? 80 : 620, H = small ? 200 : 460, ox = small ? 40 : 310, oy = small ? 150 : 230, big = cv(W, H); draw(new Pen(big, ox, oy)); if (line) outline(big, INK);
+    const W = small ? 80 : 620, H = small ? 200 : 500, ox = small ? 40 : 310, oy = small ? 150 : 230, big = cv(W, H); draw(new Pen(big, ox, oy)); if (line) outline(big, INK);
     const d = big.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, W, H).data; let a = W, b = H, c = 0, e = 0;
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (d[(y * W + x) * 4 + 3]) { if (x < a) a = x; if (y < b) b = y; if (x >= c) c = x + 1; if (y >= e) e = y + 1; }
     const img = cv(Math.max(1, c - a), Math.max(1, e - b)); img.getContext('2d').drawImage(big, -a, -b);
@@ -232,14 +232,20 @@ const Casa = (() => {
   // canvas of an island: the others share the size of the house, the small ones save memory
   const sizeOf = n => { const L = n > 1 && PLACES[n]; return L ? { w: SCENE.ox + L.rect[2] * 16 + 24, h: SCENE.oy + (L.rect[2] + L.rect[3]) * 8 + 40 } : SCENE; };
   const forget = n => ITEMS.forEach(i => { if (isle(i.x) === n) for (const k in spriteCache) if (k.startsWith(i.id + '|')) delete spriteCache[k]; });
-  function bakePlace(n) {
-    const c = cv(sizeOf(n).w, sizeOf(n).h), p = new Pen(c, SCENE.ox, SCENE.oy), L = PLACES[n], [x0, y0, x1, y1] = L.rect, o = n * UP, e = L.solta ? 0 : .3; // solta: joins other streets, so no kerb and no outline
-    p.box(x0 - e, y0 - e, -14, x1 - x0 + e * 2, y1 - y0 + e * 2, 8, L.slab?.[0] || '#7a5b46'); p.box(x0 - e, y0 - e, -6, x1 - x0 + e * 2, y1 - y0 + e * 2, 6, L.slab?.[1] || '#8f8b84');
-    for (let sy = (x0 + y0) * 8; sy < (x1 + y1) * 8; sy++) for (let sx = (x0 - y1) * 16; sx < (x1 - y0) * 16; sx++) { const a = (sx + .5) / 16, b = (sy + .5) / 8, x = (a + b) / 2, y = (b - a) / 2; if (x >= x0 && y >= y0 && x < x1 && y < y1) p.px(SCENE.ox + sx, SCENE.oy + sy, 1, 1, L.floor(x, y)); }
+  // borda(n, x, y): colour lent by the neighbour at the edge of a piece of the big map (terras.js), or null
+  const hooks = { borda: null, limpa: null }, RGB = {}, tinta = c => RGB[c] ??= /^#[0-9a-f]{6}$/i.test(c) ? (255 << 24 | parseInt(c.slice(5, 7), 16) << 16 | parseInt(c.slice(3, 5), 16) << 8 | parseInt(c.slice(1, 3), 16)) >>> 0 : 0;
+  // painted a few rows at a time, so that walking does not stop; the last value is the finished sheet
+  function* bakeSteps(n) {
+    const S = sizeOf(n), c = cv(S.w, S.h), p = new Pen(c, SCENE.ox, SCENE.oy), L = PLACES[n], [x0, y0, x1, y1] = L.rect, o = n * UP, W = (x1 - y0 - x0 + y1) * 16, X0 = (x0 - y1) * 16, R = 8, img = new ImageData(W, R), px = new Uint32Array(img.data.buffer), faixa = cv(W, R), q = faixa.getContext('2d'); // solta: joins other pieces, so no slab and no outline
+    if (!L.solta) { p.box(x0 - .3, y0 - .3, -14, x1 - x0 + .6, y1 - y0 + .6, 8, L.slab?.[0] || '#7a5b46'); p.box(x0 - .3, y0 - .3, -6, x1 - x0 + .6, y1 - y0 + .6, 6, L.slab?.[1] || '#8f8b84'); }
+    for (let s0 = (x0 + y0) * 8; s0 < (x1 + y1) * 8; s0 += R) { px.fill(0);
+      for (let j = 0; j < R; j++) for (let i = 0; i < W; i++) { const a = (i + X0 + .5) / 16, b = (s0 + j + .5) / 8, x = (a + b) / 2, y = (b - a) / 2; if (x < x0 || y < y0 || x >= x1 || y >= y1) continue; const k = L.solta && hooks.borda?.(n, x, y) || L.floor(x, y); if (k) px[j * W + i] = tinta(k); }
+      q.putImageData(img, 0, 0); c.getContext('2d').drawImage(faixa, SCENE.ox + X0, SCENE.oy + s0); yield; }
     ITEMS.forEach(i => { if (!i.noShadow && isle(i.x) === n) p.flat(i.x - o + .1, i.y + .14, i.w + .12, i.d + .06, 0, 'rgba(42,35,80,.2)'); });
     WALLS.forEach(w => { if (wallIsle(w) !== n) return; const Y = w.ax === 'Y'; for (let t = w.a; t < w.b; t++) if (!(w.doors || []).includes(t)) Y ? p.flat(t - o, w.c, 1, .3, 0, 'rgba(42,35,80,.16)') : p.flat(w.c - o, t, .3, 1, 0, 'rgba(42,35,80,.16)'); });
     return L.solta ? c : outline(c, INK);
   }
+  const bakePlace = n => { const g = bakeSteps(n); for (;;) { const r = g.next(); if (r.done) return r.value; } };
   // Upper floor sheet: the ground floor seen from above, one storey down, then the building with the two openings cut out
   function bakeUpper(ground, walls) {
     const DROP = 70, w = SCENE.w, h = SCENE.h, below = cv(w, h), b = below.getContext('2d'), list = [];
@@ -318,14 +324,14 @@ const Casa = (() => {
     U('bonecas', 18, 9, 2, 1, () => [P([.1, .1, 0, 1.8, .65, 32], p => { p.box(.1, .1, 0, 1.8, .6, 18, '#e6a9a2', '#f7e6d8'); p.quad([[.05, .72, 18], [1.95, .72, 18], [1.6, .4, 30], [.4, .4, 30]], '#a8462f'); p.quad([[1.95, .72, 18], [1.95, .05, 18], [1.6, .4, 30]], '#7d3020'); [[.3, 11], [1.2, 11], [.3, 3], [1.2, 3]].forEach(([x, z], i) => { const q = (a, b, c, d, k) => p.quad([[a, .71, c], [b, .71, c], [b, .71, d], [a, .71, d]], k); q(x, x + .5, z, z + 5, '#fff3c9'); q(x + .1, x + .3, z, z + 3, ['#3f6f78', '#c4562f', '#5f8d57', '#7c58ab'][i]); }); })], { label: 'Casinha de bonecas', verb: 'Brincar', toy: true, use: up([[18, 8, 'py'], [19, 8, 'py']]) }),
     U('espelhoM', 15, 5, 1, 2, () => [P([0, .05, 0, .22, 1.9, 54], p => { p.box(0, .05, 0, .2, 1.9, 48, '#e6a9a2', '#f7e6d8'); p.decal([.2, .05, 54], 'x', art(30, 54, r => {
       r(0, 6, 30, 48, '#e6a9a2'); r(1, 7, 28, 46, '#fff6e0'); r(2, 8, 26, 43, '#b4cdcf'); r(2, 34, 26, 17, '#a5c0c2'); // a heart on top
-      r(10, 1, 4, 1, INK); r(16, 1, 4, 1, INK); r(9, 2, 12, 5, INK); r(10, 2, 4, 4, '#e2453a'); r(16, 2, 4, 4, '#e2453a'); r(11, 3, 8, 4, '#e2453a'); r(13, 7, 4, 1, '#e2453a'); r(14, 8, 2, 1, '#e2453a'); r(11, 3, 2, 1, '#ffd9e2'); })); }, 'suite bwcSuite varanda bwcFilha')], { label: 'Espelho', mirror: { ax: 'x', at: .2, a: .05, w: 30, top: 48, in: [2, 3, 26, 42] }, use: up([[16, 5, 'nx'], [16, 6, 'nx']]) }),
+      r(10, 1, 4, 1, INK); r(16, 1, 4, 1, INK); r(9, 2, 12, 5, INK); r(10, 2, 4, 4, '#e2453a'); r(16, 2, 4, 4, '#e2453a'); r(11, 3, 8, 4, '#e2453a'); r(13, 7, 4, 1, '#e2453a'); r(14, 8, 2, 1, '#e2453a'); r(11, 3, 2, 1, '#ffd9e2'); })); }, 'suite bwcSuite varanda bwcFilha bwcSocial')], { label: 'Espelho', mirror: { ax: 'x', at: .2, a: .05, w: 30, top: 48, in: [2, 3, 26, 42] }, use: up([[16, 5, 'nx'], [16, 6, 'nx']]) }),
     U('urso', 16, 3, 1, 1, () => [P([.15, .15, 0, .7, .7, 20], p => { const [a, b] = p.pt(.5, .5, 0), k = '#a8652f', l = '#dd9f50'; p.oval(a, b - 6, 8, 6, k); p.oval(a, b - 5, 5, 4, l); p.oval(a - 6, b - 1, 3, 2, l); p.oval(a + 6, b - 1, 3, 2, l); p.oval(a, b - 15, 7, 5, k); p.oval(a - 5, b - 19, 2, 2, k); p.oval(a + 5, b - 19, 2, 2, k); p.oval(a, b - 13, 3, 2, l); p.px(a - 3, b - 16, 1, 2, INK); p.px(a + 2, b - 16, 1, 2, INK); p.px(a - 1, b - 14, 2, 1, INK); })], { label: 'Urso de pelúcia', verb: 'Abraçar', toy: true, use: up([[16, 4, 'ny']]) }),
     sink('piaM', 12, 7, 1, 3, 'x', [.9], [[13, 8, 'nx'], [13, 7, 'nx']], 'suite bwcSuite varanda'), wc('wcM', 12, 6, 'px'), shower('chM', 12, 3, 1, 1, 'x', [[13, 3, 'nx']], 'suite bwcSuite varanda'),
     // second bedroom
-    bed('cama2', 27, 3, '#6f8a63', '#efe6d6', C.wood), lamp('ab21', 26, [[26, 4, 'ny']]), lamp('ab22', 30, [[30, 4, 'ny']]), U('armario2', 24, 3, 1, 4, () => [P([0, .05, 0, .8, 3.9, 54], p => base(p, 0, .05, .8, 3.9, 54, 'x', cab(62, 54, 4)), 'suite bwcSuite varanda bwcFilha quartoFilha circ')], { label: 'Armário', verb: 'Olhar', look: true, use: up([[25, 4, 'nx'], [25, 5, 'nx']]) }),
+    bed('cama2', 27, 3, '#6f8a63', '#efe6d6', C.wood), lamp('ab21', 26, [[26, 4, 'ny']]), lamp('ab22', 30, [[30, 4, 'ny']]), U('armario2', 24, 3, 1, 4, () => [P([0, .05, 0, .8, 3.9, 54], p => base(p, 0, .05, .8, 3.9, 54, 'x', cab(62, 54, 4)), 'suite bwcSuite varanda bwcFilha quartoFilha bwcSocial')], { label: 'Armário', verb: 'Olhar', look: true, use: up([[25, 4, 'nx'], [25, 5, 'nx']]) }),
     // shared bathroom and landing
     sink('piaSo', 26, 9, 2, 1, 'y', [.55], [[26, 10, 'ny'], [27, 10, 'ny']], 'suite bwcSuite varanda bwcFilha quartoFilha circ quarto2'), wc('wcSo', 28, 9, 'py'), shower('chSo', 31, 9, 1, 1, 'y', [[31, 10, 'ny']], 'suite bwcSuite varanda bwcFilha quartoFilha circ quarto2'),
-    U('vasoC', 23, 16, 1, 1, () => plant('#3b3f47', true)), U('descida', 25, 12, 7, 5, () => [P([.02, 2.2, 0, .1, .15, 22], p => { p.box(.02, 2.2, 0, .1, .15, 22, C.black); })], { label: 'Escada', verb: 'Descer', noShadow: true, use: up([[24, 15, 'px'], [24, 14, 'px']]) }),
+    U('vasoC', 25, 10, 1, 1, () => plant('#3b3f47')), U('descida', 25, 12, 7, 5, () => [P([.02, 2.2, 0, .1, .15, 22], p => { p.box(.02, 2.2, 0, .1, .15, 22, C.black); })], { label: 'Escada', verb: 'Descer', noShadow: true, use: up([[24, 15, 'px'], [24, 14, 'px'], [24, 16, 'px'], [24, 13, 'px']]) }),
     // kitchen
     I('fogao', 6, 16, 3, 1, (on, f) => [P([0, 0, 0, 3, .75, 18], p => { base(p, 0, 0, 3, .75, 14, 'y', cab(48, 14, 3)); p.box(0, -.06, 14, 3, .84, 3, C.marble); p.marble(0, -.06, 3, .84, 17, 3); p.flat(.7, .06, 1.7, .6, 17, C.black); [[1, .22], [1, .5], [1.55, .36], [2.1, .22], [2.1, .5]].forEach(([x, y]) => { const [a, b] = p.pt(x, y, 17); p.oval(a, b, 4, 2, '#565b66'); p.oval(a, b, 2, 1, C.black); if (on) { p.px(a - 3, b - 3 - f % 2, 2, 3, '#4fb7f0'); p.px(a + 1, b - 3 - (f + 1) % 2, 2, 3, '#4fb7f0'); p.px(a - 1, b - 2, 2, 2, '#d8f4ff'); } }); if (on) { const [a, b] = p.pt(2.1, .3, 18); p.px(a - 6, b - 8, 12, 7, '#c4562f'); p.px(a - 6, b - 8, 3, 7, '#dd7a4e'); p.oval(a, b - 8, 6, 2, '#e8dcc6'); p.px(a - 2 + f % 2, b - 15 - f, 1, 3, '#ffffff'); p.px(a + 2 - f % 2, b - 18 + f, 1, 3, '#ffffff'); } })], { label: 'Cooktop', verb: ['Cozinhar', 'Desligar'], anim: 4, use: [[7, 15, 'py'], [8, 15, 'py']], say: ['Cheirinho bom vindo aí.', 'Fogo apagado.'] }),
     I('ilha', 9, 10, 1, 7, on => [P([.05, 0, 0, .9, 6.75, 18], p => { base(p, .12, .1, .76, 6.6, 14, 'x', cab(105, 14, 7, { col: C.taupe })); p.box(0, 0, 14, 1, 6.75, 3, C.marble); p.marble(0, 0, 1, 6.75, 17, 9); p.box(.02, .02, 0, .96, .12, 14, C.marble); p.flat(.2, .8, .62, 1.4, 17, '#4b4f59'); p.flat(.27, .88, .48, 1.24, 17, INK); tap(p, .9, 1.5, 17, 'nx', 13, on); const [c, e] = p.pt(.5, 4.6, 17); p.oval(c, e - 2, 9, 4, '#8a4a2e'); p.oval(c, e - 3, 7, 3, '#5b2f1e'); p.oval(c - 3, e - 5, 3, 3, '#c4562f'); p.oval(c + 3, e - 5, 3, 3, '#7ba653'); p.oval(c, e - 7, 3, 3, '#e6a13c'); })], { label: 'Pia da ilha', verb: ['Abrir a torneira', 'Fechar a torneira'], use: [[8, 11, 'px'], [10, 11, 'nx']], say: ['Água fresquinha.', 'Torneira fechada.'] }),
@@ -421,10 +427,10 @@ const Casa = (() => {
   // edge(ax,c,t): is there a wall between the tiles on both sides of line c at position t?
   const edges = new Set(), fence = w => { for (let t = w.a; t < w.b; t++) if (!(w.doors || []).includes(t)) edges.add(w.ax + w.c + '_' + t); }; WALLS.forEach(fence);
   // adds a whole place to the world: { n, rect, zones, zone(x, y), floor(x, y), walls, items } with walls and items already at n * UP
-  function juntar(L) { if (L.n) PLACES[L.n] = L; Object.assign(ZONES, L.zones); WALLS.push(...L.walls); ITEMS.push(...L.items); L.items.forEach(i => { if (i.saida) i.noSolid = i.noShadow = true; }); L.items.forEach(block); L.walls.forEach(fence); }
-  const inPlace = (x, y) => { const L = PLACES[isle(x)], a = x % UP; return !!L && a >= L.rect[0] && y >= L.rect[1] && a < L.rect[2] && y < L.rect[3]; };
+  function juntar(L) { L = hooks.limpa?.(L) || L; if (L.n) PLACES[L.n] = L; Object.assign(ZONES, L.zones); WALLS.push(...L.walls); ITEMS.push(...L.items); L.items.forEach(i => { if (i.saida) i.noSolid = i.noShadow = true; }); L.items.forEach(block); L.walls.forEach(fence); }
+  const inPlace = (x, y) => { const L = PLACES[isle(x)], a = x % UP; return !!L && !L.costa && a >= L.rect[0] && y >= L.rect[1] && a < L.rect[2] && y < L.rect[3] && !(L.limite && !L.limite(a, y)); };
   const inside = (x, y) => x >= 2 * UP ? inPlace(x, y) : x >= UP ? x >= UP + 2 && y >= 3 && x < UP + 32 && y < 17 && zone(x, y) !== 'vao' : x >= 0 && y >= 0 && x < GX && y < GY, free = (x, y) => inside(x, y) && !solid.has(key(x, y));
-  const step1 = (x, y, dx, dy) => dx ? !edges.has('X' + (dx > 0 ? x + 1 : x) + '_' + y) : !edges.has('Y' + (dy > 0 ? y + 1 : y) + '_' + x);
+  const step1 = (x, y, dx, dy) => isle(x + dx) !== isle(x) ? false : dx ? !edges.has('X' + (dx > 0 ? x + 1 : x) + '_' + y) : !edges.has('Y' + (dy > 0 ? y + 1 : y) + '_' + x);
   const can = (x, y, dx, dy) => { if (dx && dy) return free(x + dx, y) && free(x, y + dy) && can(x, y, dx, 0) && can(x + dx, y, 0, dy) && can(x, y, 0, dy) && can(x, y + dy, dx, 0); return free(x + dx, y + dy) && step1(x, y, dx, dy); };
   const DIRS = [[1, 0], [0, 1], [-1, 0], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
   // People are drawn in eight directions; whoever has only the four diagonals (the dog) asks for `along` = tiles only.
@@ -457,7 +463,8 @@ const Casa = (() => {
     const f = (on || it.always) && it.anim ? frame % it.anim : 0, k = it.id + '|' + (on || '') + '|' + f;
     return spriteCache[k] ||= it.parts(on || false, f).map(p => ({ ...sprite(p.fp, p.draw, !it.liso, p.ghost), x: it.x, y: it.y, item: it }));
   }
-  const place = s => { const [x, y, z, w, d, h] = s.fp; s.box = [s.x + x, s.y + y, z, s.x + x + w, s.y + y + d, z + h]; s.sx = SCENE.ox + (s.x - s.y) * 16 + s.dx; s.sy = SCENE.oy + (s.x + s.y) * 8 + s.dy; return s; };
+  // a wall stands on the far edge of its tile, so for the draw order it is only a thin sheet there: whatever shares the tile stays behind it
+  const place = s => { const [x, y, z, w, d, h] = s.fp; s.box = [s.x + x, s.y + y, z, s.x + x + w, s.y + y + d, z + h]; if (s.wall) s.box[s.wall.ax === 'Y' ? 1 : 0] += T - .05; s.sx = SCENE.ox + (s.x - s.y) * 16 + s.dx; s.sy = SCENE.oy + (s.x + s.y) * 8 + s.dy; return s; };
   const toScreen = (x, y, z = 0) => [SCENE.ox + (x - y) * 16, SCENE.oy + (x + y) * 8 - z];
   const toTile = (sx, sy) => { const a = (sx - SCENE.ox) / 16, b = (sy - SCENE.oy) / 8; return [Math.floor((a + b) / 2), Math.floor((b - a) / 2)]; };
 
@@ -472,7 +479,7 @@ const Casa = (() => {
   // places written in tiles of their own island: ponha/muro move them to the shared grid
   const ponha = (n, l, o = 0) => { const D = n * UP + o; return l.map(i => ({ ...i, x: i.x + D, seats: i.seats?.map(s => ({ ...s, x: s.x + D })), lie: i.lie?.map(s => ({ ...s, x: s.x + D })), use: i.use?.map(([x, y, d]) => [x + D, y, d]), slide: i.slide?.map(([x, y]) => [x + D, y]) })); };
   const muro = (n, l, o = 0) => { const D = n * UP + o; return l.map(w => w.ax === 'Y' ? { ...w, a: w.a + D, b: w.b + D, doors: w.doors?.map(t => t + D) } : { ...w, c: w.c + D }); };
-  return { sizeOf, forget, isSoft, juntar, isle, wallIsle, bakePlace, PLACES, kit: { I, P, seat, CHAIR, plant, art, mix, lit, dim, seeded, chair, C, INK, T, ponha, muro },
+  return { sizeOf, forget, isSoft, juntar, isle, wallIsle, bakePlace, bakeSteps, hooks, PLACES, kit: { I, P, seat, CHAIR, plant, art, mix, lit, dim, seeded, chair, C, INK, T, ponha, muro },
     fits, GX, GY, UP, inside, floorUp, WALL, stair, bakeUpper, SCENE, ZONES, WALLS, ITEMS, zone, floorColor, buildWalls, bakeFloor, itemSprites, place, order, path, beside, can, free, toScreen, toTile, Pen, cv, FACE: { px: 'se', py: 'sw', nx: 'nw', ny: 'ne' } };
 })();
 if (typeof window !== 'undefined') window.Casa = Casa;
