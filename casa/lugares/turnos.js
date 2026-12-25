@@ -127,6 +127,24 @@ const Turnos = (() => {
       const novo = () => { ok = Math.random() < .5; if (Math.random() < .35) { const g = sorte(GRAFIA); f.textContent = '“' + g[ok ? 0 : 1] + '”'; return; } const m = 6 + T.nivel, x = int(2, 5 + m), y = int(2, 9), k = sorte(T.nivel ? ['+', '−', '×'] : ['+', '×']), [a, b] = k === '−' ? [Math.max(x, y) + 9, Math.min(x, y)] : [x, y], r = k === '+' ? a + b : k === '−' ? a - b : a * b; f.textContent = `${a} ${k} ${b} = ${ok ? r : r + sorte([-2, -1, 1, 2, 10])}`; }; novo();
       const vai = i => { !!i === ok ? T.certo(i ? 'Certinho!' : 'Bem corrigido!') : T.errou(ok ? 'Estava certo.' : 'Tinha um erro ali.'); novo(); }; T.botoes([['◀ Errado'], ['Certo ▶']], vai, 2); T.tecla = e => { const i = { ArrowLeft: 0, ArrowRight: 1, 1: 0, 2: 1 }[e.key]; if (i === undefined) return false; vai(i); return true; };
     },
+    // three small app screens: one is good, each of the others has one design problem; the higher the job, the subtler the problem
+    designer(T) {
+      const PEDIDOS = ['Quero comprar um sorvete em dois toques.', 'Só quero marcar minha consulta!', 'Como eu reservo o kart?', 'Queria pedir uma pizza sem me perder.', 'Quero ver o filme de hoje e pegar o ingresso.', 'Preciso achar meu pedido rapidinho.'], CORES = ['#3d68b2', '#4f9e5e', '#7c58ab', '#c4562f', '#2f7f86'];
+      const FALHAS = { contraste: 'Nessa, o texto some no fundo.', torto: 'Nessa, nada está alinhado.', miudo: 'Nessa, o botão é pequeno demais.', muitos: 'Nessa, ninguém sabe qual botão apertar.', aviso: 'Nessa, um aviso tapa a tela.', cortado: 'Nessa, o botão saiu da tela.' };
+      const desenha = (falha, c, ordem) => {
+        const v = el('canvas'), g = v.getContext('2d'), leve = T.nivel > 2, r = (x, y, w, h, k) => ret(g, x, y, w, h, k), claro = falha === 'contraste' ? '#efe9dd' : '#59607a'; v.width = 60; v.height = 96; v.style.cssText = 'width:min(100%,108px);height:auto;aspect-ratio:60/96'; r(0, 0, 60, 96, INK); r(3, 3, 54, 90, '#fffaf0'); r(3, 3, 54, 9, c); r(7, 6, 20, 3, '#ffffff');
+        const foto = y => { r(8, y, 44, 22, '#d9cfbb'); r(12, y + 11, 14, 11, c); r(28, y + 6, 18, 16, '#b9ab90'); r(40, y + 3, 5, 5, '#f2c23c'); }, linhas = y => [38, 30, 34].forEach((w, i) => r(8 + (falha === 'torto' ? [0, leve ? 5 : 10, leve ? 2 : 4][i] : 0), y + i * 7, w, 3, claro));
+        if (ordem) { foto(17); linhas(46); } else { linhas(18); foto(43); }
+        const botao = (x, y, w, h, k = c) => { r(x, y, w, h, INK); r(x + 1, y + 1, w - 2, h - 2, k); r(x + w / 2 - w / 4, y + h / 2 - 1, w / 2, 2, falha === 'contraste' ? k : '#ffffff'); };
+        if (falha === 'miudo') botao(24, 76, leve ? 14 : 10, 6); else if (falha === 'muitos') [0, 1, 2].forEach(i => botao(7 + i * 16, 74, 14, 12)); else if (falha === 'cortado') { botao(leve ? 24 : 34, 74, 40, 13); r(57, 0, 3, 96, INK); } else botao(8, 74, 44, 13);
+        if (falha === 'aviso') { r(9, 28, 42, leve ? 26 : 40, INK); r(10, 29, 40, leve ? 24 : 38, '#f2c23c'); r(15, 36, 30, 3, INK); r(15, 43, 22, 3, INK); }
+        return v;
+      };
+      (function novo() {
+        const c = sorte(CORES), certa = int(0, 2), ruins = mistura(Object.keys(FALHAS)), falhas = [0, 1, 2].map(i => i === certa ? '' : ruins.pop());
+        T.area.replaceChildren(cliente('“' + sorte(PEDIDOS) + '”'), el('p', '', 'Qual tela funciona melhor?')); T.botoes(falhas.map((q, i) => ['Tela ' + 'ABC'[i], desenha(q, c, Math.random() < .5)]), i => { i === certa ? T.certo('Os usuários adoraram!') : T.errou(FALHAS[falhas[i]]); T.depois(i === certa ? 350 : 1100, novo); }, 3);
+      })();
+    },
     medico(T) {
       (function novo() {
         const n = Math.min(6, 4 + (T.nivel > 1) + (T.nivel > 3)), nomes = mistura(DOENCAS).slice(0, n), vi = new Set(), S = nomes.map(() => { let s; do s = mistura(SINAIS).slice(0, 3); while (vi.has([...s].sort().join())); vi.add([...s].sort().join()); return s; }), i0 = int(0, n - 1); let q = mistura(S[i0]).slice(0, 2); if (S.filter(s => q.every(x => s.includes(x))).length > 1) q = S[i0];

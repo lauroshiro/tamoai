@@ -13,7 +13,7 @@ const Carreira = (() => {
   const CURSOS = {
     medicina: ['Medicina', 150], administracao: ['Administração', 50], direito: ['Direito', 60], engenharia: ['Engenharia', 70], arquitetura: ['Arquitetura', 60], computacao: ['Ciência da Computação', 60]
   };
-  // nome: [ele, ela, neutro]; area: for the titles from manager up; casa: what the CEO runs; teto: last step, for the jobs that end at senior (from there the way up is another job); curso: any one of these; remoto: also at home
+  // nome: [ele, ela, neutro]; area: for the titles from manager up; casa: what the CEO runs; topo: pay at the very last step, when it is not base x 7; teto: last step, for the jobs that end at senior (from there the way up is another job); curso: any one of these; remoto: also at home
   const PROFS = {
     atendente: { nome: ['Atendente'], teto: 2, base: 28, faz: 'Monte o pedido de cada cliente.' },
     vendedor: { nome: ['Vendedor', 'Vendedora', 'Vendedor(a)'], teto: 2, base: 32, faz: 'Ache o produto que o cliente quer.' },
@@ -23,7 +23,7 @@ const Carreira = (() => {
     dj: { nome: ['DJ'], teto: 2, base: 36, faz: 'Toque as notas na hora certa.' },
     salvavidas: { nome: ['Salva-vidas'], teto: 2, base: 34, faz: 'Jogue a boia para quem levantar o braço.' },
     assistente: { nome: ['Assistente virtual'], teto: 2, base: 35, remoto: 1, faz: 'Separe o e-mail importante do golpe.' },
-    dados: { tec: 1, nome: ['Analista de dados'], area: 'dados', casa: 'da empresa de dados', base: 65, remoto: 1, curso: ['computacao', 'engenharia', 'administracao'], faz: 'Responda olhando o gráfico.' },
+    dados: { tec: 1, nome: ['Analista de dados'], area: 'dados', casa: 'da empresa de dados', base: 65, topo: 500, remoto: 1, curso: ['computacao', 'engenharia', 'administracao'], faz: 'Responda olhando o gráfico.' },
     software: { tec: 1, nome: ['Engenheiro de software', 'Engenheira de software', 'Engenheiro(a) de software'], area: 'tecnologia', casa: 'da empresa de software', base: 80, remoto: 1, curso: ['computacao'], faz: 'Programe o robô até a bandeira.' },
     engenheiro: { tec: 1, nome: ['Engenheiro', 'Engenheira', 'Engenheiro(a)'], area: 'engenharia', casa: 'da construtora', base: 70, curso: ['engenharia'], faz: 'Feche o vão da ponte com as vigas certas.' },
     arquiteto: { nome: ['Arquiteto', 'Arquiteta', 'Arquiteto(a)'], area: 'arquitetura', casa: 'do escritório de arquitetura', base: 60, remoto: 1, curso: ['arquitetura'], faz: 'Complete a fachada simétrica.' },
@@ -38,7 +38,8 @@ const Carreira = (() => {
     mecanico: { nome: ['Mecânico', 'Mecânica', 'Mecânico(a)'], teto: 2, base: 42, faz: 'Descubra para que lado a engrenagem gira.' },
     fotografo: { nome: ['Fotógrafo', 'Fotógrafa', 'Fotógrafo(a)'], teto: 2, base: 36, faz: 'Fotografe o bicho na hora certa.' },
     jardineiro: { nome: ['Jardineiro', 'Jardineira', 'Jardineiro(a)'], teto: 2, base: 32, faz: 'Arranque o mato e poupe as flores.' },
-    motorista: { nome: ['Motorista de ônibus'], teto: 2, base: 38, faz: 'Pegue os passageiros e desvie dos cones.' }
+    motorista: { nome: ['Motorista de ônibus'], teto: 2, base: 38, faz: 'Pegue os passageiros e desvie dos cones.' },
+    designer: { nome: ['Product designer'], area: 'design', casa: 'do estúdio de design', base: 70, remoto: 1, curso: ['computacao', 'arquitetura'], faz: 'Escolha a tela sem problema de design.' }
   };
   const REMOTO = Object.keys(PROFS).filter(k => PROFS[k].remoto), COZINHA = ['atendente', 'cozinheiro', 'gerente'], LOJA = ['vendedor', 'atendente', 'gerente'];
   const POSTOS = { 3: ['atendente'], 4: ['atendente'], 5: COZINHA, 11: ['salvavidas', 'vendedor'], 12: ['atendente'], 13: ['atendente'], 14: ['cuidador', 'atendente'], 15: [...LOJA, 'arquiteto'], 16: ['atendente'], 17: [...LOJA, 'engenheiro', 'arquiteto'], 19: LOJA, 20: COZINHA, 21: ['atendente', 'vendedor', 'gerente'], 22: COZINHA, 23: COZINHA, 24: LOJA, 25: ['dj', 'atendente'], 26: ['dj', 'atendente'], 27: ['atendente'], 28: ['atendente', 'engenheiro'], 29: ['atendente', 'medico'], 30: ['salvavidas'], 33: ['cuidador', 'vendedor', 'gerente'], 34: LOJA, 35: ['professor', 'medico', 'atendente'], 36: [...REMOTO, 'engenheiro'], 37: ['professor'], 39: ['salvavidas', 'atendente'] };
@@ -63,7 +64,7 @@ const Carreira = (() => {
   const int = (v, m) => Number.isFinite(v) && v > 0 ? Math.min(m, Math.floor(v)) : 0;
   function le() { const q = J.lembra('carreira', null) || {}, o = { p: Object.hasOwn(PROFS, q.p) ? q.p : '', x: {}, r: {}, f: {}, g: {}, b: {}, m: {}, t: int(q.t, 1e7), d: q.d ? 1 : 0 }; Object.keys(PROFS).forEach(k => { const v = int(q.x?.[k], 1e6); if (v) o.x[k] = v; if (PROFS[k].tec && q.r?.[k]) o.r[k] = 1; }); Object.keys(CURSOS).forEach(k => { const v = int(q.f?.[k], SEMESTRES); if (v) o.f[k] = v; if (int(q.g?.[k], SEMESTRES) > v) o.g[k] = v + 1; if (q.b?.[k]) o.b[k] = 1; }); Object.values(MARCOS).flat().forEach(([k]) => { if (q.m?.[k]) o.m[k] = 1; }); return o; }
   const grava = o => J.guarda('carreira', o);
-  const xp = (p, o = le()) => (o.x[p] || 0) + A.missoes() * EXP.missao, teto = p => PROFS[p].teto ?? ESCADA.length - 1, nivel = (p, o) => { const v = xp(p, o); return Math.min(teto(p), ESCADA.reduce((a, e, i) => v >= e[3] ? i : a, 0)); }, proximo = (p, n) => n < teto(p) ? ESCADA[n + 1] : null, salario = (p, n = nivel(p)) => Math.round(PROFS[p].base * ESCADA[n][2]);
+  const xp = (p, o = le()) => (o.x[p] || 0) + A.missoes() * EXP.missao, teto = p => PROFS[p].teto ?? ESCADA.length - 1, nivel = (p, o) => { const v = xp(p, o); return Math.min(teto(p), ESCADA.reduce((a, e, i) => v >= e[3] ? i : a, 0)); }, proximo = (p, n) => n < teto(p) ? ESCADA[n + 1] : null, salario = (p, n = nivel(p)) => n === ESCADA.length - 1 && PROFS[p].topo || Math.round(PROFS[p].base * ESCADA[n][2]);
   // what to say at the last step of a job
   const fimDe = p => PROFS.gerente.ou.includes(p) ? 'Topo desta profissão. O próximo passo é ser gerente de loja!' : PROFS[p].teto ? 'Topo desta profissão. Para ir além, uma faculdade abre carreiras que chegam a CEO.' : 'Você chegou ao topo!';
   const formado = (c, o = le()) => o.f[c] === SEMESTRES, menor = () => CRIANCA.has(A.eu.look.age);
