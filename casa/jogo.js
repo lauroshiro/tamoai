@@ -119,7 +119,7 @@
   const same = (a, b) => !!a && a.x === b.x && a.y === b.y, taken = s => npcs.some(p => same(p.seat, s)) || [...folk.values()].some(p => !p.mine && (same(p.seat, s) || same(p.sitting, s))), crowded = (x, y) => [...folk.values()].some(p => !p.mine && p.goal && p.goal[0] === x && p.goal[1] === y);
   const swings = Casa.ITEMS.filter(i => i.swing), swingOf = s => { for (const i of swings) { const k = i.seats.indexOf(s); if (k >= 0) return [i, k]; } return null; };
   const THRONES = new Set(Casa.ITEMS.filter(i => i.label === 'Vaso').flatMap(i => i.seats));
-  const VERSAO = '3.1.6'; // goes up with every update of the game
+  const VERSAO = '3.1.7'; // goes up with every update of the game
   let mark = null, climbing = false, cover = false;
   // A new order in mid step finishes the step first, so nobody slides back to the last tile
   const heading = p => p.route.length && !p.seat ? [Math.sign(p.route[0][0] - p.x), Math.sign(p.route[0][1] - p.y)] : [0, 0];
@@ -959,9 +959,9 @@
   // where the person is, to come back to the same spot next time
   let ondeT = 0, ondeN = null; const anotaOnde = () => { if (!me.name || cover || window.claude?.conta?.parou) return; const n = isle(me), [x, y] = tileOf(), v = [n, x - n * UP, y, me.dir]; ondeT = performance.now(); ondeN = n; if (JSON.stringify(v) !== JSON.stringify(store.get('onde', 0))) store.set('onde', v); };
   addEventListener('pagehide', anotaOnde, true); document.addEventListener('visibilitychange', () => { if (document.hidden) anotaOnde(); }, true);
-  let relogioT = performance.now(), noTrono = null, tronoT = 0;
+  let areaN = null, relogioT = performance.now(), noTrono = null, tronoT = 0;
   setInterval(() => {
-    const now = performance.now(), dt = Math.min(2, (now - relogioT) / 1000); relogioT = now; if (document.hidden || !me.name || cover) return; dados.soma('tempo', dt); if (me.afk) dados.soma('afk', dt); const n = isle(me) === 1 ? 0 : isle(me); if (PASSEIOS.has(n)) dados.visita(n); if (climbing !== 'porta' && (isle(me) !== ondeN || now - ondeT > 45000)) anotaOnde();
+    const now = performance.now(), dt = Math.min(2, (now - relogioT) / 1000); relogioT = now; if (document.hidden || !me.name || cover) return; dados.soma('tempo', dt); if (me.afk) dados.soma('afk', dt); const n = isle(me) === 1 ? 0 : isle(me); if (PASSEIOS.has(n)) { dados.visita(n); if (!me.afk) { dados.fica(n, dt, n !== areaN); areaN = n; } } if (climbing !== 'porta' && (isle(me) !== ondeN || now - ondeT > 45000)) anotaOnde();
     if (!me.seat || !THRONES.has(me.seat)) noTrono = null; else if (noTrono !== me.seat) { noTrono = me.seat; tronoT = now; } else if (tronoT && now - tronoT > 3500) { tronoT = 0; dados.soma('cocos'); say(pick(['Ploft!', 'Alívio…', 'Missão cumprida. Não esqueça a descarga!', 'Mais um para a conta!'])); }
   }, 1000);
   function update(dt) { if (veil?.fn && performance.now() - veil.t > 240) { const f = veil.fn; veil.fn = null; f(); } const [x0, y0] = [me.x, me.y]; folk.forEach(p => advance(p, dt)); passos(x0, y0); mao.passo(dt); advance(dog, dt); dogLife(); room(); hear(); voice(); reach(); tableLife(); npcLife(dt); if (isle(me) > 3) lugar()?.passo?.(J, dt); if (me.name && !cover && !climbing) missoes.passo(isle(me), me.x - isle(me) * UP, me.y); }
@@ -1086,7 +1086,7 @@
     folk.forEach(p => { if (!p.mine && isle(p) === n && p.last) { p.goal = null; follow(p, p.last.x, p.last.y, p.last.s === 1 || p.last.s === 2 ? p.last.s : 0); } }); bakeDark();
   }
   Nuvem.aoMudar('lani', o => { dog.roupa = o && typeof o === 'object' && !Array.isArray(o) ? Object.fromEntries(Object.entries(o).slice(0, 8).filter(([, v]) => ['string', 'number', 'boolean'].includes(typeof v)).map(([k, v]) => [k, typeof v === 'string' ? v.slice(0, 24) : v])) : null; });
-  let purse = store.get('moedas', 100); if (!store.get('lugar.base100', 0)) { store.set('lugar.base100', 1); if (purse < 100) { purse = 100; store.set('moedas', purse); } } // everybody starts with 100; whoever already had fewer was topped up once
+  let purse = store.get('moedas', 100); if (!store.get('lugar.base100', 0)) { store.set('lugar.base100', 1); purse = Math.max(100, purse); store.set('moedas', purse); } // everybody starts with 100; whoever already had fewer was topped up once
   const purseLine = () => { $('moedas').textContent = purse + (purse === 1 ? ' moeda' : ' moedas'); };
   const near = it => f => () => { const use = (it.use || []).filter(u => Casa.free(u[0], u[1])); go(use, () => { const [x, y] = tileOf(), u = use.find(q => q[0] === x && q[1] === y); if (u) me.dir = Casa.FACE[u[2]]; share(); f(); }); };
   const base = () => foco ?? isle(me);

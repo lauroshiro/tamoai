@@ -1,6 +1,6 @@
 /* Seus dados: conta o que a pessoa faz no jogo e mostra tudo em uma tela, com comparações e medalhas.
    Dados.criar(ajuda) -> { soma(chave, n), placar(jogo, { gente, venceu, empate }), visita(ilha), comeu(tipo), novas(), painel(), guarda() }
-   Fica em casa.dados, neste navegador ou na conta do site: { v, desde, n: { chave: total }, j: { jogo: { pc: [v, e, d], gente: [v, e, d] } }, i: [ilhas], m: { medalha: nível } }.
+   Fica em casa.dados, neste navegador ou na conta do site: { v, desde, n: { chave: total }, j: { jogo: { pc: [v, e, d], gente: [v, e, d] } }, i: [ilhas], m: { medalha: nível }, t: { ilha: [segundos sem AFK, entradas] } }.
    Só somas pendentes ficam na memória, então duas abas abertas não apagam o que a outra contou. */
 const Dados = (() => {
   const num = (v, d = 0) => Number.isFinite(v) && v >= 0 ? v : d, br = (v, c) => v.toLocaleString('pt-BR', { maximumFractionDigits: Number.isInteger(c) ? c : 0 }), um = (n, a, b) => `${br(n, n < 10 ? 1 : 0)} ${n >= 2 || n === 0 ? b : a}`;
@@ -95,8 +95,8 @@ const Dados = (() => {
   }
 
   function criar(A) {
-    const le = () => { const o = A.lembra('dados', null), d = o && typeof o === 'object' ? o : {}, n = {}, j = {}, tr = l => [0, 1, 2].map(i => Math.floor(num(l?.[i]))); Object.entries(d.n || {}).forEach(([k, v]) => { if (/^[a-z]{1,16}$/.test(k)) n[k] = num(v); }); Object.keys(JOGOS).forEach(k => { const q = d.j?.[k]; if (q) j[k] = { pc: tr(q.pc), gente: tr(q.gente) }; }); const m = {}; Object.keys(MEDALHAS).forEach(k => { m[k] = Math.min(3, Math.floor(num(d.m?.[k]))); }); return { v: 1, desde: num(d.desde, Date.now()), n, j, i: [...new Set(Array.isArray(d.i) ? d.i.filter(v => Number.isInteger(v) && v >= 0 && v < 200) : [])], m, novo: !o }; };
-    let base = le(), solta = { n: {}, j: [], i: [] }, mudou = base.novo, quando = 0;
+    const le = () => { const o = A.lembra('dados', null), d = o && typeof o === 'object' ? o : {}, n = {}, j = {}, tr = l => [0, 1, 2].map(i => Math.floor(num(l?.[i]))); Object.entries(d.n || {}).forEach(([k, v]) => { if (/^[a-z]{1,16}$/.test(k)) n[k] = num(v); }); Object.keys(JOGOS).forEach(k => { const q = d.j?.[k]; if (q) j[k] = { pc: tr(q.pc), gente: tr(q.gente) }; }); const m = {}; Object.keys(MEDALHAS).forEach(k => { m[k] = Math.min(3, Math.floor(num(d.m?.[k]))); }); const t = {}; Object.entries(d.t || {}).forEach(([k, v]) => { if (/^\d{1,3}$/.test(k) && Array.isArray(v)) t[k] = [num(v[0]), Math.floor(num(v[1]))]; }); return { v: 1, desde: num(d.desde, Date.now()), n, j, i: [...new Set(Array.isArray(d.i) ? d.i.filter(v => Number.isInteger(v) && v >= 0 && v < 200) : [])], m, t, novo: !o }; };
+    let base = le(), solta = { n: {}, j: [], i: [], t: {} }, mudou = base.novo, quando = 0;
     const n = k => (base.n[k] || 0) + (solta.n[k] || 0), jogo = (k, q) => { const l = (base.j[k]?.[q] || [0, 0, 0]).slice(); solta.j.forEach(([a, b, i]) => { if (a === k && b === q) l[i]++; }); return l; };
     const D = {
       n, jogo, total: A.lugares, lugares: () => new Set([...base.i, ...solta.i]).size, missoes: () => A.missoes(), vitorias: q => Object.keys(JOGOS).reduce((a, k) => a + jogo(k, q)[0], 0), partidas: q => Object.keys(JOGOS).reduce((a, k) => a + jogo(k, q).reduce((x, y) => x + y), 0),
@@ -105,8 +105,8 @@ const Dados = (() => {
     const nivel = k => { const [, , , f, metas] = MEDALHAS[k], v = f(D); return metas.filter(m => v >= m).length; };
     // o que está guardado pode ter mudado em outra aba: relê, soma o que falta e grava
     function guarda() {
-      if (!mudou || A.parado()) return; const b = le(), s = solta; Object.entries(s.n).forEach(([k, v]) => { b.n[k] = Math.round(((b.n[k] || 0) + v) * 100) / 100; }); s.j.forEach(([k, q, i]) => { (b.j[k] ||= { pc: [0, 0, 0], gente: [0, 0, 0] })[q][i]++; }); b.i = [...new Set([...b.i, ...s.i])]; Object.keys(MEDALHAS).forEach(k => { b.m[k] = Math.max(b.m[k] || 0, base.m[k] || 0); });
-      delete b.novo; base = b; solta = { n: {}, j: [], i: [] }; mudou = false; A.guarda('dados', b);
+      if (!mudou || A.parado()) return; const b = le(), s = solta; Object.entries(s.n).forEach(([k, v]) => { b.n[k] = Math.round(((b.n[k] || 0) + v) * 100) / 100; }); s.j.forEach(([k, q, i]) => { (b.j[k] ||= { pc: [0, 0, 0], gente: [0, 0, 0] })[q][i]++; }); b.i = [...new Set([...b.i, ...s.i])]; Object.entries(s.t).forEach(([k, [q, e]]) => { const l = b.t[k] ||= [0, 0]; l[0] = Math.round((l[0] + q) * 10) / 10; l[1] += e; }); Object.keys(MEDALHAS).forEach(k => { b.m[k] = Math.max(b.m[k] || 0, base.m[k] || 0); });
+      delete b.novo; base = b; solta = { n: {}, j: [], i: [], t: {} }; mudou = false; A.guarda('dados', b);
     }
     // confere as medalhas; a primeira vez de todas é calada, porque o que já existia conta
     let fila = [], calado = base.novo;
@@ -124,6 +124,8 @@ const Dados = (() => {
       comeu: t => { t = COMIDA[t] || t; if (COMES.includes(t) || BEBES.includes(t)) soma(t); },
       placar(k, { gente = false, venceu = false, empate = false } = {}) { if (!JOGOS[k]) return; solta.j.push([k, gente ? 'gente' : 'pc', venceu ? 0 : empate ? 1 : 2]); mudou = true; },
       visita(i) { if (base.i.includes(i) || solta.i.includes(i)) return; solta.i.push(i); mudou = true; },
+      // tempo em um lugar; entrou: acabou de chegar nele
+      fica(i, s, entrou) { const l = solta.t[i] ||= [0, 0]; l[0] += s; if (entrou) l[1]++; mudou = true; },
       painel() {
         if (!document.getElementById('dados-css')) { const s = el('style'); s.id = 'dados-css'; s.textContent = CSS; document.head.append(s); }
         novidade = false; confere(); const raiz = el('div', 'dados'), corpo = el('div'), calmo = A.calmo, vivos = new Set(); let aba = 'voce', pulo = 0;

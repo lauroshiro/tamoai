@@ -5,6 +5,7 @@
    Novidades.tem(vista) -> há algo mais novo que ela? */
 const Novidades = (() => {
   const LISTA = [
+    ['3.1.7', '25/12', 'Onde a gente passa o tempo', ['O jogo agora conta quanto tempo passamos em cada lugar, para sabermos onde caprichar mais.', 'São só números, sem ler conversas. No site, quem tem conta tem um resumo guardado por dia; no jogo do Claude, fica só no seu aparelho.']],
     ['3.1.6', '24/12', 'A casa da rua ganhou donos', ['Quem cuida da casa pronta da Rua dos Bordos agora pode mudar os móveis de lugar, nos dois andares, e trazer móveis das lojas.', 'Também dá para construir uma piscina no quintal ou no jardim da frente. Todo mundo que visitar vê a casa do jeito novo.']],
     ['3.1.5', '24/12', 'De frente para a rua', ['As casas dos lotes 5 a 9 agora ficam viradas para a rua, com porta, jardim, piscina e garagem desse lado.', 'Para entrar, toque na casa ou ande até a porta.', 'Consertado: dentro das casas novas, uma pessoa não via nem ouvia a outra.', 'Consertado: quem estava parado onde uma casa subia ficava preso dentro dela.']],
     ['3.1.4', '24/12', 'Ver antes de construir', ['Em “Minha casa”, o botão “Ver como vai ficar” mostra a casa pronta antes da obra.', 'As cores de dentro agora aparecem em uma sala de amostra.']],

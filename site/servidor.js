@@ -2,9 +2,10 @@
    POST /ao-vivo/entrar {senha}   confere a senha (segredo SENHA) e devolve um passe
    POST /ao-vivo/conta {fazer, ...}   contas de jogador, só com o passe (cabeçalho x-passe):
      criar {u, pin, dados}, entrar {u, pin}, trocar {s, pin, novo}, ler {s}, salvar {s, dados, base}, sair {s}
-   POST /ao-vivo/dono {dono, fazer: 'lista' | 'criar' | 'pin' | 'alfa' | 'lar', u, v}   só com o segredo DONO: vê os usuários, cria conta, dá PIN provisório
+   POST /ao-vivo/dono {dono, fazer: 'lista' | 'criar' | 'pin' | 'alfa' | 'lar' | 'dados', u, v}   só com o segredo DONO: vê os usuários, cria conta, dá PIN provisório
      e escolhe quem vê o visual novo na tela de início (alfa, v: 1 ou 0)
      e quem é dono da casa original da rua (lar, v: 1 ou 0)
+     dados: números de jogo de todas as contas, sem usuário, conversa nem PIN, para análise
    GET  /ao-vivo/sala             WebSocket; subprotocolos "tamo" e o passe
    O resto são os arquivos do jogo, servidos direto. Mudar a SENHA invalida todos os passes.
 
@@ -38,6 +39,14 @@ const facil = p => /^(\d)\1+$/.test(p) || '01234567890123456789'.includes(p) || 
 // o que a página pode guardar na conta: textos curtos com nomes conhecidos
 const dadosDe = v => { if (!objeto(v)) return null; const l = Object.entries(v); if (l.length > 200 || !l.every(([k, x]) => ITEM.test(k) && typeof x === 'string')) return null; const s = JSON.stringify(v); return s.length > DADOS ? null : s; };
 
+// para a análise: só números com nomes conhecidos; nenhum texto escrito por alguém passa daqui
+const dia = t => new Date(t - 108e5).toISOString().slice(0, 10), FOTOS = 400; // dia no horário de Brasília; fotos guardadas por 400 dias
+const paraAnalise = texto => {
+  const abre = s => { try { const o = JSON.parse(s); return objeto(o) ? o : {}; } catch { return {}; } }, n = v => Number.isFinite(v) && v >= 0 ? v : 0, tudo = abre(texto), d = abre(tudo.dados), lista = (v, q) => Array.from({ length: q }, (_, i) => n(v?.[i]));
+  const mapa = (o, chave, f) => Object.fromEntries(Object.entries(objeto(o) ? o : {}).filter(([k]) => chave.test(k)).slice(0, 200).map(([k, v]) => [k, f(v)])), NOME = /^[a-z]{1,16}$/;
+  return { desde: n(d.desde), moedas: n(+tudo.moedas), n: mapa(d.n, NOME, n), j: mapa(d.j, NOME, v => ({ pc: lista(v?.pc, 3), gente: lista(v?.gente, 3) })), i: (Array.isArray(d.i) ? d.i : []).filter(v => Number.isInteger(v) && v >= 0 && v < 200).slice(0, 200), t: mapa(d.t, /^\d{1,3}$/, v => lista(v, 2)), missoes: mapa(abre(tudo.missoes), NOME, v => n(v?.p)) };
+};
+
 // a planta da casa (planta.js): duas, uma por andar, cada uma null ou [traço, cômodos]
 const TRACO = /^[012]{356}[01]{28}$/, planta = a => a === undefined || Array.isArray(a) && a.length === 2 && a.every(p => p === null || Array.isArray(p) && p.length === 2 && typeof p[0] === 'string' && TRACO.test(p[0]) && Array.isArray(p[1]) && p[1].length <= 24 && p[1].every(q => Array.isArray(q) && q.length === 3 && Number.isInteger(q[0]) && q[0] >= 0 && q[0] < 16 && Number.isInteger(q[1]) && q[1] >= 0 && q[1] < 12 && typeof q[2] === 'string' && /^[a-z]{1,12}$/.test(q[2])));
 // a fachada (fachada.js): nove valores, ou null
@@ -60,6 +69,8 @@ export class Sala extends DurableObject {
     this.sql.exec('CREATE TABLE IF NOT EXISTS contas (u TEXT PRIMARY KEY, nome TEXT, sal TEXT, pin TEXT, prov INTEGER, criada INTEGER, vista INTEGER, erros INTEGER, trava INTEGER, versao INTEGER, dados TEXT)'); this.sql.exec('CREATE TABLE IF NOT EXISTS sessoes (s TEXT PRIMARY KEY, u TEXT, t INTEGER)');
     if (!this.sql.exec('PRAGMA table_info(contas)').toArray().some(c => c.name === 'alfa')) this.sql.exec('ALTER TABLE contas ADD COLUMN alfa INTEGER DEFAULT 0');
     if (!this.sql.exec('PRAGMA table_info(contas)').toArray().some(c => c.name === 'lar')) this.sql.exec('ALTER TABLE contas ADD COLUMN lar INTEGER DEFAULT 0');
+    // dia: o dia da última gravação. fotos: como a conta estava no fim de cada dia jogado
+    if (!this.sql.exec('PRAGMA table_info(contas)').toArray().some(c => c.name === 'dia')) this.sql.exec('ALTER TABLE contas ADD COLUMN dia TEXT'); this.sql.exec('CREATE TABLE IF NOT EXISTS fotos (u TEXT, dia TEXT, v TEXT, PRIMARY KEY (u, dia))');
     this.sql.exec('CREATE TABLE IF NOT EXISTS grupos (g TEXT PRIMARY KEY, nome TEXT, t INTEGER)'); this.sql.exec('CREATE TABLE IF NOT EXISTS membros (g TEXT, u TEXT, desde INTEGER, lida INTEGER, PRIMARY KEY (g, u))'); this.sql.exec('CREATE INDEX IF NOT EXISTS membros_u ON membros (u)');
     this.sql.exec('CREATE TABLE IF NOT EXISTS recados (i INTEGER PRIMARY KEY AUTOINCREMENT, g TEXT, u TEXT, t INTEGER, s TEXT)'); this.sql.exec('CREATE INDEX IF NOT EXISTS recados_g ON recados (g, i)');
     const abas = () => ctx.getWebSockets().map(w => this.ficha(w)).filter(f => f.peer && this.daConta(f));
@@ -121,11 +132,18 @@ export class Sala extends DurableObject {
   // base: a versão de onde a página partiu; se outra página gravou depois, esta não passa por cima
   async conta_salvar({ s, dados, base }) {
     const d = dadosDe(dados); if (!d) return { erro: 'dados' }; const c = await this.dona(s); if (!c || c.prov) return { erro: 'sessao' }; if (d === c.dados) return { versao: c.versao }; if (base !== c.versao) return { erro: 'outra' };
-    this.sql.exec('UPDATE contas SET dados = ?, versao = ?, vista = ? WHERE u = ?', d, c.versao + 1, Date.now(), c.u); return { versao: c.versao + 1 };
+    // primeira gravação do dia: antes de trocar, guarda como a conta terminou o dia anterior. É uma linha por conta por dia
+    const t = Date.now(), hoje = dia(t); if (c.dia !== hoje) { this.sql.exec('INSERT OR REPLACE INTO fotos (u, dia, v) VALUES (?, ?, ?)', c.u, c.dia || dia(t - DIA), JSON.stringify(paraAnalise(c.dados))); this.sql.exec('DELETE FROM fotos WHERE u = ? AND dia < ?', c.u, dia(t - FOTOS * DIA)); }
+    this.sql.exec('UPDATE contas SET dados = ?, versao = ?, vista = ?, dia = ? WHERE u = ?', d, c.versao + 1, t, hoje, c.u); return { versao: c.versao + 1 };
   }
   async conta_sair({ s }) { if (typeof s === 'string' && SESSAO.test(s)) this.sql.exec('DELETE FROM sessoes WHERE s = ?', await resumo(s)); return {}; }
   async dono({ fazer, u, v }) {
     if (fazer === 'lista') return { contas: this.sql.exec('SELECT nome, criada, vista, prov, trava, alfa, lar FROM contas ORDER BY vista DESC').toArray() };
+    if (fazer === 'dados') {
+      let sal = await this.ctx.storage.get('sal-analise'); if (!sal) await this.ctx.storage.put('sal-analise', sal = sorteio(24)); const cod = new Map(), l = this.sql.exec('SELECT u, criada, vista, dia, lar, dados FROM contas').toArray(); // o código é sempre o mesmo para a mesma conta e não volta para o usuário
+      for (const c of l) cod.set(c.u, 'j' + (await resumo(sal + c.u)).slice(0, 12)); const fotos = this.sql.exec('SELECT u, dia, v FROM fotos ORDER BY dia').toArray().filter(f => cod.has(f.u));
+      return { formato: 1, feito: Date.now(), contas: l.map(c => ({ jogador: cod.get(c.u), criada: dia(c.criada), dia: c.dia || (c.vista ? dia(c.vista) : null), casa: c.lar ? 1 : 0, v: paraAnalise(c.dados) })), fotos: fotos.map(f => ({ jogador: cod.get(f.u), dia: f.dia, v: JSON.parse(f.v) })) };
+    }
     if (fazer === 'criar') {
       // nasce vazia e com PIN provisório; no primeiro acesso a página traz o que a pessoa já tinha no aparelho
       u = typeof u === 'string' ? u.trim().normalize('NFKC') : ''; if (!USUARIO.test(u)) return { erro: 'usuario' }; if (this.conta(u)) return { erro: 'existe' }; if (this.sql.exec('SELECT COUNT(*) AS n FROM contas').one().n >= CONTAS) return { erro: 'cheio' };
