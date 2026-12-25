@@ -1,5 +1,6 @@
 /* O catálogo do que dá para comprar para a casa própria: móveis, eletros e coisas de jardim, com desenho e preço.
      Moveis.CAT        id -> { id, nome, preco, loja: 'tok' | 'mel', secao, fora: 1 (jardim) | 0 (dentro), giros, w, d, parede }
+                       giros: em quantas posições a peça fica. As que não têm desenho próprio para isso são giradas por girar.js (auto: 1)
      Moveis.cria(id, chave, x, y, giro)   o objeto pronto para pôr no mapa, com o nome `chave` e o canto em (x, y)
      Moveis.foto(id, giro, lado)          <canvas> com a miniatura
    Os preços ficam só aqui e em PRECOS (moradia.js), para rebalancear tudo de uma vez. */
@@ -63,6 +64,11 @@ const Moveis = (() => {
   poe('gnomo', 'Gnomo', 3, 'mel', 'Jardim', (id, x, y) => I(id, x, y, 1, 1, () => [P([.3, .3, 0, .4, .4, 22], p => { const [a, b] = p.pt(.5, .5); p.px(a - 4, b - 9, 9, 9, '#3d68b2'); p.px(a - 4, b - 1, 4, 2, '#5a3524'); p.px(a + 1, b - 1, 4, 2, '#5a3524'); p.px(a - 3, b - 13, 7, 4, '#f3bd94'); p.px(a - 4, b - 11, 9, 5, '#fffaf0'); p.px(a - 2, b - 12, 1, 1, INK); p.px(a + 2, b - 12, 1, 1, INK); for (let i = 0; i < 8; i++) p.px(a - 4 + i / 2, b - 14 - i, 9 - i, 1, '#c4362f'); })], { label: 'Gnomo', verb: 'Cumprimentar', brinca: ['Ele piscou. Juro que piscou.', '“Bom dia para quem rega as plantas.”'], use: [[x, y + 1, 'ny'], [x + 1, y, 'nx']] }), J_);
   poe('guarda', 'Mesa com guarda-sol', 38, 'mel', 'Jardim', (id, x, y) => { const l = [].concat(guardaSol(id, x, y, '#c4362f')), m = l[0]; return { ...m, id }; }, J_);
 
+  // every piece turns: four ways, two for rugs and pictures, one for what looks the same from every side
+  const IGUAIS = /^(lateral|mesaJ|urso|abajur|planta|plantona|chuveiro|ventilador|luminaria|arv\d|arbusto|poste|fogueira|fonte|gnomo|guarda)$/, DOIS = /^(tap\d|pedras)$/;
+  function gira(c) { const n = c.lados || (IGUAIS.test(c.id) ? 1 : c.parede || DOIS.test(c.id) ? 2 : 4), f = c.faz; if (c.giros > 1 || n < 2) return c; return Object.assign(c, { giros: n, auto: 1, faz: (id, x, y, g = 0) => Gira.peca(f(id, x, y, 0), g, c) }); }
+  ['casinha', 'bonecas'].forEach(k => { CAT[k].gemea = 1; }); CAT.casinha.letras = 1; Object.values(CAT).forEach(gira);
+
   function cria(id, chave, x, y, g = 0) { const c = CAT[id], it = c.faz(chave, x, y, g); if (it.like === undefined) delete it.like; it.movel = id; return it; }
   const medidas = (id, g = 0) => { const t = CAT[id].faz('molde', 0, 0, g); return [t.w, t.d]; };
   const fotos = {};
@@ -70,5 +76,5 @@ const Moveis = (() => {
     const k = id + '|' + g + '|' + L; if (!fotos[k]) { const it = CAT[id].faz('foto_' + id + g, 50, 50, g), l = Casa.itemSprites(it, false, 0); let a = 1e9, b = 1e9, c = -1e9, e = -1e9; l.forEach(s => { a = Math.min(a, s.dx); b = Math.min(b, s.dy); c = Math.max(c, s.dx + s.img.width); e = Math.max(e, s.dy + s.img.height); }); const cv = Casa.cv(L, L), q = cv.getContext('2d'), z = Math.min(2, (L - 4) / (c - a), (L - 4) / (e - b)); q.imageSmoothingEnabled = z >= 1 ? false : true; q.translate(L / 2 - (a + c) / 2 * z, L / 2 - (b + e) / 2 * z); q.scale(z, z); l.forEach(s => q.drawImage(s.img, s.dx, s.dy)); fotos[k] = cv; }
     const n = Casa.cv(L, L); n.getContext('2d').drawImage(fotos[k], 0, 0); return n;
   }
-  return { CAT, cria, foto, medidas };
+  return { CAT, gira, cria, foto, medidas };
 })();

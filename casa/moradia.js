@@ -30,7 +30,7 @@ const Moradia = (() => {
   const lote = n => lotes[n] || vazio(), meuN = () => eu ? LOTES.find(l => lote(l.numero).u === eu)?.numero || 0 : 0;
 
   // The lots below the street face it, with their back to the camera. What is saved always has the front at +y; on the map of these lots y is mirrored
-  const vira = n => LOTES[n - 1].frente === 'ny', noMapa = (n, y, d = 1) => vira(n) ? 11 - y - d : y, giroNoMapa = (n, id, g) => vira(n) && Moveis.CAT[id].giros === 4 && g % 2 === 0 ? 2 - g : g;
+  const vira = n => LOTES[n - 1].frente === 'ny', noMapa = (n, y, d = 1) => vira(n) ? 11 - y - d : y, giroNoMapa = (n, id, g) => vira(n) && Moveis.CAT[id].giros === 4 && !Moveis.CAT[id].auto && g % 2 === 0 ? 2 - g : g;
 
   /* ---------- the house outside ---------- */
   const TIJOLO = '#c98260';
@@ -245,7 +245,7 @@ const Moradia = (() => {
   // may the piece s = { id, x, y, g } stand inside, among the pieces L? Says why not
   function porqueDentro(v, andar, s, L) {
     const c = Moveis.CAT[s.id], [w, d] = Moveis.medidas(s.id, s.g), T = [], k = camada(s.id), p = plano(v, andar); if (s.x < 0 || s.y < 0 || s.x + w > LARG || s.y + d > FUNDO) return 'Fora da casa.'; for (let a = 0; a < w; a++) for (let b = 0; b < d; b++) T.push([s.x + a, s.y + b]);
-    const borda = (x, y, X, Y) => Planta.entre(p, x, y, X, Y), VIZ = [[1, 0], [-1, 0], [0, 1], [0, -1]], casa = (x, y) => x >= 0 && y >= 0 && x < LARG && y < FUNDO; if (k === 2 && s.y) return 'Quadro vai na parede do fundo, encostado lá em cima.'; if (k === 2 && T.some(([x]) => p.e[Planta.borda('Y', 0, x)])) return 'Aí tem uma janela.';
+    const borda = (x, y, X, Y) => Planta.entre(p, x, y, X, Y), VIZ = [[1, 0], [-1, 0], [0, 1], [0, -1]], casa = (x, y) => x >= 0 && y >= 0 && x < LARG && y < FUNDO; if (k === 2 && (s.g ? s.x : s.y)) return 'Quadro vai encostado em uma das duas paredes do fundo.'; if (k === 2 && T.some(([x, y]) => p.e[s.g ? Planta.borda('X', 0, y) : Planta.borda('Y', 0, x)])) return 'Aí tem uma janela.';
     if (k !== 1 && T.some(([x, y]) => x + 1 < s.x + w && borda(x, y, x + 1, y) || y + 1 < s.y + d && borda(x, y, x, y + 1))) return 'Tem uma parede no meio.'; if (L.some(q => camada(q[0]) === k && bate(q, s.x, s.y, w, d))) return 'Já tem uma coisa aí.';
     if (v.s > 6 && T.some(([x, y]) => x < 2 && y < 5)) return 'Aí é a escada.'; if (k !== 1 && !soltos(s.id) && T.some(([x, y]) => VIZ.some(([a, b]) => casa(x + a, y + b) && borda(x, y, x + a, y + b) === 2) || !andar && y >= 10 && (x === 4 || x === 5))) return 'Deixe a porta livre.';
     if (!k) { // every door and the stairs must still be reachable
@@ -286,8 +286,17 @@ const Moradia = (() => {
       aplica: async (d, c) => { if (JSON.stringify(fach(lote(n))) !== JSON.stringify(atual.f)) { J.diz('A fachada mudou em outro aparelho. Abra de novo.'); return false; } const muda = () => grava(n, o => junta(o, d)), ok = c.total ? await cobra(c.total, muda) : await muda(); if (!ok) return false; const o = rascunhos(); delete o[k]; J.guarda('planta', o); martelo(); if (c.total) J.conta('fachadas'); sobra.forEach(q => poe(q[0], 1)); J.diz('Fachada nova no lugar!' + (sobra.length ? ' O que estava no lugar da garagem voltou para a sua lista.' : '')); if (casa.isConnected) fora(); return true; } }));
     J.painel('Fachada da casa, lote ' + n, casa, { largo: true });
   }
+  // moves s to the free spot closest to (px, py), no farther than max; false when there is none
+  function procura(s, px, py, max = 99) { const [w, d] = Moveis.medidas(s.id, s.g), [LW, LD] = tam(), de = [s.x, s.y], l = []; for (let x = 0; x <= LW - w; x++) for (let y = 0; y <= LD - d; y++) { const e = Math.hypot(x + w / 2 - px, y + d / 2 - py); if (e <= max) l.push([e, x, y]); } if (l.sort((a, b) => a[0] - b[0]).some(([, x, y]) => { s.x = x; s.y = y; return !porque(s); })) return true; [s.x, s.y] = de; return false; }
+  // a picture slides to the wall behind the place that was touched
+  const encosta = s => { if (Moveis.CAT[s.id].parede) [s.x, s.y] = !modo.n ? Lar.parede(modo.andar, s.x, s.y, s.g) : s.g ? [0, s.y] : [s.x, 0]; };
+  // a quarter turn around the middle of the piece. When it does not fit there but fits right beside, it steps aside
+  function gira() {
+    const s = modo?.sel; if (!s) return; const n = Moveis.CAT[s.id].giros; if (n < 2) return J.diz('Essa peça é igual de todos os lados.'); const [w, d] = Moveis.medidas(s.id, s.g), [LW, LD] = tam(), mx = s.x + w / 2, my = s.y + d / 2; s.g = (s.g + 1) % n; const [W2, D2] = Moveis.medidas(s.id, s.g);
+    s.x = Math.max(0, Math.min(LW - W2, s.x + Math.trunc((w - W2) / 2))); s.y = Math.max(0, Math.min(LD - D2, s.y + Math.trunc((d - D2) / 2))); if (porque(s)) { if (!procura(s, mx, my, Moveis.CAT[s.id].parede ? 99 : 2)) encosta(s); } J.bip(440, .05, 'square', .04);
+  }
   function pega(id, g, ref) { const [w, d] = Moveis.medidas(id, g), [bx] = base(), s = modo.sel = { id, g, ref, x: 0, y: 0 }; if (ref) [s.x, s.y] = [ref[1], ref[2]]; else { // the first free spot near the person
-      const px = Math.round(J.eu.x % UP) - bx, py = yLote(Math.round(J.eu.y)); const [LW, LD] = tam(), l = []; for (let x = 0; x <= LW - w; x++) for (let y = 0; y <= LD - d; y++) l.push([Math.hypot(x + w / 2 - px, y + d / 2 - py), x, y]); const m = l.sort((a, b) => a[0] - b[0]).find(([, x, y]) => { s.x = x; s.y = y; return !porque(s); }); [s.x, s.y] = m ? m.slice(1) : [Math.max(0, px), Math.max(0, py)]; } desenhaBarra(); }
+      const px = Math.round(J.eu.x % UP) - bx, py = yLote(Math.round(J.eu.y)); if (!procura(s, px, py)) [s.x, s.y] = [Math.max(0, px), Math.max(0, py)]; } desenhaBarra(); }
   async function solta(guarda) {
     const m = modo, s = m.sel; if (!s || m.ocupado) return; const p = !guarda && porque(); if (p) return J.diz(p); m.ocupado = true; const campo = m.andar < 0 ? 'j' : 'm', novo = m.andar < 0 ? [s.id, s.x, s.y, s.g] : [s.id, s.x, s.y, s.g, m.andar], de = s.ref && JSON.stringify(s.ref);
     if (guarda && !s.ref) { m.sel = null; m.ocupado = false; return desenhaBarra(); }
@@ -298,13 +307,13 @@ const Moradia = (() => {
   function desenhaBarra() {
     if (!barra) { barra = el('div', '', 'position:fixed;left:50%;bottom:max(12px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:30;width:min(720px,calc(100% - 20px));box-sizing:border-box;background:#f3ece0;color:#1d2130;border:2px solid #1d2130;padding:10px 12px;display:grid;gap:8px'); barra.id = 'arrumar'; barra.setAttribute('role', 'region'); barra.setAttribute('aria-label', 'Arrumar a casa'); document.body.append(barra); document.body.classList.add('arrumando'); }
     const s = modo.sel, topo = el('div', '', 'display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap'), css = 'border:2px solid #1d2130;background:#fffaf0;color:inherit;font:inherit;cursor:pointer;'; topo.append(el('span', s ? Moveis.CAT[s.id].nome + ': toque no chão para escolher o lugar.' : 'Toque em algo para mover, ou pegue aqui embaixo.', 'flex:1 1 200px')); const b = el('div', '', 'display:flex;gap:6px;flex-wrap:wrap'); topo.append(b);
-    if (s) { if (Moveis.CAT[s.id].giros > 1) b.append(bt('Girar', () => { s.g = (s.g + 1) % Moveis.CAT[s.id].giros; }, css)); b.append(bt('Colocar', () => solta(false), css + 'background:#f2b13c;font-weight:700')); if (!s.ref || modo.n || !Lar.fica(s.id)) b.append(bt(s.ref ? 'Guardar' : 'Cancelar', () => solta(true), css)); if (s.ref) b.append(bt('Deixar como estava', () => { modo.sel = null; desenhaBarra(); }, css)); } else b.append(bt('Pronto', sai, css + 'background:#1d2130;color:#fff;font-weight:700'));
+    if (s) { b.append(bt('Girar', gira, css + 'font-weight:700')); b.append(bt('Colocar', () => solta(false), css + 'background:#f2b13c;font-weight:700')); if (!s.ref || modo.n || !Lar.fica(s.id)) b.append(bt(s.ref ? 'Guardar' : 'Cancelar', () => solta(true), css)); if (s.ref) b.append(bt('Deixar como estava', () => { modo.sel = null; desenhaBarra(); }, css)); } else b.append(bt('Pronto', sai, css + 'background:#1d2130;color:#fff;font-weight:700'));
     barra.replaceChildren(topo); const alto = () => document.body.style.setProperty('--arrumar', (barra?.offsetHeight || 0) + 16 + 'px'); setTimeout(alto, 0); if (s) return; const o = itens(), l = el('div', '', 'display:flex;gap:6px;overflow-x:auto;padding-bottom:4px'), fora = modo.andar < 0 ? 1 : 0, ks = modo.n ? Object.keys(o).filter(k => !!Moveis.CAT[k].fora === !!fora) : [...Lar.guardadas(modo.andar), ...Object.keys(o)];
     ks.forEach(k => { const c = bt('', () => pega(k, 0, null), css + 'flex:0 0 92px;padding:4px;display:grid;justify-items:center;gap:2px;font-size:13px;line-height:1.15'); c.append(Moveis.foto(k, 0, 56), el('span', Moveis.CAT[k].nome + (k[0] === '@' ? ' (da casa)' : o[k] > 1 ? ' (' + o[k] + ')' : ''))); l.append(c); }); barra.append(ks.length ? l : el('span', fora ? 'Nada guardado para o jardim. A MeloyRerlin, atrás da avenida, tem de tudo!' : 'Nada guardado. Dê um pulo na Topstop e na MeloyRerlin, atrás da avenida!'));
   }
   // a touch on the scene while arranging; true when it was used here
   function toque(it, x, y) {
-    if (!modo) return false; const [bx] = base(), X = x % UP - bx, Y = yLote(y); if (Math.floor(x / UP) !== modo.ilha) return true; if (modo.sel) { const [w, d] = Moveis.medidas(modo.sel.id, modo.sel.g), [LW, LD] = tam(); modo.sel.x = Math.max(0, Math.min(LW - w, X - (w >> 1))); modo.sel.y = Moveis.CAT[modo.sel.id].parede ? modo.n ? 0 : Lar.parede(modo.andar, modo.sel.x, Math.max(0, Y)) : Math.max(0, Math.min(LD - d, Y - (d >> 1))); return true; }
+    if (!modo) return false; const [bx] = base(), X = x % UP - bx, Y = yLote(y); if (Math.floor(x / UP) !== modo.ilha) return true; if (modo.sel) { const [w, d] = Moveis.medidas(modo.sel.id, modo.sel.g), [LW, LD] = tam(); modo.sel.x = Math.max(0, Math.min(LW - w, X - (w >> 1))); modo.sel.y = Math.max(0, Math.min(LD - d, Y - (d >> 1))); encosta(modo.sel); return true; }
     const K = chave(modo.n), l = lista(lote(modo.n)); let q = null; if (!modo.n) { const k = it && Casa.isle(it.x) === modo.ilha && Lar.acha(it); if (k) q = l.find(a => a[0] === k && a[1] === it.x % UP && a[2] === it.y); else if (it?.id) { J.diz('Isso faz parte da casa e não sai do lugar.'); return true; } } else if (it?.movel && it.id?.startsWith(K)) q = l.find(a => a[0] === it.movel && a[1] === it.x % UP - bx && a[2] === (espelha() ? yLote(it.y) - it.d + 1 : yLote(it.y))); q ||= l.filter(a => bate(a, X, Y, 1, 1)).sort((a, b) => (camada(a[0]) === 1) - (camada(b[0]) === 1))[0]; if (!q) return false; pega(q[0], q[3], q); return true;
   }
   function sobre(g) {
@@ -335,5 +344,5 @@ const Moradia = (() => {
   }
   function liga(j, g) { J = j; G = g; quem(); veEdita().then(() => botao()); addEventListener('tamo-conta', async () => { await quem(); botao(); }); J.nuvem.aoMudar('lote-0', v => { Lar.chega(v, G); }); let falta = LOTES.length; LOTES.forEach(l => J.nuvem.aoMudar('lote-' + l.numero, v => chega(l.numero, v))); setTimeout(prontos, 2500); setInterval(botao, 500); }
   const itemLoja = (id, x, y, tipo, cor) => itemCarro(id, x, y, [tipo, cor], { label: CARROS[tipo] + ', ' + din(PRECOS.carros[tipo]), verb: 'Ver', acoes: () => [['Ver de perto', () => compraCarro(tipo)]] });
-  return { liga, painelLar, piscina: (id, x, y) => piscina(id, x, y, { p: 2 }, false), vira, noMapa, portaDe, lote, meuN, toque, sobre, loja, mostruario, itemLoja, CARROS, TINTAS, PRECOS, painel, projeto, fora, arruma, espera, get arrumando() { return !!modo; }, get eu() { return eu; }, chega, sairDoModo: sai, din, _: { porque, pega, solta, modo: () => modo, itens, grava } };
+  return { liga, painelLar, piscina: (id, x, y) => piscina(id, x, y, { p: 2 }, false), vira, noMapa, portaDe, lote, meuN, toque, sobre, loja, mostruario, itemLoja, CARROS, TINTAS, PRECOS, painel, projeto, fora, arruma, espera, get arrumando() { return !!modo; }, get eu() { return eu; }, chega, sairDoModo: sai, din, _: { porque, gira, pega, solta, modo: () => modo, itens, grava } };
 })();

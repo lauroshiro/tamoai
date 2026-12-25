@@ -119,7 +119,7 @@
   const same = (a, b) => !!a && a.x === b.x && a.y === b.y, taken = s => npcs.some(p => same(p.seat, s)) || [...folk.values()].some(p => !p.mine && (same(p.seat, s) || same(p.sitting, s))), crowded = (x, y) => [...folk.values()].some(p => !p.mine && p.goal && p.goal[0] === x && p.goal[1] === y);
   const swings = Casa.ITEMS.filter(i => i.swing), swingOf = s => { for (const i of swings) { const k = i.seats.indexOf(s); if (k >= 0) return [i, k]; } return null; };
   const THRONES = new Set(Casa.ITEMS.filter(i => i.label === 'Vaso').flatMap(i => i.seats));
-  const VERSAO = '3.1.7'; // goes up with every update of the game
+  const VERSAO = '3.1.8'; // goes up with every update of the game
   let mark = null, climbing = false, cover = false;
   // A new order in mid step finishes the step first, so nobody slides back to the last tile
   const heading = p => p.route.length && !p.seat ? [Math.sign(p.route[0][0] - p.x), Math.sign(p.route[0][1] - p.y)] : [0, 0];
@@ -159,7 +159,7 @@
   let myPeer = 'eu';
   function options(it, p) {
     if (it === dogItem) return dogOptions();
-    if (it.id === 'casinha') return [['Chamar a Lani para dormir', () => go(it.use, () => { me.dir = 'nw'; sendDog(it.x + 2, it.y, 'lie', 40000); say('Boa noite, Lani Catarina.'); })]];
+    if (it.id === 'casinha') return [['Chamar a Lani para dormir', () => go(it.use, () => { me.dir = 'nw'; sendDog(...toca(), 'lie', 40000); say('Boa noite, Lani Catarina.'); })]];
     if (it.id === 'bolaCristal') return npcOptions(npcs.find(p => p.id === 'm-haiku')); if (it.who) return it.who.npc ? npcOptions(it.who) : genteOptions(it.who); if (it.id === 'hora') return [['Automático (relógio)', () => setHora(null), fixa === null], ...HORAS.map((h, i) => [h.nome, () => setHora(i), i === fixa])];
     const mine = J.opcoes(it, p); if (mine) return mine;
     if (it.sleep) { const open = l => { const f = l.filter(s => !taken(s)); return f.length ? f : l; }; return [['Deitar', () => sit(nearest(open(it.lie), p || me), () => say('Zzz…', 5000))], ['Sentar na cama', () => sit(nearest(open(it.seats), p || me))]]; }
@@ -185,6 +185,7 @@
   // world.lani = [[x, y, mood on arrival, busy until, run], time]; run 1 = chasing the ball at x, y; 2 = bringing it back
   const MOODS = ['', 'sit', 'lie', 'happy']; let dogNext = 0, tagUntil = 0, tagT = 0;
   const boss = () => { if (!live) return true; const ids = live.peers().filter(o => o.kind === 'viewer' && (o.sameTab || o.presence?.n && !o.presence.lb)).map(o => o.peer).sort(); return !ids.length || ids[0] === myPeer; };
+  const toca = () => { const c = byId.casinha, [a, b] = [[2, 0], [0, 2], [-1, 1], [1, -1]][c.giro || 0]; return Casa.free(c.x + a, c.y + b) ? [c.x + a, c.y + b] : c.use[0].slice(0, 2); }; // in front of the door of her house, whichever way it is turned
   function sendDog(x, y, mood = '', busy = 0, run = 0) { world.lani = [[x, y, mood, Date.now() + busy, run], Math.max(Date.now(), (world.lani?.[1] || 0) + 1)]; moveDog(); share(); }
   function moveDog(jump) {
     if (!Casa.free(...world.lani[0])) return Lugares.carregar(Casa.isle(world.lani[0][0])).then(ok => { if (ok) { adopt(Casa.isle(world.lani[0][0])); if (Casa.free(...world.lani[0])) moveDog(jump); } }); // she is in a place this page has not opened yet
@@ -245,7 +246,7 @@
     if (what === 'vem') { if (gap2(dog, me) > 3) say(pick(['Lani Catarina ouviu e está vindo!', 'Lá vem ela, correndo!'])); return heel(); }
     if (what === 'carinho') { dados.soma('carinhos'); return stay('happy', 6000); }
     if (what === 'bola') return dogOptions().find(o => o[0] === 'Jogar a bolinha')[1]();
-    tagUntil = 0; if (what === 'casa') sendDog(byId.casinha.x + 2, byId.casinha.y, 'lie', 40000); else if (what === 'deita') stay('lie', 20000); else if (what === 'senta') stay('sit', 15000); else { say('Lani Catarina foi passear.'); dogNext = 0; }
+    tagUntil = 0; if (what === 'casa') sendDog(...toca(), 'lie', 40000); else if (what === 'deita') stay('lie', 20000); else if (what === 'senta') stay('sit', 15000); else { say('Lani Catarina foi passear.'); dogNext = 0; }
   }
   let cupT = 0; const menu = $('menu');
   function closeMenu() { if (menu.hidden) return; const had = menu.contains(document.activeElement); menu.hidden = true; if (had) $('palco').focus({ preventScroll: true }); }
@@ -976,7 +977,7 @@
       if (h < 1) { const [fx, fy] = Casa.toScreen(p.from[0] + .5, p.from[1] + .5), e = h * h * (3 - 2 * h); ax = fx + (ax - fx) * e; ay = fy + (ay - fy) * e - Math.sin(h * Math.PI) * 5; }
       const [lx, ly] = lean(p); ax += lx; ay += ly; const sw = s && h === 1 && swingOf(s); if (sw) { const v = sw[0].swing[(quick + sw[1] * 3) % 8] * 2; ax -= v * 16; ay += v * 8 - Math.abs(v) * 9; } if (p === me && slideT) ay -= Math.max(0, 22 - (p.x - slideT) * 13); const M = p.dog ? Lani : Avatar;
       const av = { avatar: p, a: 1, ax, ay, box: [px - .2, py - .2, z0 && !s ? z0 + 14 : z0, px + .2, py + .2, z0 + 38], behind: [], rect: { sx: ax - M.AX - 2, sy: ay - M.AY - 2, img: { width: M.W + 4, height: M.H + 4 } } }; p.av = av;
-      if (s?.lie && h === 1) { const L = Avatar.LIE; av.lying = true; av.box = [px - .4, py - .4, s.z, px + .4, py + 2.9, s.z + 16]; av.rect = { sx: ax - L.AX - 2, sy: ay - L.AY - 2, img: { width: L.W + 4, height: L.H + 4 } }; }
+      if (s?.lie && h === 1) { const L = Avatar.LIE; av.lying = true; const q = s.deita || 0, [a, b, c, d] = [[.4, .4, .4, 2.9], [.4, .4, 2.9, .4], [.4, 2.9, .4, .4], [2.9, .4, .4, .4]][q]; av.box = [px - a, py - b, s.z, px + c, py + d, s.z + 16]; av.rect = { sx: ax - (q === 1 || q === 2 ? L.W - L.AX : L.AX) - 2, sy: ay - (q > 1 ? L.H - L.AY : L.AY) - 2, img: { width: L.W + 4, height: L.H + 4 } }; }
       if (!rects(av.rect, box)) return; vis.forEach(n => { if (!rects(n.get(), av.rect, 2)) return; const o = Casa.order(av.box, n.box); if (o > 0) av.behind.push(n); else if (o < 0) extra.has(n) ? extra.get(n).push(av) : extra.set(n, [av]); }); avs.push(av);
     });
     avs.sort((a, b) => a.box[0] + a.box[1] - b.box[0] - b.box[1]).forEach((a, i) => avs.slice(0, i).forEach(b => a.behind.push(b))); vis.push(...avs);
@@ -1024,7 +1025,7 @@
       }
       const zzz = (p, X, Y) => { const now = performance.now(); [0, .33, .66].forEach((o, i) => { const e = calm ? o + .15 : (now / 3600 + o + p.seed) % 1, z = 3 + Math.floor(e * 4), x = Math.round(X + 9 + e * 9 + (calm ? 0 : Math.sin(e * 8 + i) * 2)), y = Math.round(Y - 12 - e * 24); g.globalAlpha = n.a * Math.min(1, (1 - e) * 2, e * 8); [['#1d2130', 1], ['#ffffff', 0]].forEach(([c, d]) => { g.fillStyle = c; g.fillRect(x + d, y + d, z, 1); g.fillRect(x + d, y + z - 1 + d, z, 1); for (let k = 1; k < z - 1; k++) g.fillRect(x + z - 1 - k + d, y + k + d, 1, 1); }); }); g.globalAlpha = n.a; };
       if (n.lying) { const p = n.avatar, X = snap(n.ax - cam.x), Y = snap(n.ay - cam.y), now = performance.now();
-        g.save(); g.translate(X, Y); Avatar.draw(g, p.look, { x: 0, y: 0, pose: 'lie', cover: p.seat.lie, breath: calm ? 0 : Avatar.breathe(now, p.seed) }); g.restore(); g.imageSmoothingEnabled = false;
+        g.save(); g.translate(X, Y); const q = p.seat.deita || 0; g.scale(q === 1 || q === 2 ? -1 : 1, q > 1 ? -1 : 1); Avatar.draw(g, p.look, { x: 0, y: 0, pose: 'lie', cover: p.seat.lie, breath: calm ? 0 : Avatar.breathe(now, p.seed) }); g.restore(); g.imageSmoothingEnabled = false;
         zzz(p, X, Y);
         return;
       }
