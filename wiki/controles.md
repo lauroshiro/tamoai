@@ -1,0 +1,68 @@
+# Controles e convivência
+
+No computador, quase tudo tem uma tecla. No celular, você anda com o joystick e usa os botões da tela.
+
+## Andar e agir
+
+| Ação | Computador | Celular |
+| --- | --- | --- |
+| Andar | Setas, W A S D ou clique no chão | Joystick |
+| Correr | Segure Shift | Escolha a velocidade em Opções |
+| Dash | Espaço | Botão Dash |
+| Usar o que está perto | Tecla E, ou clique no objeto | Toque no objeto |
+| Usar o item da mão | I (segure para acabar com tudo) | Botão do item |
+| Trabalhar | T | Botão da maleta |
+| Conversar | Enter abre e envia; Enter vazio fecha | Botão do balãozinho |
+
+## Gestos
+
+No celular, eles ficam no botão Gestos.
+
+| Gesto | Tecla |
+| --- | --- |
+| Joia, ou high-five se segurar perto de alguém | J |
+| Bater continência | F |
+| Soco de luva | P |
+| Sim | Y |
+| Não | N |
+| Cumprimentar quem está perto | B |
+
+O cumprimento da tecla B muda com a dupla. Crianças brincam de adoleta, avós fazem cafuné e a família se abraça.
+
+## Botões do alto da tela
+
+- **Mundinho:** mapa da ilha, com viagem na hora.
+- **Pergaminho:** pistas das missões abertas e lista das completas.
+- **Gráfico:** seus dados, placares e medalhas.
+- **Maleta:** carreira, vagas, faculdade e marcos.
+- **Sol ou lua:** fixa manhã, dia, tardezinha ou noite. Sem fixar, o jogo segue o relógio do aparelho.
+- **Carinha:** muda o visual do personagem.
+- **Microfone:** fala por voz com quem está perto.
+- **Balãozinho:** conversa.
+- **Engrenagem:** velocidade, joystick, mini mapa, zoom, nomes, filtro da conversa e conta.
+- **Trilha:** troca a música. Na opção Do lugar, cada ambiente toca a sua.
+
+A placa tamoAI, no canto de cima, mostra quem está online, com um botão para ir até a pessoa ou silenciar.
+
+## Conversar
+
+- **Com pessoas:** a voz alcança só quem está perto, no mesmo ambiente.
+- **Com moradores:** clique na pessoa e escolha Conversar.
+- **Pausa:** escreva `/afk` e o personagem dorme. Ande ou repita o comando para acordar.
+- **WhatsUp:** conversa privada em grupos de até 10 pessoas. Existe só no jogo do site, para quem tem conta.
+
+## Lani
+
+A Lani é a golden da casa. Escreva “lani, vem!”, “senta”, “deita” ou “pega a bola” na conversa, ou clique nela. No Pet shop dá para dar banho, o que rende 24 moedas, e escolher roupinhas.
+
+## Namoro
+
+1. Toque na pessoa e escolha “Pedir em namoro”. Ela pode aceitar ou recusar.
+2. O casal dá as mãos para andar junto. Entre adultos, a tecla B vira beijo.
+3. Qualquer um dos dois pode terminar quando quiser.
+
+## Conta no site
+
+No jogo do site, dá para criar uma conta com usuário e PIN, em Opções. O personagem, as moedas, as missões e a carreira voltam em qualquer aparelho. Quem esquece o PIN pede um provisório a quem cuida do jogo.
+
+[Voltar ao início do wiki](README.md)

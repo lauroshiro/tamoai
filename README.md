@@ -4,6 +4,8 @@ Jogo em pixel art no navegador, no estilo Habbo: uma casa para andar, sentar, do
 
 Tudo é HTML, canvas e JavaScript puro. Não há dependências nem etapa de build.
 
+Quer aprender a jogar? O [wiki](wiki/README.md) explica as profissões, a faculdade, a casa, os lugares, as missões e os controles, com imagens.
+
 ## O mapa
 
 ![A ilha do tamoAI vista de cima: montanhas de neve no norte, a cidade no meio e a praia no sul](casa/mapa.webp)
@@ -17,6 +19,7 @@ A cidade é uma ilha só, e dá para atravessá-la a pé. No norte ficam as mont
 - `casa/alpha/`: o visual novo, visto de cima, ainda em teste. Na tela de início, só aparece para quem está no teste.
 - `site/`: o servidor da versão em site.
 - `editor/`: o editor de personagem em uma página só dele. O `avatar.js` daqui é a versão mais nova do desenho dos bonecos; o cabeçalho do arquivo descreve como usar.
+- `wiki/`: o guia de quem joga, com imagens de cada minigame e lugar.
 - `trilhas/`: tocador das músicas 8-bit.
 
 ## Rodar
