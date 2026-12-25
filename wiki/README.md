@@ -1,6 +1,6 @@
 # Wiki do tamoAI
 
-O tamoAI é uma cidade em pixels onde você trabalha, estuda, monta a sua casa e joga com outras pessoas. Este wiki descreve a versão 3.1.14.
+O tamoAI é uma cidade em pixels onde você trabalha, estuda, monta a sua casa e joga com outras pessoas. Este wiki descreve a versão 3.1.15.
 
 ![Pracinha](imagens/lugares/pracinha.webp)
 

@@ -14,6 +14,7 @@ const Editor = (() => {
     ['Vovô', m(1, 'curto', 6, 'social', 8, 'calca', 11, 1, { age: 'velho', weight: 'L', beard: 'bigode', face: 'redondos' })],
     ['Escola', m(3, 'chiquinhas', 0, 'cachecol', 5, 'saia', 12, 0, { age: 'crianca' })],
     ['Soneca', m(1, 'textura', 2, 'camiseta', 8, 'calca', 1, 0, { age: 'bebe' })],
+    ['Foguete', m(3, 'cachos', 1, 'estrela', 9, 'jogging', 1, 4, { cadeira: 'esportiva', cadeiraColor: CL[4], shoe: 'luzinha', age: 'adolescente' })],
     ['Rock', m(0, 'moicano', 5, 'jaqueta', 1, 'rasgada', 2, 1, { shoe: 'bota', face: 'escuros', height: 'L' })],
     ['Praia', m(3, 'ondulado', 3, 'regata', 5, 'bermuda', 7, 4, { shoe: 'chinelo', head: 'palha', headColor: CL[3] })],
     ['Leitura', m(5, 'black', 0, 'polo', 8, 'longa', 5, 11, { face: 'oculos', glassesColor: '#d9a832' })],
@@ -32,7 +33,7 @@ const Editor = (() => {
     [EY, ['Preto', 'Castanho', 'Mel', 'Verde', 'Azul', 'Cinza', 'Violeta']]]);
   const colorName = (k, v) => { for (const [list, names] of NAMES) if ((k === 'glassesColor') === (list === FR) && (k === 'eyeColor') === (list === EY) && list.includes(v)) return names[list.indexOf(v)]; return v; };
   // [title, shape key, color key, jump label, layout]
-  const GROUPS = [['Idade', 'age', null, 'Corpo', 'age'], ['Gênero', 'genero', null, , 'seg'], ['Altura', 'height', null, , 'seg'], ['Peso', 'weight', null, , 'seg'], ['Porte', 'build', null, , 'seg'], ['Pele', null, 'skin'], ['Cabelo', 'hair', 'hairColor', 'Cabelo'], ['Olhos', 'eyes', 'eyeColor', 'Rosto'], ['Óculos', 'face', 'glassesColor'], ['Barba e bigode', 'beard', 'beardColor'], ['Parte de cima', 'top', 'topColor', 'Roupa'], ['Parte de baixo', 'bottom', 'bottomColor'], ['Tênis e calçados', 'shoe', 'shoes'], ['Cabeça', 'head', 'headColor', 'Cabeça'], ['Celular', 'phone', 'phoneColor', 'Celular']];
+  const GROUPS = [['Idade', 'age', null, 'Corpo', 'age'], ['Gênero', 'genero', null, , 'seg'], ['Altura', 'height', null, , 'seg'], ['Peso', 'weight', null, , 'seg'], ['Porte', 'build', null, , 'seg'], ['Cadeira de rodas', 'cadeira', 'cadeiraColor', 'Cadeira', 'age'], ['Pele', null, 'skin'], ['Cabelo', 'hair', 'hairColor', 'Cabelo'], ['Olhos', 'eyes', 'eyeColor', 'Rosto'], ['Óculos', 'face', 'glassesColor'], ['Barba e bigode', 'beard', 'beardColor'], ['Parte de cima', 'top', 'topColor', 'Roupa'], ['Parte de baixo', 'bottom', 'bottomColor'], ['Tênis e calçados', 'shoe', 'shoes'], ['Cabeça', 'head', 'headColor', 'Cabeça'], ['Celular', 'phone', 'phoneColor', 'Celular']];
   // Crops of the 32x48 sprite of an average adult: x, y, w, h
   const CROP = { eyes: [4, 17, 24, 18], hair: [4, 14, 24, 20], face: [4, 17, 24, 18], beard: [4, 18, 24, 19], head: [4, 14, 24, 20], top: [4, 31, 24, 17], bottom: [4, 36, 24, 12], shoe: [9, 34, 14, 14] };
   const ONE = ['macacao', 'vestido', 'babado'], VIEWS = [['se', 'frente direita'], ['s', 'frente'], ['sw', 'frente esquerda'], ['w', 'esquerda'], ['nw', 'costas esquerda'], ['n', 'costas'], ['ne', 'costas direita'], ['e', 'direita']];
@@ -74,6 +75,7 @@ const Editor = (() => {
       sets[id] = set(title, ...kids);
       if (go) { const b = button(go); b.onclick = () => { opts.scrollTop += sets[id].getBoundingClientRect().top - opts.getBoundingClientRect().top; }; jump.append(b); }
     });
+    jump.style.overflowX = 'auto'; [...jump.children].forEach(b => { b.style.flex = '1 0 auto'; b.style.padding = '0 8px'; }); // seven labels slide sideways on a phone
     raiz.append(side, jump, opts);
 
     /* change */
@@ -97,6 +99,7 @@ const Editor = (() => {
         b.setAttribute('aria-pressed', look[k] === v); if (!c) return;
         const q = c.getContext('2d'); q.clearRect(0, 0, c.width, c.height);
         if (k === 'age') return q.drawImage(A.sprite(ageLook(look, v), 'se', 'stand'), 0, 0);
+        if (k === 'cadeira') return q.drawImage(A.sprite({ ...look, cadeira: v }, 'se', 'stand'), 0, 0);
         if (k === 'phone') return A.phoneArt(q, v, look.phoneColor, 3, 0, 3);
         const r = CROP[k], t = { ...look, [k]: v, age: 'adulto', height: 'M', weight: 'M', build: 'regular' }, z = k === 'shoe' ? 2 : 1;
         if (k === 'hair' || k === 'beard' || k === 'eyes') t.head = 'nada'; if (k === 'beard' || k === 'eyes') t.face = 'nada'; if (k === 'bottom' && ONE.includes(t.top)) t.top = 'camiseta';
@@ -105,12 +108,12 @@ const Editor = (() => {
       modelBtns.forEach(({ b, c, l }) => { const L = A.clean({ ...l, genero: l.genero || look.genero }), q = c.getContext('2d'); b.setAttribute('aria-pressed', same(L, look)); q.clearRect(0, 0, 32, 48); q.drawImage(A.sprite(L, 'se', 'stand'), 0, 0); });
       const baby = look.age === 'bebe', show = (n, v) => { n.hidden = !v; };
       show(swatches.headColor, !['nada', 'oculos'].includes(look.head)); show(swatches.glassesColor, look.face !== 'nada' || look.head === 'oculos');
-      show(sets.beard, !A.YOUNG.includes(look.age)); show(swatches.beardColor, look.beard !== 'nada'); show(sets.build, !baby); show(sets.bottom, !baby);
+      show(sets.cadeira, !baby); show(swatches.cadeiraColor, look.cadeira !== 'nada'); show(sets.beard, !A.YOUNG.includes(look.age)); show(swatches.beardColor, look.beard !== 'nada'); show(sets.build, !baby); show(sets.bottom, !baby);
       show(shapes.shoe, !baby); show(swatches.shoes, baby || look.shoe !== 'descalco'); show(shapes.top, !baby); show(swatches.bottomColor, !ONE.includes(look.top));
       sets.top.firstChild.textContent = baby ? 'Cor da roupinha' : 'Parte de cima'; undo.disabled = !past.length;
     }
     const walking = v => { clearInterval(timer); timer = v ? setInterval(() => { step++; frame(); }, 36) : 0; walk.setAttribute('aria-pressed', !!v); frame(); };
-    turn.onclick = () => { dir = (dir + 1) % 8; paint(); }; walk.onclick = () => walking(!timer); rand.onclick = () => change({ ...sortear(), genero: look.genero });
+    turn.onclick = () => { dir = (dir + 1) % 8; paint(); }; walk.onclick = () => walking(!timer); rand.onclick = () => change({ ...sortear(), genero: look.genero, cadeira: look.cadeira, cadeiraColor: look.cadeiraColor });
     undo.onclick = () => { if (past.length) { look = past.pop(); paint(); } }; walking(false);
     return { abrir(l) { look = A.clean(l); past = []; dir = 0; paint(); opts.scrollTop = 0; }, look: () => look, mexeu: () => past.length > 0, fechar: () => walking(false) };
   }

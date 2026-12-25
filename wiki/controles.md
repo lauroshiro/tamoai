@@ -65,4 +65,13 @@ A Lani é a golden da casa. Escreva “lani, vem!”, “senta”, “deita” o
 
 No jogo do site, dá para criar uma conta com usuário e PIN, em Opções. O personagem, as moedas, as missões e a carreira voltam em qualquer aparelho. Quem esquece o PIN pede um provisório a quem cuida do jogo.
 
+## Cadeira de rodas
+
+No botão da carinha, em Cadeira, escolha o modelo (manual, esportiva ou motorizada) e a cor. A cadeira vai a todos os lugares, na mesma velocidade de quem anda.
+
+![Subindo a escada com os foguetinhos](imagens/cadeira-de-rodas.webp)
+
+- **Dash e escada:** ela acende dois foguetinhos atrás.
+- **Sofá, banco e cama:** o personagem passa para o assento, e a cadeira espera ao lado.
+
 [Voltar ao início do wiki](README.md)

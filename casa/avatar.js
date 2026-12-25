@@ -23,6 +23,9 @@
    Bebê: "stand" e "sit" sentado, na caminhada engatinha.
    carry: look de um bebê (age "bebe") em Avatar.draw(..., {carry}) desenha o bebê no colo, em qualquer pose.
    Só vale se Avatar.canCarry(look): adolescente, adulto ou velho. Não desenhe o bebê à parte enquanto isso.
+   look.cadeira: "nada" | "manual" | "esportiva" | "motorizada", cadeira de rodas, com look.cadeiraColor. Vale em todas as poses menos
+   "sit" e "lie", que são a pessoa já no sofá, no banco ou na cama: ali a cadeira fica ao lado, com Avatar.vazia(ctx, look, {x, y, dir}).
+   Andando, as rodas giram e os dois braços empurram juntos. foguete: ms em Avatar.draw acende os foguetinhos da cadeira.
    Avatar.clean(obj) valida um look vindo de fora. */
 (function (root) {
   const W = 32, H = 52, AX = 16, AY = 46, GW = 24, GH = 40, INK = '#1d2130', LINE = '#line'; // LINE: contour, painted at the end in a deep tone of whatever it surrounds
@@ -45,6 +48,7 @@
     beard: [['nada', 'Nada'], ['rala', 'Por fazer'], ['bigode', 'Bigode'], ['bigodebarbicha', 'Bigode e barbicha'], ['barbicha', 'Barbicha'], ['cavanhaque', 'Cavanhaque'], ['barba', 'Barba'], ['longa', 'Barba longa']],
     head: [['nada', 'Nada'], ['bone', 'Boné'], ['gorro', 'Gorro'], ['fones', 'Fones'], ['coroa', 'Coroa'], ['gato', 'Orelhas de gato'], ['sapo', 'Capuz de sapo'], ['oculos', 'Óculos na cabeça'], ['laco', 'Laço'], ['flor', 'Flor no cabelo'], ['palha', 'Chapéu de palha'], ['natal', 'Gorro de Natal'], ['cartola', 'Cartola'], ['coelho', 'Orelhas de coelho'], ['chef', 'Chapéu de chef'], ['capivara', 'Capuz de capivara'], ['marinheiro', 'Quepe de capitão']]
   };
+  PARTS.cadeira = [['nada', 'Sem cadeira'], ['manual', 'Manual'], ['esportiva', 'Esportiva'], ['motorizada', 'Motorizada']];
   PARTS.eyes = [['padrao', 'Padrão'], ['asiatico', 'Asiático']];
   PARTS.phone = [['liso', 'Liso'], ['camera', 'Duas câmeras'], ['coracao', 'Capinha de coração'], ['coelho', 'Capinha de coelho'], ['dobravel', 'De dobrar'], ['antena', 'Tijolão']];
   // the phone from behind, as the others see it. C case, D its shadow, S screen, W light, K outline, R heart
@@ -53,8 +57,8 @@
     coracao: ['.KKKK.', 'KCCCCK', 'KRCCRK', 'KRRRRK', 'KCRRCK', 'KCCCCK', 'KDDDDK', '.KKKK.'], coelho: ['KK..KK', 'KCKKCK', 'KCCCCK', 'KKCCKK', 'KCWWCK', 'KCCCCK', 'KDDDDK', '.KKKK.'],
     dobravel: ['.KKKK.', 'KCCCCK', 'KCWWCK', 'KCCCCK', 'KKKKKK', 'KDDDDK', 'KCCCCK', '.KKKK.'], antena: ['....K.', '....K.', 'KKKKKK', 'KCSSCK', 'KCCCCK', 'KDWDWK', 'KWDWDK', 'KKKKKK']
   };
-  const COLORS = { phoneColor: CLOTH, skin: SKIN, hairColor: HAIRC, topColor: CLOTH, bottomColor: CLOTH, shoes: CLOTH, headColor: CLOTH, glassesColor: FRAME, eyeColor: EYES, beardColor: ['igual', ...HAIRC] }; // 'igual' follows the hair color
-  const BASE = { v: 1, name: '', genero: 'nada', age: 'adulto', height: 'M', weight: 'M', build: 'regular', skin: SKIN[1], hair: 'curto', hairColor: HAIRC[1], top: 'camiseta', topColor: CLOTH[7], bottom: 'calca', bottomColor: CLOTH[1], shoes: CLOTH[0], face: 'nada', glassesColor: FRAME[0], eyeColor: INK, eyes: 'padrao', beard: 'nada', beardColor: 'igual', shoe: 'classico', head: 'nada', headColor: CLOTH[3], phone: 'liso', phoneColor: CLOTH[6] };
+  const COLORS = { cadeiraColor: CLOTH, phoneColor: CLOTH, skin: SKIN, hairColor: HAIRC, topColor: CLOTH, bottomColor: CLOTH, shoes: CLOTH, headColor: CLOTH, glassesColor: FRAME, eyeColor: EYES, beardColor: ['igual', ...HAIRC] }; // 'igual' follows the hair color
+  const BASE = { v: 1, name: '', cadeira: 'nada', cadeiraColor: CLOTH[8], genero: 'nada', age: 'adulto', height: 'M', weight: 'M', build: 'regular', skin: SKIN[1], hair: 'curto', hairColor: HAIRC[1], top: 'camiseta', topColor: CLOTH[7], bottom: 'calca', bottomColor: CLOTH[1], shoes: CLOTH[0], face: 'nada', glassesColor: FRAME[0], eyeColor: INK, eyes: 'padrao', beard: 'nada', beardColor: 'igual', shoe: 'classico', head: 'nada', headColor: CLOTH[3], phone: 'liso', phoneColor: CLOTH[6] };
 
   // the newest pieces, shown first at the clothes shop
   const NOVAS = { top: ['coracao', 'estrela', 'capivara', 'florida', 'flanela', 'blazer', 'natal'], bottom: ['cargo', 'pijama'], shoe: ['luzinha', 'patins', 'galocha', 'pantufa', 'sapatilha'], face: ['coracao', 'gatinho'], head: ['natal', 'cartola', 'coelho', 'chef', 'capivara', 'marinheiro'] };
@@ -83,7 +87,7 @@
     for (const k in COLORS) if (COLORS[k].includes(o[k])) r[k] = o[k];
     if (o.beard === undefined && (o.face === 'barba' || o.face === 'bigode')) r.beard = o.face; // looks saved before beard had its own key
     if (YOUNG.includes(r.age)) r.beard = 'nada';
-    if (r.age === 'bebe') r.build = 'regular';
+    if (r.age === 'bebe') { r.build = 'regular'; r.cadeira = 'nada'; }
     return r;
   }
   function mix(a, b, t) {
@@ -145,7 +149,7 @@
   const REACH = { maoA: [[0, 0], [4, -3], [8, -7]], maoF: [[0, 0], [4, 3], [9, 2]], maoB: [[0, 0], [4, 4], [8, 6]], cotovelo: [[0, 0], [7, 1], [3, 4]] };
   let CHIN = 0, BODY = null; // where the last drawing put the head, the shoulders and the near arm
   let hand = null; // where the last gesture put the hand, relative to the anchor
-  function build(L, view, pose, K, sign, breath = 0) {
+  function build(L, view, pose, K, sign, breath = 0, vazia = false) {
     // view: "se" and "ne" are the diagonals, "e" the profile, "s" the front, "n" the back. The left ones are mirrored
     const back = view[0] === 'n', side = view === 'e', front = view === 's', rear = view === 'n', flat = side || front || rear;
     // Three layers on a 24x40 base grid: hair behind the body, body, head.
@@ -164,8 +168,10 @@
       p %= 1; if (p < .5) return { f: 1 - 4 * p, up: 0, knee: p < .25 ? .5 : 0, tilt: p < .04 ? -1 : p > .4 ? 1 : 0 };
       const q = (p - .5) * 2; return { f: -Math.cos(Math.PI * q), up: 2.6 * Math.sin(Math.PI * Math.pow(q, .8)), knee: 2.2 * Math.sin(Math.PI * Math.min(1, q * 1.1)), tilt: q < .45 ? 1 : q > .75 ? -1 : 0 };
     };
-    const still = { f: 0, up: 0, knee: 0, tilt: 0 }, near = wk ? step(ph) : still, far0 = wk ? step(ph + .5) : still;
-    const lean = dash ? 1 : 0, drop = dash || wk && Math.abs(near.f) > .55 ? 1 : 0;         // body sinks when the legs are apart
+    // In a wheelchair both arms push at the same time, and the hands stay on the armrests when there is a motor
+    const wheels = L.cadeira !== 'nada' && L.age !== 'bebe' && !sit && pose !== 'lie' ? L.cadeira : '', push = !wheels || wheels === 'motorizada' || dash ? null : step(ph * 2);
+    const still = { f: 0, up: 0, knee: 0, tilt: 0 }, near = wheels ? wk && push || still : wk ? step(ph) : still, far0 = wheels ? near : wk ? step(ph + .5) : still;
+    const lean = dash && !wheels ? 1 : 0, drop = !wheels && (dash || wk && Math.abs(near.f) > .55) ? 1 : 0;         // body sinks when the legs are apart
     const baby = L.age === 'bebe', old = L.age === 'velho', kid = YOUNG.includes(L.age);
     const [al, at, ac] = AGE[L.age] || [0, 0, 0], [hl, ht] = tallOf(L);
     const N = 5 + al + hl, reach = reachOf(N) + lean;  // trouser rows and stride
@@ -191,8 +197,8 @@
         leg(back ? 13 : 14, 27, 2 + c, true, still); leg(back ? 9 : 10, 27, 2 + c, false, still);
         box(8, 25, back ? 9 : 10, 3, B); R(27, 8, back ? 16 : 17, Bd);
         if (style === 'bermuda' || style === 'saia') box(back ? 15 : 16, 25, 2, 3, S);
-      } else if (!wk && !flat) { leg(12, 25, N, true, far0); leg(8, 25, N, false, near); }
-      if (!sit && (style === 'saia' || style === 'longa')) {
+      } else if (!wk && !flat && !wheels) { leg(12, 25, N, true, far0); leg(8, 25, N, false, near); }
+      if (!sit && !wheels && (style === 'saia' || style === 'longa')) {
         g = G[5]; const n = frill ? Math.max(3, N - 1) : style === 'saia' ? Math.max(2, N - 1) : N + 1, sw = wk && !front && !rear ? Math.round(near.f) : 0;
         if (side) { box(9, 25, 6, 1, B); box(8, 26, 8, n - 1, B); box(8, 25, 2, n, Bd); R(24 + n, 8 + Math.min(0, sw), 15 + Math.max(0, sw), Bd); box(12 + sw, 27, 1, Math.max(0, n - 3), Bd); }
         else { box(8, 25, 8, 1, B); box(7, 26, 10, n - 1, B); box(15, 25, 2, n, Bd); R(24 + n, 7 + Math.min(0, sw), 16 + Math.max(0, sw), Bd); for (const a of [10, 13]) box(a + sw, 27, 1, Math.max(0, n - 3), Bd); }
@@ -514,6 +520,7 @@
       if (!kid && L.weight === 'XL') cols.splice(cols.indexOf(6), 0, 6);
       if (sit) bottom -= 6 - legs.length;
       if (sit) legs.unshift(25, 26);
+      if (wheels) { legs = []; bottom = kid ? AY - 8 : AY - 9; }
     }
     // Strong build: wider shoulders, chest and arms, same legs
     let upper = cols, nUpper = 0;
@@ -535,6 +542,7 @@
       if (!back && sign === 'dorme') { const m = front ? 13 : side ? 17 : 15, q = G[2], D = (x, y, c) => { q[y * GW + x] = c; }; D(m - 1, 16, '#5a1f2b'); D(m, 16, '#5a1f2b'); D(m, 17, '#8fd4f5'); if (breath) D(m, 18, '#8fd4f5'); if (breath === 2) D(m, 19, '#d9f3ff'); }
       G[0] = nap(G[0]); G[2] = nap(G[2]);
     }
+    if (wheels) chairBehind();
     headLayer(G[0]);
     if (K && back) heldBaby();
     const body = (q, r, y, u, dx = 0) => u.forEach((c, i) => put(AX - u.indexOf(12) + i + dx, y, q[r * GW + c]));
@@ -545,7 +553,7 @@
       shoe(AX - cols.indexOf(12) + idx[0] - (far ? 0 : 1), yl + f[1] - legs[0], idx.length, far, 0);
     };
     // w: ankle width. tilt: 1 lifts the heel, -1 lifts the toe
-    const shoe = (x0, y, w, far, tilt) => {
+    function shoe(x0, y, w, far, tilt) {
       const q = [], acc = ['#f2cf56', '#ea9a3e'].includes(L.shoes) ? '#cf4632' : '#f2cf56', F = L.shoes, facing = front || rear;
       const pal = { F, f: lt(F, .22), D: dk(F, .3), W: F === CLOTH[0] ? dk(CR, .22) : CR, C: CR, A: acc, G: '#b98552', S, s: Sd, K: INK, L: back ? F : F === CLOTH[0] ? dk(CR, .22) : CR };
       FOOT[L.shoe].forEach((row, j) => {
@@ -578,7 +586,8 @@
       }
       shoe(fx, fy, lw, far && !front && !rear, wk ? st.tilt : 0);
     };
-    if (!baby && !sit && (wk || flat)) {
+    if (wheels) { /* the legs come after the body, bent over the seat */ }
+    else if (!baby && !sit && (wk || flat)) {
       const order = [[true, far0], [false, near]];
       if ((front && near.f < far0.f) || (rear && near.f > far0.f)) order.reverse(); // the foot closer to the viewer goes on top
       for (const [far, st] of order) newLeg(far, st);
@@ -589,6 +598,7 @@
     legs.forEach((r, j) => body(G[5], r, yl + j, cols));
     rows.forEach((r, j) => body(G[1], r, y0 + j, nUpper ? upper : cols, baby ? 0 : Math.round(lean * 3 * (1 - j / rows.length))));
     if (!baby) for (let r = 25; r < 32; r++) body(G[1], r, y0 + rows.length + r - 25, cols); // bag and hands below the waist
+    if (wheels) chairFront();
     if (K && !back) heldBaby();
     headLayer(G[2]);
     BODY = { y0, chin: CHIN, back: AX - cols.indexOf(12) + cols.indexOf(9), chest: AX - cols.indexOf(12) + cols.lastIndexOf(14), low: y0 + rows.length };
@@ -600,6 +610,75 @@
     if (REACH[sign] && !baby) reachArm();
     if (sign === 'cobre' && !baby) for (const a of [front ? 6 : 10, front ? 13 : 15]) for (let j = 0; j < 4; j++) for (let i = 0; i < 5; i++) put(hx + a + i, hy + 9 + j, i === 4 || j === 3 ? Sd : S);
     if (/^timido/.test(sign) && !baby) for (const a of [6, 7, 16, 17]) put(hx + a, hy + 13, '#f08a8a');
+
+    // The wheelchair, in final pixels: b is the row where the body meets the seat. The near wheel is a circle in profile, an ellipse
+    // in the diagonals and a bar from the front and the back. It has its own floor line, whatever the size of the person
+    function chairBehind() {
+      const m = metal(), b = yl - 1, motor = wheels === 'motorizada', low = wheels === 'esportiva', top = motor ? y0 - 1 : low ? y0 + 3 : y0 + 1;
+      if (side) { pad(9 - m.w, top, 3, b - top + 1, m.c); if (!low && !motor) pad(6 - m.w, top, 4, 1, m.g); if (motor) pad(9 - m.w, y0 - 5, 3, 3, m.d); }
+      else if (view === 'se') { ring(20 + m.w, AY - m.r + 1 - 3, m.r * .62, m.r - .5, true); pad(9 - m.w, top, 12 + m.w, b - top, m.d); pad(9 - m.w, top, 12 + m.w, 1, m.l); }
+      else if (front) { pad(10 - m.w, top, 12 + 2 * m.w, b - top, m.d); pad(10 - m.w, top, 12 + 2 * m.w, 1, m.l); }
+      else if (view === 'ne') { ring(11 - m.w, AY - m.r + 1 - 3, m.r * .62, m.r - .5, true); if (!motor) lap(true); }
+      if (front || rear) for (const q of [0, 1]) bar(q);
+    }
+    function chairFront() {
+      const m = metal(), b = yl - 1, motor = wheels === 'motorizada', low = wheels === 'esportiva', top = motor ? y0 - 1 : low ? y0 + 3 : y0 + 1;
+      if (side) { pad(10 - m.w, b + 2, 12, 1, m.d); lap(); if (motor) base(8, 17); else { pad(20, b + 3, 1, 3, m.g); caster(21); } if (motor) arms(12, 8); ring(14 - (kid ? 1 : 0), AY - m.r + .5, m.r, m.r); rimArm(12, 14 - (kid ? 1 : 0), m.r); }
+      else if (view === 'se') { pad(9 - m.w, b + 2, 12 + m.w, 1, m.d); lap(); if (motor) base(8 - m.w, 13); else caster(15); if (motor) arms(10 - m.w, 5); ring(10 - m.w, AY - m.r + .5, m.r * .68, m.r); rimArm(10 - m.w, 10 - m.w, m.r * .68); }
+      else if (front) { lap(); if (motor) { arms(9 - m.w, 2); arms(21 + m.w, 3); } }
+      else {
+        const x = rear ? 11 - m.w : 10 - m.w, w = rear ? 10 + 2 * m.w : 10 + m.w; if (motor) base(rear ? x : x + 1, w);
+        pad(x, top, w, b - top + 2, m.c); pad(x, top, w, 1, m.l); pad(x + w - 1, top + 1, 1, b - top + 1, m.d); pad(x, b + 1, w, 1, m.d);
+        if (motor) pad(x + 2, top - 4, w - 4, 3, m.d); else { if (!low) for (const q of [x, x + w - 1]) { pad(q, top - 2, 1, 2, m.g); } for (let i = 0; i < 4; i++) { put(x + 2 + i, b + 2 + i, m.g); put(x + w - 3 - i, b + 2 + i, m.g); } }
+        if (view === 'ne') { ring(20 + m.w, AY - m.r + .5, m.r * .68, m.r); rimArm(20 + m.w, 20 + m.w, m.r * .68); }
+      }
+    }
+    function metal() { const c = L.cadeiraColor; return { c, d: dk(c, .3), l: lt(c, .3), g: '#8b95a8', r: wheels === 'motorizada' ? 4 : kid ? 5.5 : 6.5, w: Math.max(0, Math.ceil(wide / 2)) + (nUpper ? 1 : 0) }; }
+    function pad(x, y, w, h, c) { for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) put(Math.round(x) + i, y + j, c); }
+    // Four spokes that turn with the distance; the hand rim takes the color of the chair
+    function ring(cx, cy, rx, ry, far) {
+      const m = metal(), a0 = ph >= 0 ? (dash ? ph * 2 : ph) * Math.PI * 1.5 : .4, tyre = far ? '#3a4152' : '#2b3040';
+      for (let y = Math.floor(cy - ry); y <= cy + ry; y++) for (let x = Math.floor(cx - rx); x <= cx + rx; x++) {
+        const u = (x + .5 - cx) / rx, v = (y + .5 - cy) / ry, q = Math.hypot(u, v); if (q > 1.02) continue;
+        const a = Math.atan2(v, u) - a0, e = Math.abs(Math.sin(a * 2)) * q * ry, k = wheels === 'motorizada';
+        put(x, y, q > 1 - 1.35 / ry ? tyre : q > 1 - 2.5 / ry && !k ? far ? m.d : m.c : q < .2 ? m.d : e < 1.15 ? '#e8edf4' : far ? '#6d7689' : '#98a2b5');
+      }
+    }
+    // The near arm over the wheel: the hand holds the top of the rim, goes forward with the push and comes back
+    function rimArm(x, cx, rx) {
+      if (vazia || wheels === 'motorizada' || sign) return;
+      const m = metal(), a = (near.f ? -near.f : .1) * .75, tx = Math.round(cx + Math.sin(a) * (rx - 1)) - 1, ty = Math.round(AY - m.r + .5 - Math.cos(a) * (m.r - 1.5)), sy = y0 + 2, n = Math.max(2, ty - sy + 1);
+      const shirt = dk(['macacao', 'babado'].includes(L.top) ? CR : T, .12), sl = ['regata', 'babado'].includes(L.top) ? 0 : LONG.includes(L.top) ? n - 1 : 2;
+      for (let j = 0; j < n; j++) { const q = Math.round(x - 1 + (tx - x + 1) * j / (n - 1)); pad(q, sy + j, 2, 1, j < sl ? shirt : S); put(q + (view === 'ne' ? 2 : -1), sy + j, LINE); }
+      pad(tx, ty, 2, 2, S); put(tx + 1, ty + 1, Sd);
+    }
+    function bar(q) {
+      const m = metal(), h = Math.round(m.r * 2), tilt = wheels === 'esportiva' ? 2 : 0, x0 = q ? 22 + m.w : 8 - m.w, t = ph >= 0 ? Math.floor(ph * 24) : 0;
+      for (let j = 0; j < h; j++) { const x = x0 + (q ? 1 : -1) * Math.round(tilt * (j / h - .3)), y = AY - h + 1 + j; pad(x, y, 2, 1, (j + t * (front ? 1 : -1) + 240) % 4 ? '#2b3040' : '#4b5367'); if (j > 1 && j < h - 2 && wheels !== 'motorizada') put(q ? x - 1 : x + 2, y, m.c); }
+    }
+    function caster(x) { pad(x, AY - 2, 3, 3, '#2b3040'); put(x + 1, AY - 1, '#98a2b5'); }
+    function base(x, w) { const m = metal(); pad(x, yl + 2, w, AY - yl - 3, m.d); pad(x, yl + 2, w, 1, m.c); pad(x + w - 4, AY - 2, 3, 3, '#2b3040'); }
+    function arms(x, w) { const y = yl - 4; pad(x, y, w, 1, '#2b3040'); pad(x + (w >> 1), y + 1, 1, 3, '#8b95a8'); put(x + w - 1, y - 1, '#2b3040'); put(x + w - 1, y - 2, '#cf4632'); }
+    // Thighs along the seat, shins down to the footrest
+    function lap(far) {
+      if (vazia) return;
+      const at0 = c => AX - cols.indexOf(12) + cols.indexOf(c), lw = cols.filter(c => c >= 8 && c < 12).length, y = yl - 2, long = ['calca', 'longa'].includes(style), low = long ? B : S, skirt = style === 'saia' || style === 'longa';
+      const fy = AY - 5, n = Math.max(1, fy - y - 3), pal = kind === 'pijama' ? (j => j % 2 ? dk(CR, .08) : B) : () => low, plate = (x, w) => pad(x, AY - 1, w, 1, '#8b95a8');
+      if (far) { pad(at0(15), y + 1, 5, 3, Bd); shoe(at0(15) + 3, y + 1, 4, true, 0); return; }
+      if (side) {
+        const x = at0(11), e = x + 8 - (kid ? 2 : 0); pad(x, y, e - x, 3, B); pad(x, y + 2, e - x, 1, Bd); if (!long) pad(e - (skirt ? 2 : 3), y, skirt ? 2 : 3, 3, S);
+        if (kind === 'rasgada') pad(e - 3, y, 2, 1, S); if (kind === 'jogging') pad(x, y + 1, e - x, 1, CR);
+        for (let j = 0; j < n; j++) pad(e - 3 + (j ? 1 : 0), y + 3 + j, 3, 1, pal(j)); shoe(e - 3, fy, 4, false, 0); plate(e - 3, 7);
+      } else if (front) {
+        for (const q of [0, 1]) { const x = q ? at0(12) : at0(12) - lw; pad(x, y, lw, 3, B); pad(q ? x : x + lw - 1, y + 1, 1, 2, Bd); if (!long) pad(x, y + 2, lw, 1, S); if (kind === 'rasgada') pad(x + 1, y + 1, 2, 1, S); if (kind === 'jogging') pad(q ? x + lw - 1 : x, y, 1, 3, CR); for (let j = 0; j < n; j++) { pad(x, y + 3 + j, lw, 1, pal(j)); put(q ? x : x + lw - 1, y + 3 + j, dk(pal(j), .2)); } shoe(x + (q ? 0 : -1) + (q ? 0 : 0), fy, lw, false, 0); }
+        if (skirt) pad(at0(12) - 1, y, 2, 2, B); plate(at0(12) - lw - 1, lw * 2 + 2);
+      } else {
+        const x = at0(8), xf = at0(12) + 2, xn = xf - lw; pad(x, y, xf + lw - x, 3, B); pad(xf, y + 2, lw, 1, Bd); if (!long) { pad(xf + lw - 2, y, 2, 3, S); pad(xn + lw - 2, y + 2, 2, 1, S); }
+        if (kind === 'jogging') pad(x, y + 1, xn - x + 2, 1, CR); if (kind === 'rasgada') pad(xn + 1, y + 1, 2, 1, S);
+        for (let j = 0; j < n - 1; j++) pad(xf, y + 3 + j, lw, 1, j < n && !long ? Sd : Bd); shoe(xf, fy - 1, lw, true, 0);
+        for (let j = 0; j < n; j++) pad(xn, y + 3 + j, lw, 1, pal(j)); shoe(xn, fy, lw, false, 0); plate(xn, lw * 2 + 3);
+      }
+    }
 
     // One arm stretched towards the other person: high, at the chest or low; or only the elbow
     function reachArm() {
@@ -709,6 +788,7 @@
       put(ox + 16, y0 + 8, LINE); put(ox + 16, y0 + 9, LINE);
     }
 
+    if (vazia && wheels) { out.fill(null); chairBehind(); chairFront(); }
     if (pose === 'lie') return out;
     // Automatic one pixel outline
     return outline(out, W, H);
@@ -752,7 +832,7 @@
       return out;
     }
     const a = make(L[0], 'e', true), b = make(L[1], 'e', false), gap = a.m.chin - b.m.chin, small = gap < 0 ? b : a, big = gap < 0 ? a : b, d = Math.abs(gap);
-    const far = kiss ? 13 : 10; a.x = GR.AX - (far >> 1); b.x = a.x + far;
+    const far = (kiss ? 13 : 10) + (L.some(l => l.cadeira !== 'nada') ? 7 : 0); a.x = GR.AX - (far >> 1); b.x = a.x + far;
     if (kiss || d <= 3) small.dy = -Math.min(2, d); // tiptoes
     if (d > 5) {
       // A child against a grown-up: the child holds the waist, the grown-up's hand rests on the child's back
@@ -828,12 +908,31 @@
     pose = { walk1: 'w0', walk2: 'w4' }[pose] || pose;
     if (/^w[0-7]$/.test(pose)) pose = 'p' + pose[1] * FRAMES / 8;
     if (L.age === 'bebe') { if (/^d[0-3]$/.test(pose)) pose = 'p' + pose[1] * FRAMES / 4; if (pose[0] === 'p') pose = 'p' + Math.floor(pose.slice(1) * 8 / FRAMES) * FRAMES / 8; }
+    if (L.cadeira !== 'nada' && pose[0] === 'p') pose = 'p' + Math.floor(pose.slice(1) / 10) * 10; // 24 drawings are enough for wheels
     if (pose[0] === 'p' || pose[0] === 'd') breath = 0;
     if (DIAG[dir] && (pose === 'sit' || L.age === 'bebe')) dir = DIAG[dir];
     const K = carry && canCarry(L) && clean(carry).age === 'bebe' ? clean(carry) : null, k = JSON.stringify([Object.assign({}, L, { name: '' }), dir, pose, gesture, breath, K && Object.assign({}, K, { name: '' })]);
     let c = cache.get(k); if (c) return c;
     const flip = dir.includes('w'), g = build(L, flip ? dir.replace('w', 'e') : dir, pose, K, gesture, breath);
     c = paint(g, W, H, flip); keep(k, c); return c;
+  }
+  // The chair alone, waiting beside the sofa or the bed
+  function vazia(ctx, look, o) {
+    const L = clean(look), s = o.scale || 1, dir = DIRS.includes(o.dir) ? o.dir : 'se'; if (L.cadeira === 'nada') return false;
+    const flip = dir.includes('w'), k = 'vazia' + [L.cadeira, L.cadeiraColor, dir, YOUNG.includes(L.age), L.weight, L.build]; let c = cache.get(k);
+    if (!c) { c = paint(build(L, flip ? dir.replace('w', 'e') : dir, 'stand', null, '', 0, true), W, H, flip); keep(k, c); }
+    ctx.imageSmoothingEnabled = false; ctx.drawImage(c, Math.round(o.x - AX * s), Math.round(o.y - AY * s), W * s, H * s); return true;
+  }
+  // Two little rockets on the back of the chair. The flame points away from where the person is heading
+  const BACK = { e: [-9, 0, -1, 0], w: [8, 0, 1, 0], s: [0, -6, 0, -1], n: [0, 0, 0, 1], se: [-7, -5, -.9, -.4], sw: [7, -5, .9, -.4], ne: [-7, 0, -.9, .5], nw: [7, 0, .9, .5] };
+  function rockets(ctx, o, s) {
+    const dir = DIRS.includes(o.dir) ? o.dir : 'se', BB = BACK[dir], t = Math.floor(o.foguete / 55), px = (x, y, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(Math.round(o.x + Math.round(x) * s), Math.round(o.y - (o.up || 0) * s + Math.round(y) * s), w * s, h * s); };
+    for (const q of [-1, 1]) {
+      const [bx, by, ux, uy] = dir === 's' ? [q * 5, 0, q * .75, -.6] : BB; // seen from the front, one flame on each side
+      const x = bx + (ux && uy ? q * 2 : ux ? 0 : q * 4), y = by - 9 + (uy && !ux ? 0 : q * 2.5), len = 9 + (t + (q > 0 ? 1 : 0)) % 3 * 2;
+      for (let i = len; i >= 0; i--) { const r = i / len, w = r > .75 ? 1 : r > .35 ? 2 : 3, a = x + ux * (3 + i), b = y + uy * (3 + i) + (r > .4 && t % 2 ? .6 : 0); px(a - (w >> 1), b - (w >> 1), w, w, r > .7 ? '#e2583a' : r > .38 ? '#f59a2f' : r > .15 ? '#ffd94d' : '#fff7d6'); }
+      for (let i = -2; i <= 2; i++) px(x + ux * i - 1, y + uy * i - 1, 3, 3, i > 0 ? '#565b66' : '#e6ebf2'); px(x - ux * 2 - 1, y - uy * 2 - 1, 3, 3, '#cf4632'); px(x, y, 1, 1, '#3d68b2');
+    }
   }
   const keep = (k, c) => { if (cache.size > 1500) cache.clear(); cache.set(k, c); };
   // The contour takes the color of its neighbours, darkened: no black ring around the person
@@ -869,8 +968,11 @@
   function dance(name, ms, bpm = 120) { const l = DANCES[name] || DANCES.passinho, [dir, pose, gesture, dx, up] = l[Math.floor(ms / 30000 * bpm) % 8]; return { dir, pose, gesture, dx, up }; }
 
   function draw(ctx, look, o) {
-    const s = o.scale || 1, c = sprite(look, o.dir || 'se', o.pose || 'stand', o.carry, o.gesture, o.breath, o.cover), lie = o.pose === 'lie'; ctx.imageSmoothingEnabled = false;
+    if (o.passeio && look?.cadeira) look = Object.assign({}, look, { cadeira: 'nada' }); // on a ride the chair stays on the ground
+    const s = o.scale || 1, c = sprite(look, o.dir || 'se', o.pose || 'stand', o.carry, o.gesture, o.breath, o.cover), lie = o.pose === 'lie', fire = o.foguete !== undefined && clean(look).cadeira !== 'nada' && !lie && o.pose !== 'sit', over = /^n/.test(o.dir || ''); ctx.imageSmoothingEnabled = false;
+    if (fire && !over) rockets(ctx, o, s);
     ctx.drawImage(c, Math.round(o.x + (o.dx || 0) * s - (lie ? LX : AX) * s), Math.round(o.y - (o.up || 0) * s - (lie ? LY : AY) * s), c.width * s, c.height * s);
+    if (fire && over) rockets(ctx, o, s);
   }
   // Pixels of floor covered by one full cycle (two steps). Shorter legs take shorter steps
   const STRIDE = 24, FRAMES = 240, reachOf = n => n < 4 ? 4 : n < 5 ? 5 : 6;
@@ -891,5 +993,5 @@
     return { x: flip ? W - 1 - 2 * AX - hand[0] : hand[0], y: hand[1] };
   }
   function phoneArt(g, model, color, x, y, z = 1) { const pal = { C: color, D: dk(color, .3), S: '#bfe6dc', W: lt(color, .6), K: INK, R: color === CLOTH[3] ? CLOTH[0] : CLOTH[3] }; (PHONES[model] || PHONES.liso).forEach((r, j) => [...r].forEach((c, i) => { if (c !== '.') { g.fillStyle = pal[c]; g.fillRect(x + i * z, y + j * z, z, z); } })); }
-  root.Avatar = { NOVAS, phoneArt, GESTURES: SIGNS, dance, DANCES: Object.keys(DANCES), together, GROUP: GR, hand: handAt, walkPose, stride, breathe, canCarry, STRIDE, LIE: { W: LW, H: LH, AX: LX, AY: LY }, W, H, AX, AY, INK, YOUNG, PARTS, COLORS, BASE, clean, sprite, draw, dirs: DIRS };
+  root.Avatar = { NOVAS, vazia, traseira: d => (BACK[d] || BACK.se).slice(2), phoneArt, GESTURES: SIGNS, dance, DANCES: Object.keys(DANCES), together, GROUP: GR, hand: handAt, walkPose, stride, breathe, canCarry, STRIDE, LIE: { W: LW, H: LH, AX: LX, AY: LY }, W, H, AX, AY, INK, YOUNG, PARTS, COLORS, BASE, clean, sprite, draw, dirs: DIRS };
 })(typeof window !== 'undefined' ? window : globalThis);
