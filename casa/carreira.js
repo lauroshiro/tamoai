@@ -2,7 +2,7 @@
      Um turno dura TURNO segundos e paga o salário do cargo. Pela tecla T a pessoa trabalha sozinha; pelo minigame (lugares/turnos.js) o salário
      é o mesmo e a experiência é o triplo. Cada missão feita vale EXP.missao em todas as profissões.
      Fica em lugar.carreira, no navegador ou na conta do site:
-       { p: profissão atual, x: { profissão: experiência }, f: { curso: semestres feitos }, g: { curso: semestre já pago }, b: { curso: 1 com meia bolsa }, t: turnos, r: { profissão: 1 na trilha técnica }, d: 1 se já recebeu a carreira da casa }
+       { p: profissão atual, x: { profissão: experiência }, f: { curso: semestres feitos }, g: { curso: semestre já pago }, b: { curso: 1 com meia bolsa }, t: turnos, r: { profissão: 1 na trilha técnica }, d: 1 se já recebeu a carreira da casa, m: { marco: 1 já pago } }
      Para mudar os números: PROFS (salário de JR), ESCADA (multiplicador e experiência de cada cargo), CURSOS (preço do semestre), POSTOS (quem contrata em cada ilha).
      Os salários imitam um milésimo do salário anual americano, em valores aproximados. */
 const Carreira = (() => {
@@ -17,7 +17,7 @@ const Carreira = (() => {
   const PROFS = {
     atendente: { nome: ['Atendente'], teto: 2, base: 28, faz: 'Monte o pedido de cada cliente.' },
     vendedor: { nome: ['Vendedor', 'Vendedora', 'Vendedor(a)'], teto: 2, base: 32, faz: 'Ache o produto que o cliente quer.' },
-    gerente: { nome: ['Gerente de loja'], area: 'lojas', casa: 'da rede de lojas', base: 70, curso: ['administracao'], ou: ['atendente', 'vendedor', 'cozinheiro'], faz: 'Não deixe nenhum setor transbordar.' },
+    gerente: { nome: ['Gerente de loja'], area: 'lojas', casa: 'da rede de lojas', base: 70, curso: ['administracao'], ou: ['atendente', 'vendedor', 'cozinheiro', 'confeiteiro'], faz: 'Não deixe nenhum setor transbordar.' },
     cozinheiro: { nome: ['Cozinheiro', 'Cozinheira', 'Cozinheiro(a)'], teto: 2, base: 32, faz: 'Tire cada panela no ponto.' },
     cuidador: { nome: ['Cuidador de animais', 'Cuidadora de animais', 'Cuidador(a) de animais'], teto: 2, base: 30, faz: 'Esfregue a sujeira dos bichos.' },
     dj: { nome: ['DJ'], teto: 2, base: 36, faz: 'Toque as notas na hora certa.' },
@@ -29,10 +29,31 @@ const Carreira = (() => {
     arquiteto: { nome: ['Arquiteto', 'Arquiteta', 'Arquiteto(a)'], area: 'arquitetura', casa: 'do escritório de arquitetura', base: 60, remoto: 1, curso: ['arquitetura'], faz: 'Complete a fachada simétrica.' },
     advogado: { nome: ['Advogado', 'Advogada', 'Advogado(a)'], area: 'assuntos jurídicos', casa: 'do escritório de advocacia', base: 75, remoto: 1, curso: ['direito'], faz: 'Ache a prova que desmente a história.' },
     professor: { nome: ['Professor', 'Professora', 'Professor(a)'], area: 'ensino', casa: 'da rede de ensino', base: 45, curso: Object.keys(CURSOS), faz: 'Corrija a lição da turma.' },
-    medico: { nome: ['Médico', 'Médica', 'Médico(a)'], area: 'saúde', casa: 'do hospital', base: 100, curso: ['medicina'], faz: 'Descubra o que o paciente tem.' }
+    medico: { nome: ['Médico', 'Médica', 'Médico(a)'], area: 'saúde', casa: 'do hospital', base: 100, curso: ['medicina'], faz: 'Descubra o que o paciente tem.' },
+    // the presence sends the position in this list: new jobs go at the end
+    idiomas: { nome: ['Professor de língua estrangeira', 'Professora de língua estrangeira', 'Professor(a) de língua estrangeira'], area: 'idiomas', casa: 'da escola de idiomas', base: 48, remoto: 1, curso: Object.keys(CURSOS), faz: 'Traduza a palavra para o aluno.' },
+    confeiteiro: { nome: ['Confeiteiro', 'Confeiteira', 'Confeiteiro(a)'], teto: 2, base: 36, faz: 'Monte o bolo igual ao pedido.' },
+    artesao: { nome: ['Artesão', 'Artesã', 'Artesão(ã)'], teto: 2, base: 34, faz: 'Complete o desenho do colar.' },
+    astronauta: { nome: ['Astronauta'], area: 'missões espaciais', casa: 'da agência espacial', base: 120, curso: ['engenharia', 'medicina', 'computacao'], faz: 'Pouse o módulo na Lua.' },
+    mecanico: { nome: ['Mecânico', 'Mecânica', 'Mecânico(a)'], teto: 2, base: 42, faz: 'Descubra para que lado a engrenagem gira.' },
+    fotografo: { nome: ['Fotógrafo', 'Fotógrafa', 'Fotógrafo(a)'], teto: 2, base: 36, faz: 'Fotografe o bicho na hora certa.' },
+    jardineiro: { nome: ['Jardineiro', 'Jardineira', 'Jardineiro(a)'], teto: 2, base: 32, faz: 'Arranque o mato e poupe as flores.' },
+    motorista: { nome: ['Motorista de ônibus'], teto: 2, base: 38, faz: 'Pegue os passageiros e desvie dos cones.' }
   };
   const REMOTO = Object.keys(PROFS).filter(k => PROFS[k].remoto), COZINHA = ['atendente', 'cozinheiro', 'gerente'], LOJA = ['vendedor', 'atendente', 'gerente'];
   const POSTOS = { 3: ['atendente'], 4: ['atendente'], 5: COZINHA, 11: ['salvavidas', 'vendedor'], 12: ['atendente'], 13: ['atendente'], 14: ['cuidador', 'atendente'], 15: [...LOJA, 'arquiteto'], 16: ['atendente'], 17: [...LOJA, 'engenheiro', 'arquiteto'], 19: LOJA, 20: COZINHA, 21: ['atendente', 'vendedor', 'gerente'], 22: COZINHA, 23: COZINHA, 24: LOJA, 25: ['dj', 'atendente'], 26: ['dj', 'atendente'], 27: ['atendente'], 28: ['atendente', 'engenheiro'], 29: ['atendente', 'medico'], 30: ['salvavidas'], 33: ['cuidador', 'vendedor', 'gerente'], 34: LOJA, 35: ['professor', 'medico', 'atendente'], 36: [...REMOTO, 'engenheiro'], 37: ['professor'], 39: ['salvavidas', 'atendente'] };
+  Object.entries({ 2: ['motorista'], 11: ['fotografo'], 13: ['fotografo', 'mecanico'], 14: ['fotografo', 'jardineiro', 'motorista'], 16: ['artesao', 'astronauta', 'fotografo'], 17: ['jardineiro', 'artesao'], 19: ['mecanico'], 20: ['confeiteiro'], 21: ['confeiteiro'], 28: ['mecanico'], 31: ['astronauta', 'fotografo', 'jardineiro'], 35: ['idiomas', 'astronauta'], 37: ['idiomas'], 39: ['artesao', 'confeiteiro'] }).forEach(([n, l]) => { POSTOS[n] = [...new Set([...(POSTOS[n] || []), ...l])]; });
+  // whoever has the diploma pays less in the shops of the trade: shop -> courses
+  const DESCONTO = .15, LOJAS = { mel: ['arquitetura', 'engenharia'], tok: ['arquitetura'], carros: ['engenharia'] };
+  /* milestones, paid once: [id, name, what to do, goal, how much is done (s = career, h = house), prize] */
+  const h = () => A.casaDe() || {}, melhor = o => Math.max(0, ...Object.keys(o.x).map(p => nivel(p, o))), diplomas = o => Object.values(o.f).filter(v => v === SEMESTRES).length;
+  const MARCOS = {
+    trabalho: [['t1', 'Primeiro dia', 'Faça um turno', 1, o => o.t, 20], ['t10', 'Pegando o jeito', 'Faça 10 turnos', 10, o => o.t, 60], ['t50', 'Funcionário do mês', 'Faça 50 turnos', 50, o => o.t, 200], ['t200', 'Vestiu a camisa', 'Faça 200 turnos', 200, o => o.t, 600],
+      ['n1', 'Primeira promoção', 'Chegue a pleno trabalhando', 1, melhor, 50], ['n2', 'Sênior', 'Chegue a sênior trabalhando', 2, melhor, 150], ['n4', 'Referência na área', 'Chegue a coordenação ou tech lead', 4, melhor, 500], ['n6', 'No topo', 'Chegue a CEO ou CTO', 6, melhor, 1500],
+      ['p3', 'Faz de tudo', 'Trabalhe em 3 profissões', 3, o => Object.keys(o.x).length, 60], ['p10', 'Currículo recheado', 'Trabalhe em 10 profissões', 10, o => Object.keys(o.x).length, 300], ['f1', 'Diploma na parede', 'Forme-se em um curso', 1, diplomas, 200], ['f3', 'Doutor em tudo', 'Forme-se em 3 cursos', 3, diplomas, 600]],
+    casa: [['m1', 'A primeira peça', 'Coloque um móvel em casa', 1, () => A.conta('moveis'), 20], ['m10', 'Com cara de lar', 'Coloque 10 móveis', 10, () => A.conta('moveis'), 60], ['m30', 'Revista de decoração', 'Coloque 30 móveis', 30, () => A.conta('moveis'), 150], ['m75', 'Casa de novela', 'Coloque 75 móveis', 75, () => A.conta('moveis'), 400],
+      ['v15', 'Nada repetido', 'Tenha 15 peças diferentes na casa do seu terreno', 15, () => new Set([...(h().m || []), ...(h().j || [])].map(q => q[0])).size, 120], ['j8', 'Jardim caprichado', 'Coloque 8 coisas no jardim do seu terreno', 8, () => h().j?.length || 0, 80], ['c7', 'Casa pronta', 'Termine o térreo da sua casa', 7, () => h().c || 0, 300], ['fa', 'Do meu jeito', 'Mude a fachada da sua casa', 1, () => +!!h().f, 100], ['pi', 'Todo mundo na água', 'Termine a piscina', 2, () => h().p || 0, 300]]
+  };
   // who hires in each place: talking to them opens the jobs
   const CHEFES = new Set(['jgNanda', 'rosa', 'prJu', 'prKauan', 'pqCora', 'zooMarina', 'zooJurema', 'tksLia', 'musNonato', 'mlrTiao', 'crrDuda', 'pdZulmira', 'soMel', 'jpYumi', 'pzNonna', 'mdNina', 'bolCida', 'nina', 'tuca', 'djfita', 'krtRosa', 'estOsmar', 'lagTiao', 'petBia', 'rouRaul', 'escNina', 'naOdete', 'facAurora', 'cwLeo']);
   const CRIANCA = new Set(['bebe', 'pequena', 'crianca']), br = n => String(n).replace(/\B(?=(\d{3})+$)/g, '.'), el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x !== undefined) e.textContent = x; if (t === 'button') e.type = 'button'; return e; };
@@ -40,17 +61,17 @@ const Carreira = (() => {
 
   /* ---------- what is saved, checked field by field ---------- */
   const int = (v, m) => Number.isFinite(v) && v > 0 ? Math.min(m, Math.floor(v)) : 0;
-  function le() { const q = J.lembra('carreira', null) || {}, o = { p: Object.hasOwn(PROFS, q.p) ? q.p : '', x: {}, r: {}, f: {}, g: {}, b: {}, t: int(q.t, 1e7), d: q.d ? 1 : 0 }; Object.keys(PROFS).forEach(k => { const v = int(q.x?.[k], 1e6); if (v) o.x[k] = v; if (PROFS[k].tec && q.r?.[k]) o.r[k] = 1; }); Object.keys(CURSOS).forEach(k => { const v = int(q.f?.[k], SEMESTRES); if (v) o.f[k] = v; if (int(q.g?.[k], SEMESTRES) > v) o.g[k] = v + 1; if (q.b?.[k]) o.b[k] = 1; }); return o; }
+  function le() { const q = J.lembra('carreira', null) || {}, o = { p: Object.hasOwn(PROFS, q.p) ? q.p : '', x: {}, r: {}, f: {}, g: {}, b: {}, m: {}, t: int(q.t, 1e7), d: q.d ? 1 : 0 }; Object.keys(PROFS).forEach(k => { const v = int(q.x?.[k], 1e6); if (v) o.x[k] = v; if (PROFS[k].tec && q.r?.[k]) o.r[k] = 1; }); Object.keys(CURSOS).forEach(k => { const v = int(q.f?.[k], SEMESTRES); if (v) o.f[k] = v; if (int(q.g?.[k], SEMESTRES) > v) o.g[k] = v + 1; if (q.b?.[k]) o.b[k] = 1; }); Object.values(MARCOS).flat().forEach(([k]) => { if (q.m?.[k]) o.m[k] = 1; }); return o; }
   const grava = o => J.guarda('carreira', o);
   const xp = (p, o = le()) => (o.x[p] || 0) + A.missoes() * EXP.missao, teto = p => PROFS[p].teto ?? ESCADA.length - 1, nivel = (p, o) => { const v = xp(p, o); return Math.min(teto(p), ESCADA.reduce((a, e, i) => v >= e[3] ? i : a, 0)); }, proximo = (p, n) => n < teto(p) ? ESCADA[n + 1] : null, salario = (p, n = nivel(p)) => Math.round(PROFS[p].base * ESCADA[n][2]);
   // what to say at the last step of a job
-  const fimDe = p => p in { atendente: 1, vendedor: 1, cozinheiro: 1 } ? 'Topo desta profissão. O próximo passo é ser gerente de loja!' : PROFS[p].teto ? 'Topo desta profissão. Para ir além, uma faculdade abre carreiras que chegam a CEO.' : 'Você chegou ao topo!';
+  const fimDe = p => PROFS.gerente.ou.includes(p) ? 'Topo desta profissão. O próximo passo é ser gerente de loja!' : PROFS[p].teto ? 'Topo desta profissão. Para ir além, uma faculdade abre carreiras que chegam a CEO.' : 'Você chegou ao topo!';
   const formado = (c, o = le()) => o.f[c] === SEMESTRES, menor = () => CRIANCA.has(A.eu.look.age);
   const genero = l => l?.genero === 'ela' ? 1 : l?.genero === 'ele' ? 0 : 2, nome = (p, l = A.eu.look) => { const q = PROFS[p].nome; return q[genero(l)] || q[0]; }, tecnica = (p, o = le()) => !!o.r[p], cargo = (n, l = A.eu.look, tec = false) => (tec && TECNICA[n] || ESCADA[n])[genero(l) === 1 ? 1 : 0];
   // "Analista de dados sênior", and from manager up "Diretora de dados"
   const titulo = (p, n = nivel(p), l = A.eu.look, tec = tecnica(p)) => n < 3 || tec && n === 5 ? nome(p, l) + ' ' + cargo(n, l, tec) : (c => c[0].toUpperCase() + c.slice(1))(cargo(n, l, tec)) + ' ' + (tec && n === 3 ? 'em ' + PROFS[p].area : n === 6 ? PROFS[p].casa : (p === 'gerente' && n === 3 ? 'regional de ' : 'de ') + PROFS[p].area);
   // '' when the person may take the job, or what is missing
-  function falta(p, o = le()) { const q = PROFS[p]; if (!q.curso || q.curso.some(c => formado(c, o)) || q.ou?.some(k => nivel(k, o) > 1 && o.x[k])) return ''; const l = q.curso.length === Object.keys(CURSOS).length ? 'qualquer curso da faculdade' : q.curso.map(c => CURSOS[c][0]).join(' ou '); return 'Pede ' + l + (q.ou ? ', ou chegar a sênior como atendente, vendedor ou cozinheiro' : '') + '.'; }
+  function falta(p, o = le()) { const q = PROFS[p]; if (!q.curso || q.curso.some(c => formado(c, o)) || q.ou?.some(k => nivel(k, o) > 1 && o.x[k])) return ''; const l = q.curso.length === Object.keys(CURSOS).length ? 'qualquer curso da faculdade' : q.curso.map(c => CURSOS[c][0]).join(' ou '); return 'Pede ' + l + (q.ou ? ', ou chegar a sênior como atendente, vendedor, cozinheiro ou confeiteiro' : '') + '.'; }
 
   /* ---------- where I am: which jobs there are here ---------- */
   function aqui() { const n = A.ilha(); if (A.mesa()) return { nome: 'Home office', l: REMOTO, n: -1 }; return POSTOS[n] ? { nome: A.lugar(), l: POSTOS[n], n } : null; }
@@ -106,8 +127,8 @@ const Carreira = (() => {
 #turno{position:fixed;left:50%;top:84px;transform:translateX(-50%);z-index:3;display:grid;grid-template-columns:1fr auto;gap:4px 12px;align-items:center;width:min(340px,calc(100% - 24px));background:var(--stone);border:2px solid var(--ink);padding:8px 12px}#turno[hidden]{display:none}#turno .trilho{grid-column:1}#turno button{grid-column:2;grid-row:1/4;min-height:40px}#turno span{font-size:14px;font-variant-numeric:tabular-nums}
 @media(max-width:620px){#turno{top:232px}}#gestos #gtrab[hidden]{display:none}`;
   function painel(aba = 'trabalho') {
-    const raiz = el('div', 'carreira'), abas = el('div', 'abas'), corpo = el('div', 'carreira'), pinta = k => { aba = k; [...abas.children].forEach(b => b.setAttribute('aria-pressed', b.dataset.k === k)); corpo.replaceChildren(...(k === 'trabalho' ? trabalho() : estudos())); }; let fecha = () => {};
-    [['trabalho', 'Trabalho'], ['estudos', 'Faculdade']].forEach(([k, t]) => { const b = el('button', '', t); b.dataset.k = k; b.onclick = () => pinta(k); abas.append(b); });
+    const raiz = el('div', 'carreira'), abas = el('div', 'abas'), corpo = el('div', 'carreira'), pinta = k => { aba = k; [...abas.children].forEach(b => b.setAttribute('aria-pressed', b.dataset.k === k)); corpo.replaceChildren(...(k === 'trabalho' ? trabalho() : k === 'marcos' ? conquistas() : estudos())); }; let fecha = () => {};
+    [['trabalho', 'Trabalho'], ['estudos', 'Faculdade'], ['marcos', 'Marcos']].forEach(([k, t]) => { const b = el('button', '', t); b.dataset.k = k; b.onclick = () => pinta(k); abas.append(b); });
     const bt = (t, f, c = '') => { const b = el('button', c, t); b.onclick = () => { fecha(); f(); }; return b; };
     function resumo(p, o) { const v = xp(p, o), n = nivel(p, o), prox = proximo(p, n), c = el('div', 'atual'), t = el('div', 'trilho'), i = el('i'); i.style.width = (prox ? (v - ESCADA[n][3]) / (prox[3] - ESCADA[n][3]) * 100 : 100) + '%'; t.append(i); c.append(el('b', '', titulo(p, n)), el('span', '', `${salario(p, n)} moedas por turno`), t, el('span', '', prox ? `${br(v)} de ${br(prox[3])} de experiência para ${cargo(n + 1, A.eu.look, tecnica(p, o))}` : fimDe(p))); return c; }
     // management or technical: may change at any time, nothing is lost
@@ -124,18 +145,29 @@ const Carreira = (() => {
       l.push(el('p', '', `Um turno dura ${TURNO} segundos. Com T você trabalha sozinho e ganha ${EXP.sozinho} de experiência. Com o minigame, o salário é o mesmo e a experiência é ${EXP.jogo}. Cada missão feita vale ${EXP.missao} em todas as profissões; você já fez ${A.missoes()}.`));
       const p = o.p || 'atendente', t = el('table'), tr = (q, c, tag = 'td') => { const r = el('tr', c); q.forEach(x => r.append(el(tag, '', x))); return r; }; t.append(tr(['Cargo', 'Experiência', 'Salário'], '', 'th'), ...ESCADA.slice(0, teto(p) + 1).map((e, i) => tr([titulo(p, i), br(e[3]), String(salario(p, i))], o.p && i === nivel(p, o) ? 'eu' : ''))); l.push(el('h3', '', 'A escadinha'), t); if (PROFS[p].teto) l.push(el('p', '', PROFS.gerente.ou.includes(p) ? 'Daqui se sobe para gerente de loja, que chega a CEO da rede.' : 'As profissões com faculdade chegam a CEO.')); return l;
     }
+    function conquistas() {
+      const o = le(); return [el('p', '', 'Cada marco paga uma vez só, na hora em que você chega lá.'), ...[['trabalho', 'No trabalho'], ['casa', 'Enfeitando a casa']].flatMap(([g, t]) => { const l = MARCOS[g], u = el('ul'); u.append(...[...l].sort((a, b) => !!o.m[a[0]] - !!o.m[b[0]]).map(([id, n, oque, meta, f, v]) => { const li = el('li', o.m[id] ? 'fora' : ''), q = Math.min(meta, f(o)); li.append(el('b', '', (o.m[id] ? '✓ ' : '') + n), el('small', '', oque + (o.m[id] ? '. Feito!' : `. Vale ${br(v)} moedas.`))); if (!o.m[id]) { const tr = el('div', 'trilho'), i = el('i'); i.style.width = q / meta * 100 + '%'; tr.append(i); li.append(tr, el('small', '', `${q} de ${meta}`)); } return li; })); return [el('h3', '', `${t}: ${l.filter(q => o.m[q[0]]).length} de ${l.length}`), u]; })];
+    }
     function estudos() {
       const o = le(), u = el('ul'); u.append(...Object.entries(CURSOS).map(([c, [n, preco]]) => { const f = o.f[c] || 0, li = el('li'), t = el('div', 'trilho'), i = el('i'); i.style.width = f / SEMESTRES * 100 + '%'; t.append(i); li.append(el('b', '', n), el('small', '', f === SEMESTRES ? 'Formação completa. Diploma na parede!' : `${f} de ${SEMESTRES} semestres. ${o.g[c] ? 'Semestre atual já pago.' : (o.b[c] ? Math.round(preco / 2) + ' moedas o próximo, com meia bolsa.' : preco + ' moedas por semestre.')}`), t, el('small', '', 'Abre: ' + Object.keys(PROFS).filter(p => PROFS[p].curso?.includes(c)).map(p => nome(p)).join(', ') + '.')); if (f < SEMESTRES) { const q = el('div', 'linha'); q.append(A.ilha() === 35 ? bt('Fazer a prova', () => estuda(c), 'vai') : bt('Ir para a faculdade', () => J.viaja(35))); li.append(q); } return li; }));
-      return [el('p', '', 'Cada semestre é uma prova curta, com perguntas de verdade sobre o curso. Nota máxima dá meia bolsa no semestre seguinte.'), u];
+      return [el('p', '', 'Cada semestre é uma prova curta, com perguntas de verdade sobre o curso. Nota máxima dá meia bolsa no semestre seguinte. Com diploma de Arquitetura, você paga 15% menos na MeloyRerlin e na Topstop; com o de Engenharia, na MeloyRerlin e na Geep.'), u];
     }
     raiz.append(abas, corpo); pinta(aba); fecha = J.painel('Carreira', raiz);
   }
   function assume() { const o = le(); o.x.dados = Math.max(o.x.dados || 0, ESCADA[2][3]); o.f.engenharia = SEMESTRES; delete o.g.engenharia; delete o.b.engenharia; o.p = 'dados'; o.d = 1; grava(o); A.mudou(); }
 
+  // one milestone at a time. What came ready with the career of the house counts as done, without the prize
+  const PRONTOS = new Set(['n1', 'n2', 'f1']);
+  function marcos() {
+    if (!A.eu.name) return; const o = le(), m = Object.values(MARCOS).flat().find(q => !o.m[q[0]] && q[4](o) >= q[3]); if (!m) return; o.m[m[0]] = 1; grava(o); if (o.d && PRONTOS.has(m[0])) return;
+    J.ganha(m[5]); J.anuncia(`Marco: ${m[1]}! Ganhei ${m[5]} moedas.`); [659, 784, 988].forEach((f, i) => J.bip(f, .14, 'triangle', .06, i * .1));
+  }
+  const desconto = loja => { const o = le(); return LOJAS[loja]?.some(c => formado(c, o)) ? DESCONTO : 0; }, preco = (v, loja) => Math.round(v * (1 - desconto(loja)));
+
   // once per visit: how to work here
   function chegou() { const a = aqui(); if (!a || turno || menor() || avisou.has(a.n) || !A.eu.name) return; const p = escolhe(a.l); if (!p) return; avisou.add(a.n); J.diz(`Dá para trabalhar aqui: ${J.toque ? 'toque na maleta' : 'aperte T'}, ou abra Carreira para jogar o turno.`, 6000); }
   function liga(j, a) { J = j; A = a; const s = el('style', '', CSS), b = el('div'); b.id = 'turno'; b.hidden = true; b.setAttribute('role', 'status'); document.head.append(s); document.body.append(b); }
-  return { liga, aperta, painel, estuda, minigame, assume, chegou, aqui, le, titulo, nivel, formado, ehChefe: id => CHEFES.has(id), get trabalhando() { return !!turno; }, get mostra() { return !turno && !!A.eu.name && !menor() && !!aqui(); },
+  return { marcos, desconto, preco, MARCOS, liga, aperta, painel, estuda, minigame, assume, chegou, aqui, le, titulo, nivel, formado, ehChefe: id => CHEFES.has(id), get trabalhando() { return !!turno; }, get mostra() { return !turno && !!A.eu.name && !menor() && !!aqui(); },
     // what travels in the presence: [profession, step, 1 on the technical path]; and how the others read it
     get cracha() { const o = le(); return o.p && !menor() ? [Object.keys(PROFS).indexOf(o.p), nivel(o.p, o), o.r[o.p] || 0] : undefined; }, deQuem(c, look) { const p = Array.isArray(c) && Object.keys(PROFS)[c[0]]; return p && Number.isInteger(c[1]) && c[1] >= 0 && c[1] <= teto(p) && !CRIANCA.has(look?.age) ? titulo(p, c[1], look, c[2] === 1 && !!PROFS[p].tec) : ''; }, PROFS, ESCADA, CURSOS, POSTOS, _: { paga, falta, salario } };
 })();

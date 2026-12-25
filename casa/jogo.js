@@ -119,7 +119,7 @@
   const same = (a, b) => !!a && a.x === b.x && a.y === b.y, taken = s => npcs.some(p => same(p.seat, s)) || [...folk.values()].some(p => !p.mine && (same(p.seat, s) || same(p.sitting, s))), crowded = (x, y) => [...folk.values()].some(p => !p.mine && p.goal && p.goal[0] === x && p.goal[1] === y);
   const swings = Casa.ITEMS.filter(i => i.swing), swingOf = s => { for (const i of swings) { const k = i.seats.indexOf(s); if (k >= 0) return [i, k]; } return null; };
   const THRONES = new Set(Casa.ITEMS.filter(i => i.label === 'Vaso').flatMap(i => i.seats));
-  const VERSAO = '3.1.11'; // goes up with every update of the game
+  const VERSAO = '3.1.12'; // goes up with every update of the game
   let mark = null, climbing = false, cover = false;
   // A new order in mid step finishes the step first, so nobody slides back to the last tile
   const heading = p => p.route.length && !p.seat ? [Math.sign(p.route[0][0] - p.x), Math.sign(p.route[0][1] - p.y)] : [0, 0];
@@ -1129,9 +1129,9 @@
   missoes = Missoes.criar({ lembra: (k, d) => store.get(k, d), guarda: (k, v) => store.set(k, v), ganha: (n, t) => J.ganha(n, t + ' E mais 30 de experiência de trabalho.'), diz: t => say(t, 6000), toca: (f, d, em) => J.bip(f, d, 'triangle', .06, em), fala: (p, t) => { talkTo(p, t, 8000); say(p.name + ': ' + t, 8000); marcas(); }, calmo: calm }); const marcas = () => npcs.forEach(p => { const s = missoes.sinal(p.npc.id); if (s) p.nm.dataset.sinal = s; else delete p.nm.dataset.sinal; }); marcas(); setInterval(marcas, 1000);
   /* ---------- work: carreira.js knows the jobs; here is where the person is and which buttons show ---------- */
   const mesaPerto = () => { const n = isle(me); return Casa.ITEMS.some(i => (i.id === 'mesaE' || i.movel === 'mesaE') && isle(i) === n && me.x >= i.x - 1.6 && me.x <= i.x + i.w + .6 && me.y >= i.y - 1.6 && me.y <= i.y + i.d + 1.2); }, botaoTrab = () => { $('gtrab').hidden = !Carreira.mostra; };
-  Carreira.liga(J, { eu: me, missoes: () => missoes.feitas()[0], ilha: () => isle(me), mesa: mesaPerto, lugar: () => whereIs(me), casa: () => !!(SITE && window.claude.conta?.lar && !Carreira.le().d), existe: n => n < 4 || !!Lugares.por[n]?.pronto, nomeDe: n => n === 3 ? 'Biblioteca' : Lugares.por[n]?.nome || '', mudou: () => { botaoTrab(); share(); } });
+  Carreira.liga(J, { eu: me, missoes: () => missoes.feitas()[0], ilha: () => isle(me), mesa: mesaPerto, lugar: () => whereIs(me), casa: () => !!(SITE && window.claude.conta?.lar && !Carreira.le().d), existe: n => n < 4 || !!Lugares.por[n]?.pronto, conta: k => store.get('dados', null)?.n?.[k] || 0, casaDe: () => { const n = Moradia.meuN(); return n ? Moradia.lote(n) : null; }, nomeDe: n => n === 2 ? 'Pracinha' : n === 3 ? 'Biblioteca' : Lugares.por[n]?.nome || '', mudou: () => { botaoTrab(); share(); } });
   { const pode = () => me.name && !climbing && !cover && !dlg.open; $('bcarreira').onclick = () => { if (pode()) Carreira.painel(); }; $('gtrab').onclick = () => { if (pode()) Carreira.aperta(); }; // on the click: the button hides, and an earlier event would let the same tap fall on what is under it
-    setInterval(() => { botaoTrab(); if (pode() && !me.route.length && $('quadro').hidden && menu.hidden) Carreira.chegou(); }, 1000); }
+    setInterval(() => { botaoTrab(); if (pode() && !me.route.length && $('quadro').hidden && menu.hidden) Carreira.chegou(); }, 1000); setInterval(() => { if (pode()) Carreira.marcos(); }, 4000); }
   // in the game inside Claude, whoever owns it already has a career; on the site the owner of the house accepts it in the panel
   if (!SITE) (async () => { const u = await window.claude?.use?.('user').catch(() => null); if (u && await u.isOwner().catch(() => false) && !Carreira.le().d) Carreira.assume(); })();
   purseLine(); $('quadro').addEventListener('pointerdown', () => { if (me.afk) afk(false); }); $('qfechar').onclick = () => J.fechaQuadro();
