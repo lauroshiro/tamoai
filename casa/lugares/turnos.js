@@ -1,5 +1,5 @@
-/* Os minigames de trabalho, um por profissão. Lido só quando alguém joga o primeiro turno (carreira.js).
-     Turnos.abre({ id, nivel: 0 a 6, ilha, segundos, instrucao, raiz, J, fim(acertos) }) -> { tecla(e), fecha() }
+/* Os minigames de trabalho: aqui, o de JR de cada profissão; os dos outros cargos ficam em fases.js e chegam em `fase`. Lido só quando alguém joga o primeiro turno (carreira.js).
+     Turnos.abre({ id, nivel: 0 a 6, ilha, segundos, instrucao, nome, fase, raiz, J, fim(acertos) }) -> { tecla(e), fecha() }
    Cada jogo é uma função JOGOS[id](T). T dá: area (onde montar), nivel, ilha, certo(frase), errou(frase), diz(frase), depois(ms, f), tela(l, a, toque(x, y, tipo)), botoes(lista, f, colunas),
    sorte(lista), int(a, b), mistura(lista), e guarda o que o jogo puser em T.passo(dt) e T.tecla(e) (devolver true se usou a tecla). */
 const Turnos = (() => {
@@ -10,7 +10,7 @@ const Turnos = (() => {
 .turno-jogo .fala{background:#fff;border:2px solid var(--ink);padding:10px 12px;font-size:18px;line-height:1.35}.turno-jogo .cliente{display:flex;align-items:center;gap:12px}.turno-jogo .cliente>canvas{width:66px;height:66px;background:#cbbda5;border:2px solid var(--ink);flex:none}.turno-jogo .cliente .fala{flex:1}.turno-jogo .icones{display:flex;flex-wrap:wrap;gap:8px;align-items:center;min-height:44px}.turno-jogo .icones>*{width:39px;height:39px}.turno-jogo .icones .feito{opacity:.25}.turno-jogo .icones svg{width:39px;height:39px}
 .turno-jogo .ficha{display:inline-block;font-size:15px}.turno-jogo .ficha b{display:block;font-size:17px}.turno-jogo .com-icone{display:grid;justify-items:center;gap:3px;font-size:14.5px}.turno-jogo .com-icone>canvas,.turno-jogo .com-icone>svg{width:39px;height:39px}.turno-jogo .guia{border-collapse:collapse;width:100%;background:#fffaf0;border:2px solid var(--ink)}.turno-jogo .guia td{padding:5px 10px;border-bottom:2px solid #1d213022;font-size:15.5px}.turno-jogo pre{margin:0;padding:10px 12px;background:var(--ink);color:#a5e3b0;font:15px/1.4 ui-monospace,Consolas,monospace;white-space:pre-wrap}
 .turno-jogo .setor{display:grid;grid-template-columns:92px 1fr 108px;gap:10px;align-items:center}.turno-jogo .setor .trilho{height:26px}.turno-jogo .casa-cel{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:3px;width:min(100%,400px);margin:0 auto}.turno-jogo .casa-cel>*{aspect-ratio:1;min-height:0;padding:0;border:2px solid var(--ink);background:#f3e2c0}.turno-jogo .casa-cel>.meio{border-left:5px solid var(--rust)}
-.turno-jogo .fim{margin:auto;text-align:center;display:grid;gap:8px;justify-items:center;padding:10px}.turno-jogo .fim h3{margin:0;font:600 30px/1.1 "Pixelify Sans","Courier New",monospace}.turno-jogo .fim .ganho{font-size:21px;font-weight:700}`;
+.turno-jogo .qual{font:600 18px/1.1 "Pixelify Sans","Courier New",monospace;background:var(--ink);color:var(--stone);padding:5px 10px}@media(max-height:760px){.turno-jogo canvas.cena{max-height:30dvh!important}}.turno-jogo .prazo[hidden]{display:none}.turno-jogo .fim{margin:auto;text-align:center;display:grid;gap:8px;justify-items:center;padding:10px}.turno-jogo .fim h3{margin:0;font:600 30px/1.1 "Pixelify Sans","Courier New",monospace}.turno-jogo .fim .ganho{font-size:21px;font-weight:700}`;
   const sorte = l => l[Math.random() * l.length | 0], int = (a, b) => a + (Math.random() * (b - a + 1) | 0), mistura = l => { l = [...l]; for (let i = l.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [l[i], l[j]] = [l[j], l[i]]; } return l; };
   const icone = k => { if (Comidas.TIPOS.includes(k)) return Comidas.icone(k); const s = el('span'); s.innerHTML = Icone(k); return s.firstElementChild; }; // k is always a name from the lists below
   const gente = () => { const c = el('canvas'), L = Avatar.COLORS, P = Avatar.PARTS, t = k => sorte(P[k])[0]; c.width = c.height = 44; Avatar.draw(c.getContext('2d'), Avatar.clean({ v: 1, name: '', age: sorte(['adulto', 'adulto', 'velho', 'adolescente']), skin: sorte(L.skin.slice(0, 6)), hair: t('hair'), hairColor: sorte(L.hairColor), top: t('top'), topColor: sorte(L.topColor) }), { x: 22, y: 45, dir: 's', pose: 'stand' }); return c; };
@@ -203,22 +203,22 @@ const Turnos = (() => {
     }
   };
 
-  function abre({ id, nivel, ilha, segundos, instrucao, raiz, J, fim }) {
+  function abre({ id, nivel, fase, nome, ilha, segundos, instrucao, raiz, J, fim }) {
     if (!document.getElementById('turnos-css')) { const s = el('style', '', CSS); s.id = 'turnos-css'; document.head.append(s); }
-    const topo = el('div', 'topo'), tr = el('div', 'trilho'), barra = el('i'), placar = el('span', '', '0 acertos'), area = el('div', 'area'), recado = el('p', 'recado', instrucao); tr.append(barra); topo.append(tr, placar); recado.setAttribute('role', 'status'); raiz.replaceChildren(topo, area, recado);
-    let certos = 0, t = 0, antes = 0, raf = 0, vivo = true, espera = null, atual = null, trava = 0; const bip = (f, d = .07, k = 'square') => J.bip(f, d, k, .04);
+    const topo = el('div', 'topo'), tr = el('div', 'trilho'), barra = el('i'), placar = el('span', '', '0 acertos'), area = el('div', 'area'), recado = el('p', 'recado', instrucao); tr.append(barra); topo.append(tr, placar); recado.setAttribute('role', 'status'); const pz = el('div', 'prazo'), pzi = el('i'), tit = el('p', 'qual', nome || ''); pz.append(pzi); pz.hidden = !fase; raiz.replaceChildren(topo, ...(nome ? [tit] : []), pz, area, recado);
+    let certos = 0, t = 0, antes = 0, raf = 0, vivo = true, espera = null, atual = null, trava = 0, lim = null; const bip = (f, d = .07, k = 'square') => J.bip(f, d, k, .04);
     const mostra = (s, c) => { recado.textContent = s; recado.className = 'recado ' + c; };
     const T = {
-      area, nivel, ilha, sorte, int, mistura, bip, passo: null, tecla: null, diz: s => mostra(s, ''), certo(s, f = 784) { certos++; placar.textContent = certos === 1 ? '1 acerto' : certos + ' acertos'; mostra(s, 'bom'); bip(f, .1, 'triangle'); }, errou(s) { mostra(s, 'ruim'); bip(196, .14, 'sawtooth'); },
-      depois(ms, f) { espera = [t + ms / 1000, f]; trava = 1; area.querySelectorAll('.grade button').forEach(b => { b.disabled = true; }); },
+      area, nivel, ilha, cliente, preso: () => !!trava, prazo(s, f) { lim = { s, t: s, f }; }, sorte, int, mistura, bip, passo: null, tecla: null, diz: s => mostra(s, ''), certo(s, f = 784) { certos++; placar.textContent = certos === 1 ? '1 acerto' : certos + ' acertos'; mostra(s, 'bom'); bip(f, .1, 'triangle'); }, errou(s) { mostra(s, 'ruim'); bip(196, .14, 'sawtooth'); },
+      depois(ms, f) { espera = [t + ms / 1000, f]; trava = 1; lim = null; area.querySelectorAll('.grade button').forEach(b => { b.disabled = true; }); },
       tela(l, a, toque, arrasta) { const c = el('canvas', 'cena'); c.width = l; c.height = a; c.style.aspectRatio = l + '/' + a; const em = e => { const r = c.getBoundingClientRect(), k = Math.min(r.width / l, r.height / a), x = (e.clientX - r.left - (r.width - l * k) / 2) / k, y = (e.clientY - r.top - (r.height - a * k) / 2) / k; if (!trava && x >= 0 && y >= 0 && x < l && y < a) toque(x, y); }; c.addEventListener('pointerdown', e => { e.preventDefault(); em(e); }); if (arrasta) c.addEventListener('pointermove', em); area.append(c); return c.getContext('2d'); },
       // number keys press the buttons in order; each round replaces the ones before
       botoes(l, f, colunas) { const g = el('div', 'grade'); g.style.gridTemplateColumns = `repeat(${colunas},minmax(0,1fr))`; atual = { n: l.length, f }; l.forEach(([t, fig], i) => { const b = el('button', fig ? 'com-icone' : ''); if (fig) { fig.setAttribute('aria-hidden', 'true'); b.append(fig); } const s = el('span'); s.append(l.length < 10 && !/[◀▶▲▼]|^\d$/.test(t) ? el('kbd', '', String(i + 1)) : '', t); b.append(s); b.onclick = () => { if (!trava) f(i); }; g.append(b); }); area.append(g); return g; }
     };
-    JOGOS[id](T);
+    fase ? Fases.monta(T, fase) : JOGOS[id](T);
     function quadro(agora) {
       if (!vivo) return; if (!raiz.isConnected) return fecha(); const dt = antes ? Math.min(.1, (agora - antes) / 1000) : 0; antes = agora; t += dt; barra.style.width = Math.max(0, 100 - t / segundos * 100) + '%';
-      if (t >= segundos) { fecha(); return fim(certos); } if (espera && t >= espera[0]) { const f = espera[1]; espera = null; trava = 0; f(); area.querySelectorAll('.grade button').forEach(b => { b.disabled = false; }); } T.passo?.(dt); raf = requestAnimationFrame(quadro);
+      if (t >= segundos) { fecha(); return fim(certos); } if (espera && t >= espera[0]) { const f = espera[1]; espera = null; trava = 0; f(); area.querySelectorAll('.grade button').forEach(b => { b.disabled = false; }); } if (lim) { lim.t -= dt; pzi.style.width = Math.max(0, lim.t / lim.s * 100) + '%'; if (lim.t <= 0) { const f = lim.f; lim = null; f(); } } T.passo?.(dt); raf = requestAnimationFrame(quadro);
     }
     const fecha = () => { vivo = false; cancelAnimationFrame(raf); }; raf = requestAnimationFrame(quadro);
     return { fecha, tecla(e) { if (!vivo) return false; if (trava) return true; if (e.repeat && id !== 'cuidador') return /^Arrow/.test(e.key); if (T.tecla?.(e)) return true; const i = +e.key - 1; if (atual && e.key >= '1' && i < atual.n) { atual.f(i); return true; } return false; } };

@@ -7,13 +7,40 @@
      Os salários imitam um milésimo do salário anual americano, em valores aproximados. */
 const Carreira = (() => {
   const TURNO = 45, EXP = { sozinho: 10, jogo: 30, missao: 30 }, SEMESTRES = 8;
-  const ESCADA = [['JR', 'JR', 1, 0], ['pleno', 'plena', 1.4, 150], ['sênior', 'sênior', 2, 450], ['gerente', 'gerente', 2.6, 1000], ['coordenador', 'coordenadora', 3.2, 1800], ['diretor', 'diretora', 4.5, 3000], ['CEO', 'CEO', 7, 5000]];
+  const ESCADA = [['JR', 'JR', 1, 0], ['pleno', 'plena', 1.75, 150], ['sênior', 'sênior', 2.5, 450], ['gerente', 'gerente', 3.25, 1000], ['coordenador', 'coordenadora', 4, 1800], ['diretor', 'diretora', 5.6, 3000], ['CEO', 'CEO', 8.75, 5000]];
   // after senior, the jobs with tec choose between management and this: same experience, same pay
   const TECNICA = { 3: ['especialista técnico', 'especialista técnica'], 4: ['tech lead', 'tech lead'], 5: ['principal', 'principal'], 6: ['CTO', 'CTO'] };
   const CURSOS = {
     medicina: ['Medicina', 150], administracao: ['Administração', 50], direito: ['Direito', 60], engenharia: ['Engenharia', 70], arquitetura: ['Arquitetura', 60], computacao: ['Ciência da Computação', 60]
   };
-  // nome: [ele, ela, neutro]; area: for the titles from manager up; casa: what the CEO runs; topo: pay at the very last step, when it is not base x 7; teto: last step, for the jobs that end at senior (from there the way up is another job); curso: any one of these; remoto: also at home
+  // the name of the minigame of each step, from JR up; tecs: from specialist up on the technical path. The games are in lugares/turnos.js (JR) and lugares/fases.js (the others)
+  const FASES = {
+    atendente: ['Pedido completo', 'Troco certo', 'Fila impaciente'],
+    vendedor: ['Ache o produto', 'Cliente e produto', 'Preço que vende'],
+    gerente: ['Setores cheios', 'Escala da semana', 'Estoque exato', 'Crise no balcão', 'Rede no verde', 'A próxima loja', 'Conta da rede inteira'],
+    cozinheiro: ['Panelas no ponto', 'Receita na ordem', 'Comandas de cabeça'],
+    cuidador: ['Hora do banho', 'Quem come o quê', 'Ronda dos bichos'],
+    dj: ['Notas no tempo', 'Repita a batida', 'Mesa de som'],
+    salvavidas: ['Boia ao mar', 'Bandeira certa', 'Salvamento'],
+    assistente: ['E-mail ou golpe', 'Horários e prazos', 'Só o urgente'],
+    dados: ['Leia o gráfico', 'Número estranho', 'Qual gráfico usar', 'Pedidos do time', 'Área no verde', 'Verba de dados', 'Aposta do ano'],
+    software: ['Programe o robô', 'Caça ao bug', 'Do código ao ar', 'Time do projeto', 'Prioridade do sprint', 'Verba da tecnologia', 'Produto que vai longe'],
+    engenheiro: ['Vão da ponte', 'Medidas da obra', 'Tubulação', 'Equipe da obra', 'Cronograma', 'Compra de materiais', 'A grande obra'],
+    arquiteto: ['Fachada simétrica', 'Planta no lugar', 'Escala do desenho', 'Cliente indeciso', 'Etapas do projeto', 'Verba da reforma', 'Concurso internacional'],
+    advogado: ['Prova que desmente', 'Palavras do processo', 'Ordem do caso', 'Equipe do caso', 'Cláusula trocada', 'O acordo', 'Escritório no verde'],
+    professor: ['Certo ou errado', 'Notas da turma', 'Aula de memória', 'Grade de aulas', 'Conselho de classe', 'Verba da escola', 'Rede de ensino no verde'],
+    medico: ['Diagnóstico', 'Triagem', 'Ajuste fino', 'Plantão', 'Protocolo', 'Hospital no verde', 'Pesquisa médica'],
+    idiomas: ['Traduza a palavra', 'Monte a frase', 'Palavra e tradução', 'Quem ensina quem', 'Que idioma é esse?', 'Verba do intercâmbio', 'Escolas pelo mundo'],
+    confeiteiro: ['Bolo de memória', 'Receita dobrada', 'Ponto certo'],
+    artesao: ['Colar em sequência', 'Peça com defeito', 'Kit da feira'],
+    astronauta: ['Pouso na Lua', 'Painel da nave', 'Amostras da Lua', 'Tripulação', 'Sequência da missão', 'Acoplamento', 'Estação no verde'],
+    mecanico: ['Engrenagens', 'Ferramenta certa', 'Mangueiras do motor'],
+    fotografo: ['Clique na hora', 'Foco no ponto', 'Pares do álbum'],
+    jardineiro: ['Arranque o mato', 'Sol ou sombra', 'Irrigação'],
+    motorista: ['Passageiros e cones', 'Pontos do bairro', 'Placas de trânsito'],
+    designer: ['A melhor tela', 'Ícone fora do lugar', 'Componente certo', 'Retorno do cliente', 'Da ideia à tela', 'Verba do design', 'Projeto do estúdio']
+  }, TECS = { dados: ['SQL na ordem', 'Revisão de consulta', 'Da fonte ao painel', 'Bronze, prata e ouro'], software: ['O custo do código', 'Revisão de código', 'Rede de servidores', 'Sistema no ar'], engenheiro: ['Medida segura', 'Inspeção', 'Teste de carga', 'Usina no verde'] };
+  // nome: [ele, ela, neutro]; area: for the titles from manager up; casa: what the CEO runs; topo: pay at the very last step, when it is not base x 8.75; teto: last step, for the jobs that end at senior (from there the way up is another job); curso: any one of these; remoto: also at home
   const PROFS = {
     atendente: { nome: ['Atendente'], teto: 2, base: 28, faz: 'Monte o pedido de cada cliente.' },
     vendedor: { nome: ['Vendedor', 'Vendedora', 'Vendedor(a)'], teto: 2, base: 32, faz: 'Ache o produto que o cliente quer.' },
@@ -23,7 +50,7 @@ const Carreira = (() => {
     dj: { nome: ['DJ'], teto: 2, base: 36, faz: 'Toque as notas na hora certa.' },
     salvavidas: { nome: ['Salva-vidas'], teto: 2, base: 34, faz: 'Jogue a boia para quem levantar o braço.' },
     assistente: { nome: ['Assistente virtual'], teto: 2, base: 35, remoto: 1, faz: 'Separe o e-mail importante do golpe.' },
-    dados: { tec: 1, nome: ['Analista de dados'], area: 'dados', casa: 'da empresa de dados', base: 65, topo: 500, remoto: 1, curso: ['computacao', 'engenharia', 'administracao'], faz: 'Responda olhando o gráfico.' },
+    dados: { tec: 1, nome: ['Analista de dados'], area: 'dados', casa: 'da empresa de dados', base: 65, topo: 625, remoto: 1, curso: ['computacao', 'engenharia', 'administracao'], faz: 'Responda olhando o gráfico.' },
     software: { tec: 1, nome: ['Engenheiro de software', 'Engenheira de software', 'Engenheiro(a) de software'], area: 'tecnologia', casa: 'da empresa de software', base: 80, remoto: 1, curso: ['computacao'], faz: 'Programe o robô até a bandeira.' },
     engenheiro: { tec: 1, nome: ['Engenheiro', 'Engenheira', 'Engenheiro(a)'], area: 'engenharia', casa: 'da construtora', base: 70, curso: ['engenharia'], faz: 'Feche o vão da ponte com as vigas certas.' },
     arquiteto: { nome: ['Arquiteto', 'Arquiteta', 'Arquiteto(a)'], area: 'arquitetura', casa: 'do escritório de arquitetura', base: 60, remoto: 1, curso: ['arquitetura'], faz: 'Complete a fachada simétrica.' },
@@ -65,6 +92,7 @@ const Carreira = (() => {
   function le() { const q = J.lembra('carreira', null) || {}, o = { p: Object.hasOwn(PROFS, q.p) ? q.p : '', x: {}, r: {}, f: {}, g: {}, b: {}, m: {}, t: int(q.t, 1e7), d: q.d ? 1 : 0 }; Object.keys(PROFS).forEach(k => { const v = int(q.x?.[k], 1e6); if (v) o.x[k] = v; if (PROFS[k].tec && q.r?.[k]) o.r[k] = 1; }); Object.keys(CURSOS).forEach(k => { const v = int(q.f?.[k], SEMESTRES); if (v) o.f[k] = v; if (int(q.g?.[k], SEMESTRES) > v) o.g[k] = v + 1; if (q.b?.[k]) o.b[k] = 1; }); Object.values(MARCOS).flat().forEach(([k]) => { if (q.m?.[k]) o.m[k] = 1; }); return o; }
   const grava = o => J.guarda('carreira', o);
   const xp = (p, o = le()) => (o.x[p] || 0) + A.missoes() * EXP.missao, teto = p => PROFS[p].teto ?? ESCADA.length - 1, nivel = (p, o) => { const v = xp(p, o); return Math.min(teto(p), ESCADA.reduce((a, e, i) => v >= e[3] ? i : a, 0)); }, proximo = (p, n) => n < teto(p) ? ESCADA[n + 1] : null, salario = (p, n = nivel(p)) => n === ESCADA.length - 1 && PROFS[p].topo || Math.round(PROFS[p].base * ESCADA[n][2]);
+  const fase = (p, n, tec) => tec && n > 2 && TECS[p]?.[n - 3] || FASES[p][n];
   // what to say at the last step of a job
   const fimDe = p => PROFS.gerente.ou.includes(p) ? 'Topo desta profissão. O próximo passo é ser gerente de loja!' : PROFS[p].teto ? 'Topo desta profissão. Para ir além, uma faculdade abre carreiras que chegam a CEO.' : 'Você chegou ao topo!';
   const formado = (c, o = le()) => o.f[c] === SEMESTRES, menor = () => CRIANCA.has(A.eu.look.age);
@@ -97,10 +125,10 @@ const Carreira = (() => {
     if (turno) return J.diz('Você já está trabalhando. Fique no posto até o fim!'); const a = aqui(); if (!a) return painel(); if (menor()) return crianca(); const p = escolhe(a.l); if (!p) return painel(); sozinho(p);
   }
   async function minigame(p) {
-    if (menor()) return crianca(); if (turno) para(); if (!await Lugares.junto('turnos')) return J.diz('O trabalho não abriu. Tente de novo daqui a pouco.'); const raiz = el('div', 'turno-jogo'); let jogo = null, acabou = false;
+    if (menor()) return crianca(); if (turno) para(); const n0 = nivel(p); if (!(await Promise.all(['turnos', ...(n0 ? ['fases'] : [])].map(Lugares.junto))).every(Boolean)) return J.diz('O trabalho não abriu. Tente de novo daqui a pouco.'); const raiz = el('div', 'turno-jogo'); let jogo = null, acabou = false;
     const fecha = J.quadro(titulo(p), raiz, { aoFechar: () => { jogo?.fecha(); if (!acabou) J.diz('Turno interrompido. Sem salário desta vez.'); }, aoTeclar: (e, desceu) => desceu ? jogo?.tecla(e) : false });
-    const n = nivel(p); jogo = Turnos.abre({ id: p, nivel: n, ilha: A.ilha(), segundos: TURNO, instrucao: PROFS[p].faz, raiz, J, fim: certos => {
-      acabou = true; const q = paga(p, certos > 0 ? EXP.jogo : EXP.sozinho), v = xp(p), prox = proximo(p, q.nivel), box = el('div', 'fim'); box.append(el('h3', '', q.subiu ? 'Promoção: ' + titulo(p, q.nivel) + '!' : 'Turno feito!'), el('p', '', certos === 1 ? '1 acerto.' : certos + ' acertos.'), el('p', 'ganho', `+${q.v} moedas, +${q.exp} de experiência`), el('p', '', certos > 0 ? 'O triplo de experiência, por jogar o turno.' : 'Sem nenhum acerto, a experiência é a mesma da tecla T.'), el('p', '', prox ? `Faltam ${br(prox[3] - v)} de experiência para ${cargo(q.nivel + 1, A.eu.look, tecnica(p))}.` : fimDe(p)));
+    const n = nivel(p), f = n ? Fases.de(p, n, tecnica(p)) : null; jogo = Turnos.abre({ id: p, nivel: n, fase: f, ilha: A.ilha(), segundos: TURNO, nome: fase(p, n, tecnica(p)), instrucao: f ? f[0] : PROFS[p].faz, raiz, J, fim: certos => {
+      acabou = true; const q = paga(p, certos > 0 ? EXP.jogo : EXP.sozinho), v = xp(p), prox = proximo(p, q.nivel), box = el('div', 'fim'); box.append(el('h3', '', q.subiu ? 'Promoção: ' + titulo(p, q.nivel) + '!' : 'Turno feito!'), ...(q.subiu ? [el('p', '', 'Minigame novo: ' + fase(p, q.nivel, tecnica(p)) + '.')] : []), el('p', '', certos === 1 ? '1 acerto.' : certos + ' acertos.'), el('p', 'ganho', `+${q.v} moedas, +${q.exp} de experiência`), el('p', '', certos > 0 ? 'O triplo de experiência, por jogar o turno.' : 'Sem nenhum acerto, a experiência é a mesma da tecla T.'), el('p', '', prox ? `Faltam ${br(prox[3] - v)} de experiência para ${cargo(q.nivel + 1, A.eu.look, tecnica(p))}.` : fimDe(p)));
       if (q.subiu && q.nivel === 2 && PROFS[p].tec) box.append(el('p', '', 'Agora escolha o caminho em Carreira: gestão ou trilha técnica.'));
       const l = el('div', 'linha'), a = el('button', 'vai', 'Mais um turno'), c = el('button', '', 'Terminar'); a.onclick = () => { fecha(); minigame(p); }; c.onclick = () => fecha(); l.append(a, c); box.append(l); raiz.replaceChildren(box); a.focus({ preventScroll: true });
     } });
@@ -124,7 +152,7 @@ const Carreira = (() => {
   const CSS = `.carreira{display:grid;gap:14px}.carreira p{margin:0}.carreira .abas{display:flex}.carreira .abas button{flex:1}.carreira .abas button+button{border-left:0}.carreira .abas [aria-pressed=true]{background:var(--ink);color:var(--stone);font-weight:700}
 .carreira .atual{background:var(--ink);color:var(--stone);padding:12px 14px;display:grid;gap:6px}.carreira .atual b{font:600 24px/1.1 "Pixelify Sans","Courier New",monospace;color:#fff1c4}.trilho{height:12px;border:2px solid var(--ink);background:#e4d8c2}.atual .trilho{border-color:var(--stone);background:#3a4058}.trilho i{display:block;height:100%;width:0;background:#5fae4a}
 .carreira ul{list-style:none;margin:0;padding:0;display:grid;gap:8px}.carreira li{background:#fffaf0;border:2px solid var(--ink);padding:10px 12px;display:grid;gap:4px}.carreira li.fora{background:none;border-color:#1d213066}.carreira li>b{font-size:18px}.carreira li small{font-size:14.5px;line-height:1.35}.carreira .linha,.turno-jogo .linha{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px}.carreira h3{margin:4px 0 0;font:600 20px/1.1 "Pixelify Sans","Courier New",monospace}
-.carreira table{border-collapse:collapse;width:100%}.carreira th,.carreira td{text-align:left;padding:5px 8px 5px 0;border-bottom:2px solid #1d213026}.carreira td:not(:first-child),.carreira th:not(:first-child){text-align:right;font-variant-numeric:tabular-nums}.carreira tr.eu td{font-weight:700;background:#fff1c4}
+.carreira table{border-collapse:collapse;width:100%}.carreira th,.carreira td{text-align:left;padding:5px 8px 5px 0;border-bottom:2px solid #1d213026}.carreira td:not(:first-child),.carreira th:not(:first-child){text-align:right;font-variant-numeric:tabular-nums}.carreira td small{display:block;font-weight:400;font-size:14px}.carreira tr.eu td{font-weight:700;background:#fff1c4}
 #turno{position:fixed;left:50%;top:84px;transform:translateX(-50%);z-index:3;display:grid;grid-template-columns:1fr auto;gap:4px 12px;align-items:center;width:min(340px,calc(100% - 24px));background:var(--stone);border:2px solid var(--ink);padding:8px 12px}#turno[hidden]{display:none}#turno .trilho{grid-column:1}#turno button{grid-column:2;grid-row:1/4;min-height:40px}#turno span{font-size:14px;font-variant-numeric:tabular-nums}
 @media(max-width:620px){#turno{top:232px}}#gestos #gtrab[hidden]{display:none}`;
   function painel(aba = 'trabalho') {
@@ -141,10 +169,10 @@ const Carreira = (() => {
       const o = le(), a = aqui(), l = []; if (o.p) { l.push(resumo(o.p, o)); if (PROFS[o.p].tec) l.push(...trilhas(o.p, o)); } else l.push(el('p', '', 'Você ainda não tem experiência de trabalho. Comece como atendente em quase qualquer loja, ou como assistente virtual, de casa.'));
       if (A.casa()) { const c = el('li'), u = el('ul'), b = el('button', 'vai', 'Assumir esta carreira'); c.append(el('b', '', 'Carreira da casa'), el('small', '', 'Você é dono da casa da Rua dos Bordos: pode começar como analista de dados sênior, com formação em engenharia.'), b); b.onclick = () => { assume(); pinta('trabalho'); }; u.append(c); l.push(u); }
       if (menor()) l.push(el('p', '', 'Criança não trabalha: estuda e brinca! Mude a idade do personagem quando quiser trabalhar.'));
-      const cartao = p => { const n = nivel(p, o), f = falta(p, o), c = el('li', f ? 'fora' : ''), perto = a?.l.includes(p); c.append(el('b', '', f ? nome(p) : titulo(p, n)), el('small', '', `${PROFS[p].faz} ${salario(p, f ? 0 : n)} moedas por turno.`)); if (f) c.append(el('small', '', f)); else if (!menor()) { const q = el('div', 'linha'); if (perto) q.append(bt('Minigame, 3x experiência', () => minigame(p), 'vai'), bt('Trabalhar (T)', () => sozinho(p))); else q.append(...Object.keys(POSTOS).filter(k => POSTOS[k].includes(p) && A.existe(+k)).slice(0, 3).map(k => bt('Ir: ' + A.nomeDe(+k), () => J.viaja(+k)))); c.append(q); } return c; };
+      const cartao = p => { const n = nivel(p, o), f = falta(p, o), c = el('li', f ? 'fora' : ''), perto = a?.l.includes(p); c.append(el('b', '', f ? nome(p) : titulo(p, n)), el('small', '', `Minigame: ${fase(p, f ? 0 : n, tecnica(p, o))}. ${salario(p, f ? 0 : n)} moedas por turno.`)); if (f) c.append(el('small', '', f)); else if (!menor()) { const q = el('div', 'linha'); if (perto) q.append(bt('Minigame, 3x experiência', () => minigame(p), 'vai'), bt('Trabalhar (T)', () => sozinho(p))); else q.append(...Object.keys(POSTOS).filter(k => POSTOS[k].includes(p) && A.existe(+k)).slice(0, 3).map(k => bt('Ir: ' + A.nomeDe(+k), () => J.viaja(+k)))); c.append(q); } return c; };
       if (a) { const u = el('ul'); u.append(...a.l.map(cartao)); l.push(el('h3', '', 'Vagas aqui: ' + a.nome), u); } const outras = Object.keys(PROFS).filter(p => !a?.l.includes(p)).sort((x, y) => !!falta(x, o) - !!falta(y, o)), u = el('ul'); u.append(...outras.map(cartao)); l.push(el('h3', '', a ? 'Em outros lugares' : 'Profissões'), u);
       l.push(el('p', '', `Um turno dura ${TURNO} segundos. Com T você trabalha sozinho e ganha ${EXP.sozinho} de experiência. Com o minigame, o salário é o mesmo e a experiência é ${EXP.jogo}. Cada missão feita vale ${EXP.missao} em todas as profissões; você já fez ${A.missoes()}.`));
-      const p = o.p || 'atendente', t = el('table'), tr = (q, c, tag = 'td') => { const r = el('tr', c); q.forEach(x => r.append(el(tag, '', x))); return r; }; t.append(tr(['Cargo', 'Experiência', 'Salário'], '', 'th'), ...ESCADA.slice(0, teto(p) + 1).map((e, i) => tr([titulo(p, i), br(e[3]), String(salario(p, i))], o.p && i === nivel(p, o) ? 'eu' : ''))); l.push(el('h3', '', 'A escadinha'), t); if (PROFS[p].teto) l.push(el('p', '', PROFS.gerente.ou.includes(p) ? 'Daqui se sobe para gerente de loja, que chega a CEO da rede.' : 'As profissões com faculdade chegam a CEO.')); return l;
+      const p = o.p || 'atendente', t = el('table'), tr = (q, c, tag = 'td') => { const r = el('tr', c); q.forEach(x => r.append(el(tag, '', x))); return r; }; t.append(tr(['Cargo e minigame', 'Experiência', 'Salário'], '', 'th'), ...ESCADA.slice(0, teto(p) + 1).map((e, i) => { const r = tr([titulo(p, i), br(e[3]), br(salario(p, i))], o.p && i === nivel(p, o) ? 'eu' : ''); r.firstChild.append(el('small', '', fase(p, i, tecnica(p, o)))); return r; })); l.push(el('h3', '', 'A escadinha'), t); if (PROFS[p].teto) l.push(el('p', '', PROFS.gerente.ou.includes(p) ? 'Daqui se sobe para gerente de loja, que chega a CEO da rede.' : 'As profissões com faculdade chegam a CEO.')); return l;
     }
     function conquistas() {
       const o = le(); return [el('p', '', 'Cada marco paga uma vez só, na hora em que você chega lá.'), ...[['trabalho', 'No trabalho'], ['casa', 'Enfeitando a casa']].flatMap(([g, t]) => { const l = MARCOS[g], u = el('ul'); u.append(...[...l].sort((a, b) => !!o.m[a[0]] - !!o.m[b[0]]).map(([id, n, oque, meta, f, v]) => { const li = el('li', o.m[id] ? 'fora' : ''), q = Math.min(meta, f(o)); li.append(el('b', '', (o.m[id] ? '✓ ' : '') + n), el('small', '', oque + (o.m[id] ? '. Feito!' : `. Vale ${br(v)} moedas.`))); if (!o.m[id]) { const tr = el('div', 'trilho'), i = el('i'); i.style.width = q / meta * 100 + '%'; tr.append(i); li.append(tr, el('small', '', `${q} de ${meta}`)); } return li; })); return [el('h3', '', `${t}: ${l.filter(q => o.m[q[0]]).length} de ${l.length}`), u]; })];
@@ -170,5 +198,5 @@ const Carreira = (() => {
   function liga(j, a) { J = j; A = a; const s = el('style', '', CSS), b = el('div'); b.id = 'turno'; b.hidden = true; b.setAttribute('role', 'status'); document.head.append(s); document.body.append(b); }
   return { marcos, desconto, preco, MARCOS, liga, aperta, painel, estuda, minigame, assume, chegou, aqui, le, titulo, nivel, formado, ehChefe: id => CHEFES.has(id), get trabalhando() { return !!turno; }, get mostra() { return !turno && !!A.eu.name && !menor() && !!aqui(); },
     // what travels in the presence: [profession, step, 1 on the technical path]; and how the others read it
-    get cracha() { const o = le(); return o.p && !menor() ? [Object.keys(PROFS).indexOf(o.p), nivel(o.p, o), o.r[o.p] || 0] : undefined; }, deQuem(c, look) { const p = Array.isArray(c) && Object.keys(PROFS)[c[0]]; return p && Number.isInteger(c[1]) && c[1] >= 0 && c[1] <= teto(p) && !CRIANCA.has(look?.age) ? titulo(p, c[1], look, c[2] === 1 && !!PROFS[p].tec) : ''; }, PROFS, ESCADA, CURSOS, POSTOS, _: { paga, falta, salario } };
+    get cracha() { const o = le(); return o.p && !menor() ? [Object.keys(PROFS).indexOf(o.p), nivel(o.p, o), o.r[o.p] || 0] : undefined; }, fase, deQuem(c, look) { const p = Array.isArray(c) && Object.keys(PROFS)[c[0]]; return p && Number.isInteger(c[1]) && c[1] >= 0 && c[1] <= teto(p) && !CRIANCA.has(look?.age) ? titulo(p, c[1], look, c[2] === 1 && !!PROFS[p].tec) : ''; }, PROFS, ESCADA, CURSOS, POSTOS, _: { paga, falta, salario } };
 })();
