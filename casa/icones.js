@@ -3,6 +3,7 @@
 const Icone = (() => {
   const CORES = { b: '#3f8fd0', l: '#8fd0f0', g: '#5fae4a', d: '#3d7f35', y: '#ffd65c', o: '#f0803c', r: '#d9472b', w: '#ffffff', p: '#8a93c9', m: '#9a6238', n: '#6f4224' };
   const DES = {
+    menu: '.............|.............|.###########.|.###########.|.............|.............|.###########.|.###########.|.............|.............|.###########.|.###########.|.............',
     mapa: '....#####....|..##bgggb##..|.#bbggggbbb#.|.#lbbggdbbg#.|#lbbbbgbbggg#|#lbbbbbbbggd#|#bgggbbbbbgd#|#bggggbbbbbb#|#bbgggdbbbgb#|.#bbggbbbgg#.|.#bbgdbbbgb#.|..##bbbbb##..|....#####....',
     missoes: '.##########..|#wwwwwwwww##.|#wwww#wwww#w#|#wwww#wwww###|.#www#wwww#..|.#www#wwww#..|.#wwwwwwww#..|.#www#wwww#..|.#wwwwwwww#..|.##########..|#wwwwwwwww##.|#wwwwwwwww#w#|.##########.#',
     hora0: '......#......|..#.......#..|......#......|....#yyy#....|#..#yyyyy#..#|..#yyyyyyy#..|..#yyyyyyy#..|#############|.............|..#########..|.............|....#####....|.............',

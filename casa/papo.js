@@ -41,7 +41,7 @@ const Papo = (() => {
   function abrir(p) {
     if (now) fechar(); now = { ...p, log: load(p.id) }; $('paponome').textContent = p.nome; const g = $('papocara').getContext('2d'); g.clearRect(0, 0, 44, 44); g.imageSmoothingEnabled = false; Avatar.draw(g, p.look, { x: 22, y: 45, dir: 's', pose: 'stand' });
     $('papolinhas').replaceChildren(); now.log.slice(-8).forEach(o => line(o.r, o.t)); const hi = now.log.length ? ['Olha quem voltou!', 'Oi de novo! Onde a gente parou?', 'Você por aqui outra vez! Que bom.'] : p.falas.oi, t = hi[Math.random() * hi.length | 0]; now.log.push({ r: 'assistant', t }); line('assistant', t); p.aoFalar(t); note(''); ideas(now);
-    $('papo').hidden = false; $('papoform').querySelector('button').disabled = false; $('papomsg').focus({ preventScroll: true });
+    $('papo').hidden = false; $('papoform').querySelector('button').disabled = false; if (!matchMedia('(pointer:coarse)').matches) $('papomsg').focus({ preventScroll: true });
   }
   function fechar() { if (!now) return; const p = now; now = null; busy?.abort(); busy = null; $('papo').hidden = true; p.aoFechar?.(); }
   $('papoform').addEventListener('submit', send); $('papofechar').onclick = fechar; $('papo').addEventListener('keydown', e => { if (e.key === 'Escape') { e.preventDefault(); fechar(); } });

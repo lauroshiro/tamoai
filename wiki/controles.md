@@ -31,6 +31,8 @@ O cumprimento da tecla B muda com a dupla. Crianças brincam de adoleta, avós f
 
 ## Botões do alto da tela
 
+No celular, ficam à mão só o microfone e a conversa. Os outros botões estão no Menu, o botão de três riscos, com o nome de cada um.
+
 - **Mundinho:** mapa da ilha, com viagem na hora.
 - **Pergaminho:** pistas das missões abertas e lista das completas.
 - **Gráfico:** seus dados, placares e medalhas.
@@ -42,7 +44,7 @@ O cumprimento da tecla B muda com a dupla. Crianças brincam de adoleta, avós f
 - **Engrenagem:** velocidade, joystick, mini mapa, zoom, nomes, filtro da conversa e conta.
 - **Trilha:** troca a música. Na opção Do lugar, cada ambiente toca a sua.
 
-A placa tamoAI, no canto de cima, mostra quem está online, com um botão para ir até a pessoa ou silenciar.
+A placa do canto de cima mostra quantas pessoas estão online. Toque nela para ver a lista e ir até alguém. Para silenciar, toque em “Ver lista completa”.
 
 ## Conversar
 

@@ -357,7 +357,7 @@ function criar({contexto}={}){
     },
     botao(el){
       estilo();const cx=document.createElement('div'),b=document.createElement('button'),p=document.createElement('div');
-      cx.className='tr-caixa';b.type='button';b.className='tr-botao';p.className='tr-solto';p.hidden=true;b.setAttribute('aria-expanded','false');
+      cx.className='tr-caixa';b.type='button';b.className='tr-botao';b.dataset.t='Música';p.className='tr-solto';p.hidden=true;b.setAttribute('aria-expanded','false');
       const nome=e=>{b.innerHTML=icone(e.id)+'<span>Trilha: '+OPCOES.find(t=>t.id===e.id).nome+'</span>'};
       const abre=s=>{p.hidden=!s;b.setAttribute('aria-expanded',s);if(!s)return;
         p.style.translate='';p.classList.toggle('tr-baixo',b.getBoundingClientRect().top<innerHeight/2);

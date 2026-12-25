@@ -119,7 +119,7 @@
   const same = (a, b) => !!a && a.x === b.x && a.y === b.y, taken = s => npcs.some(p => same(p.seat, s)) || [...folk.values()].some(p => !p.mine && (same(p.seat, s) || same(p.sitting, s))), crowded = (x, y) => [...folk.values()].some(p => !p.mine && p.goal && p.goal[0] === x && p.goal[1] === y);
   const swings = Casa.ITEMS.filter(i => i.swing), swingOf = s => { for (const i of swings) { const k = i.seats.indexOf(s); if (k >= 0) return [i, k]; } return null; };
   const THRONES = new Set(Casa.ITEMS.filter(i => i.label === 'Vaso').flatMap(i => i.seats));
-  const VERSAO = '3.1.15'; // goes up with every update of the game
+  const VERSAO = '3.1.16'; // goes up with every update of the game
   let mark = null, climbing = false, cover = false;
   // A new order in mid step finishes the step first, so nobody slides back to the last tile
   const heading = p => p.route.length && !p.seat ? [Math.sign(p.route[0][0] - p.x), Math.sign(p.route[0][1] - p.y)] : [0, 0];
@@ -392,7 +392,7 @@
     } catch (e) { console.warn('presença recusada', e); } });
     count();
   }
-  function count() { const n = folk.size; whoIsIn(); $('gente').className = state; $('gtxt').textContent = state === 'wait' ? 'Conectando…' : state === 'off' ? 'Sem conexão ao vivo' : state === 'down' ? 'Reconectando…' : (n === 1 ? '1 pessoa online' : n + ' pessoas online') + (entrada.size ? ', ' + entrada.size + ' na entrada' : ''); if (dlg.open && !$('p-online').hidden) peopleList(); }
+  function count() { const n = folk.size; whoIsIn(); $('gente').className = state; $('gtxt').textContent = state === 'wait' ? 'Conectando…' : state === 'off' ? 'Sem conexão' : state === 'down' ? 'Reconectando…' : n + ' online' + (entrada.size ? ' +' + entrada.size : ''); $('placa').setAttribute('aria-label', 'Quem está online: ' + n + (entrada.size ? ', e ' + entrada.size + ' na entrada' : '')); Tela.pinta(); if (dlg.open && !$('p-online').hidden) peopleList(); }
   const talkLog = Conversa.criar({ lista: $('linhas'), nota: $('notaconversa'), limpar: $('limpar') }); talkLog.aoMudar = () => share(); talkLog.calado = id => !!folk.get(id)?.mudo;
   const EMOJI = /^(?:\p{Extended_Pictographic}|\p{Emoji_Modifier}|\u200d|\ufe0f|\s){1,12}$/u;
   function talk(p, t, i, save) { if (p.mudo) return; if (p.mine) dados.soma('msgs'); bubble(p, Segura.texto(t, talkLog.filtro), 8000, EMOJI.test(t) ? 'grande' : ''); talkLog.nova({ id: (p.mine ? myPeer : p.id) + '-' + i, nome: p.name, texto: t, minha: p.mine, gravo: save }); if (!p.mine && janela.hidden) { novas++; pintaConv(); } if (!p.mine) mesas.forEach(m => m.fala(p, Segura.texto(t, talkLog.filtro))); }
@@ -441,7 +441,9 @@
     note.textContent = state === 'on' ? (l.length < 2 ? entrada.size ? 'Dentro do jogo, só você por enquanto.' : 'Só você por enquanto.' : '') + (live && !live.sala ? ' Você entrou pelo caminho reserva: dá para conversar e brincar junto, com um segundinho de atraso. A voz também passa, uns dois segundos depois.' : '') : 'Sem conexão ao vivo agora: a lista mostra só você. ' + motivo; $('p-online').replaceChildren(ul, tit, vem, note);
   }
   function goTo(p) { if (!folk.has(p.id)) return say(p.name + ' já saiu.'); const [x, y] = tileOf(p), l = () => { const s = [[x + 1, y], [x, y + 1], [x - 1, y], [x, y - 1]].filter(([a, b]) => Casa.free(a, b)); return s.length ? s : Casa.beside(x, y); }; if (isle(p) === isle(me)) return go(l()); prontifica(isle(p)).then(ok => { const q = ok && l()[0]; if (q) teleporta(...q, 'se', 'Você chegou perto de ' + p.name + '!'); else say('Não dá para chegar lá agora.'); }); }
-  $('placa').onclick = () => { if (me.name && !cover) panel('online'); }; setInterval(() => { if (dlg.open && !$('p-online').hidden) peopleList(false); }, 1000);
+  // the plate opens a short list; the complete one, with Silenciar, is one more tap away
+  Tela.criar({ pode: () => me.name && !cover, tudo: () => panel('online'), vai: p => goTo(p), gente: () => ({ l: [...folk.values()].sort((a, b) => b.mine - a.mine).map(p => ({ nome: p.name || 'Sem apelido', onde: whereIs(p) + (p.afk ? ', AFK' : ''), look: p.look, eu: p.mine, vai: p })), entrada: [...entrada.values()].map(p => p.name || 'alguém'), nota: state === 'on' ? '' : 'Sem conexão ao vivo agora.' }) });
+  setInterval(() => { Tela.pinta(); if (dlg.open && !$('p-online').hidden) peopleList(false); }, 1000);
   dlg.addEventListener('close', () => { if (dlg.open) return; ancora(); semNome(); on.mesaE = false; ed.fechar(); J.fechou(); }); dlg.addEventListener('click', e => { if (e.target === dlg) dlg.close(); });
   $('fechar').onclick = () => dlg.close();
   $('notas').oninput = e => store.set('notas', e.target.value);
@@ -886,7 +888,7 @@
   const ed = Editor.criar({ raiz: $('editor'), sortear: randomLook }), conta = Editor.conta();
   function who() { ed.abrir(me.look); $('apelido').value = me.name || $('apelido').value; $('erro').hidden = true; $('entrar').textContent = me.name ? 'Salvar' : 'Entrar na cidade'; panel('eu'); if (!matchMedia('(pointer:coarse)').matches) $('apelido').focus(); }
   $('bvisual').onclick = who;
-  function become(n, look) { const first = !me.name; if (first) Chegada.parte(); me.name = n; me.look = Avatar.clean({ ...look, name: n }); me.nm.textContent = n; me.nm.hidden = false; store.set('eu', { name: n, look: me.look }); document.body.classList.add('nomeada'); $('gestos').hidden = $('setas').hidden = false; share(); return first; }
+  function become(n, look) { const first = !me.name; if (first) Chegada.parte(); me.name = n; me.look = Avatar.clean({ ...look, name: n }); me.nm.textContent = n; me.nm.hidden = false; store.set('eu', { name: n, look: me.look }); document.body.classList.add('nomeada'); $('gestos').hidden = $('bmapinha').hidden = $('setas').hidden = false; share(); return first; }
   // closing the editor without a nickname used to leave the person invisible to everybody else
   function semNome() { if (me.name || cover || $('p-eu').hidden) return; const n = text($('apelido').value, 16) || 'Visitante ' + (10 + Math.floor(Math.random() * 90)); become(n, ed.look()); say('Você entrou como ' + n + '. Para mudar o apelido, clique no botão da carinha.', 7000); }
   $('p-eu').addEventListener('submit', async e => {
@@ -1009,7 +1011,7 @@
   // land that is still being painted shows in its plain colour, never as a hole of sea
   function rascunho(chao, prontas) { FUNDO.forEach(n => { if (Terras.COSTA[n] || prontas.some(q => q.n === n)) return; const [a, b] = salto(n), w = MUNDO[n][2], l = [[0, 0], [w, 0], [w, 20], [0, 20]].map(([x, y]) => { const [X, Y] = Casa.toScreen(n * UP + x, y); return [X - chao.x - a, Y - chao.y - b]; }), xs = l.map(q => q[0]), ys = l.map(q => q[1]); if (Math.max(...xs) < 0 || Math.max(...ys) < 0 || Math.min(...xs) > view.w || Math.min(...ys) > view.h) return; g.fillStyle = { n: '#ebf2fa', m: '#9db894', g: '#69995a', a: '#ecd3a0', c: '#c4b9a4' }[MUNDO[n][3]]; g.beginPath(); l.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.fill(); }); }
   function draw(now, dt) {
-    const [lx0, ly0] = isle(me) > 3 && cam && lugar()?.olha?.(J) || [0, 0], [cx, cy] = Casa.toScreen(me.x + .5, me.y + .5, 20), gx = cx - view.w / 2 + lx0, gy = cy - view.h / 2 + ly0 - (isle(me) === 91 && me.x < Terras.PORTAO[0] + 3 ? Math.min(60, view.h * .2) : 0); // looks up a little in front of the house, which is tall
+    const [lx0, ly0] = isle(me) > 3 && cam && lugar()?.olha?.(J) || [0, 0], [cx, cy] = Casa.toScreen(me.x + .5, me.y + .5, 20), gx = cx - view.w / 2 + lx0, gy = cy - view.h / 2 + ly0 - (isle(me) === 91 && me.x < Terras.PORTAO[0] + 3 ? Math.min(60, view.h * .2) : 0) + Tela.sobe() / zoom; // looks up a little in front of the house, which is tall
    
     if (!cam) cam = { fx: gx, fy: gy }; const k = calm ? 1 : 1 - Math.exp(-dt * 7), snap = v => Math.round(v * zoom) / zoom; cam.fx += (gx - cam.fx) * k; cam.fy += (gy - cam.fy) * k; const [ax, ay] = Casa.toScreen(me.x + .5, me.y + .5); cam.x = snap(ax) - snap(ax - cam.fx); cam.y = snap(ay) - snap(ay - cam.fy); /* same rounding as the character, so it does not shiver */ g.setTransform(zoom, 0, 0, zoom, 0, 0); g.imageSmoothingEnabled = false;
     g.globalCompositeOperation = 'source-over'; if (MUNDO[isle(me)]) mar(now); else if (luz().ceu) g.drawImage(skyOf(), 0, 0); else { g.fillStyle = luz().fundo; g.fillRect(0, 0, view.w, view.h); } const place = isle(me), chao = cam, partes = vizinhas(place).map(n => { const [a, b] = salto(n), [u, v] = OFF(n), S = Casa.sizeOf(n), q = { n, s: [a, b], cam: { ...chao, x: chao.x + a, y: chao.y + b }, x: u - chao.x - a, y: v - chao.y - b, w: S.w, h: S.h }; return q; }).filter(q => q.n === place || q.x < view.w && q.y < view.h && q.x + q.w > 0 && q.y + q.h > 0 && feitas.has(q.n) && sheets[q.n]);
@@ -1099,7 +1101,7 @@
   }
   Nuvem.aoMudar('lani', o => { dog.roupa = o && typeof o === 'object' && !Array.isArray(o) ? Object.fromEntries(Object.entries(o).slice(0, 8).filter(([, v]) => ['string', 'number', 'boolean'].includes(typeof v)).map(([k, v]) => [k, typeof v === 'string' ? v.slice(0, 24) : v])) : null; });
   let purse = store.get('moedas', 100); if (!store.get('lugar.base100', 0)) { store.set('lugar.base100', 1); purse = Math.max(100, purse); store.set('moedas', purse); } // everybody starts with 100; whoever already had fewer was topped up once
-  const purseLine = () => { $('moedas').textContent = purse + (purse === 1 ? ' moeda' : ' moedas'); };
+  const purseLine = () => { $('moedas').innerHTML = purse + (purse === 1 ? '<span> moeda</span>' : '<span> moedas</span>'); };
   const near = it => f => () => { const use = (it.use || []).filter(u => Casa.free(u[0], u[1])); go(use, () => { const [x, y] = tileOf(), u = use.find(q => q[0] === x && q[1] === y); if (u) me.dir = Casa.FACE[u[2]]; share(); f(); }); };
   const base = () => foco ?? isle(me);
   J = {
@@ -1149,12 +1151,16 @@
   /* ---------- little map: the whole world, same directions as the screen ---------- */
   const mini = $('mapinha');
   function drawMini() {
-    if (cover || !me.name || document.hidden || !mini.offsetWidth) return; const q = mini.getContext('2d'), W = mini.width, H = mini.height; q.fillStyle = Terras.AGUA; q.fillRect(0, 0, W, H); q.imageSmoothingQuality = 'high'; if (FOTO.naturalWidth) q.drawImage(FOTO, 0, 0, W, H);
-    const dot = (p, col, r) => { const [u, v] = Terras.naFoto(...noMundo(p.x, p.y)), x = Math.max(r + 2, Math.min(W - r - 2, u * W)), y = Math.max(r + 2, Math.min(H - r - 2, v * H)); [[r + 2, '#23262e'], [r, col]].forEach(([k, c]) => { q.fillStyle = c; q.beginPath(); q.arc(x, y, k, 0, 7); q.fill(); }); };
+    if (cover || !me.name || document.hidden || !mini.offsetWidth) return; const q = mini.getContext('2d'), W = mini.width, H = mini.height; q.fillStyle = Terras.AGUA; q.fillRect(0, 0, W, H); q.imageSmoothingQuality = 'high'; const perto = Tela.compacta && FOTO.naturalWidth ? Tela.recorte(...Terras.naFoto(...noMundo(me.x, me.y)), W, H, FOTO) : null; // on phones, only what is around
+    if (perto) q.drawImage(FOTO, ...perto, 0, 0, W, H); else if (FOTO.naturalWidth) q.drawImage(FOTO, 0, 0, W, H);
+    const dot = (p, col, r) => { let [u, v] = Terras.naFoto(...noMundo(p.x, p.y)); if (perto) { u = (u * FOTO.naturalWidth - perto[0]) / perto[2]; v = (v * FOTO.naturalHeight - perto[1]) / perto[3]; if (p === dog && (u < 0 || v < 0 || u > 1 || v > 1)) return; } const x = Math.max(r + 2, Math.min(W - r - 2, u * W)), y = Math.max(r + 2, Math.min(H - r - 2, v * H)); [[r + 2, '#23262e'], [r, col]].forEach(([k, c]) => { q.fillStyle = c; q.beginPath(); q.arc(x, y, k, 0, 7); q.fill(); }); };
     dot(dog, '#f2cf56', 5); [...folk.values()].filter(p => !p.mine).forEach(p => dot(p, '#7ab8f5', 7)); dot(me, '#ffffff', 11); dot(me, '#e0562c', 7);
   }
-  // under the plate on wide screens, under the buttons on phones
-  function placeMini() { const a = $('placa').getBoundingClientRect(), b = $('botoes').getBoundingClientRect(), s = $('bmapinha').style, low = innerHeight <= 520, slim = innerWidth <= 620 || low; s.setProperty('--mw', slim ? '124px' : '200px'); s.setProperty('--mh', slim ? '67px' : '108px'); s.left = (low && innerWidth > 620 ? a.right + 24 : a.left) + 'px'; s.top = (slim ? Math.max(a.bottom, b.bottom) : a.bottom) + 8 + 'px'; }
+  // under the plate on wide screens; on phones, in the right corner under the buttons
+  function placeMini() {
+    const a = $('placa').getBoundingClientRect(), b = $('botoes').getBoundingClientRect(), s = $('bmapinha').style, c = Tela.compacta, [w, h] = c ? [132, 84] : [200, 108]; s.setProperty('--mw', w + 'px'); s.setProperty('--mh', h + 'px');
+    if (mini.width !== (c ? 396 : 400)) { mini.width = c ? 396 : 400; mini.height = c ? 252 : 216; } s.left = c ? 'auto' : a.left + 'px'; s.right = c ? '10px' : ''; s.top = (c ? Math.max(a.bottom, b.bottom) : a.bottom) + 8 + 'px'; drawMini();
+  }
   new ResizeObserver(placeMini).observe($('placa')); new ResizeObserver(placeMini).observe($('botoes')); addEventListener('resize', placeMini); placeMini(); setInterval(drawMini, 200); $('bmapinha').onclick = () => { if (me.name) panel('plan'); };
 
   /* ---------- cover ---------- */
