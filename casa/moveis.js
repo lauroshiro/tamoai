@@ -1,5 +1,5 @@
 /* O catálogo do que dá para comprar para a casa própria: móveis, eletros e coisas de jardim, com desenho e preço.
-     Moveis.CAT        id -> { id, nome, preco, loja: 'tok' | 'mel', secao, fora: 1 (jardim) | 0 (dentro), giros, w, d, parede }
+     Moveis.CAT        id -> { id, nome, preco, loja: 'tok' | 'mel' | 'bri', secao, fora: 1 (jardim) | 0 (dentro), giros, w, d, parede }
                        giros: em quantas posições a peça fica. As que não têm desenho próprio para isso são giradas por girar.js (auto: 1)
      Moveis.cria(id, chave, x, y, giro)   o objeto pronto para pôr no mapa, com o nome `chave` e o canto em (x, y)
      Moveis.foto(id, giro, lado)          <canvas> com a miniatura
@@ -63,6 +63,8 @@ const Moveis = (() => {
   poe('fonte', 'Fonte', 95, 'mel', 'Jardim', (id, x, y) => I(id, x, y, 2, 2, (on, f) => [P([.1, .1, 0, 1.8, 1.8, 42], p => { p.cyl(1, 1, 0, 26, 7, '#c4bba8', '#e4dccb'); const [a, b] = p.pt(1, 1, 7); p.oval(a, b, 23, 11, '#5fb3ca'); p.oval(a - 4 + f * 3, b + 3, 7, 3, '#8fd8e6'); p.cyl(1, 1, 7, 4, 14, '#c4bba8'); p.cyl(1, 1, 21, 12, 3, '#c4bba8', '#7cc9d6'); for (let i = 0; i < 8; i++) { const w = i * .785, t = (f / 4 + i * .3) % 1; p.px(a + Math.cos(w) * (3 + t * 13), b - 24 - Math.sin(t * 3.1) * 8 + t * 14, 2, 3, i % 2 ? '#d9f3f8' : '#a8dde6'); } })], { label: 'Fonte', verb: 'Fazer um pedido', anim: 4, always: true, brinca: ['Plim! Pedido feito. Não pode contar.', 'A água faz um barulhinho bom.'], use: frente(x, y, 2, 2) }), J_);
   poe('gnomo', 'Gnomo', 3, 'mel', 'Jardim', (id, x, y) => I(id, x, y, 1, 1, () => [P([.3, .3, 0, .4, .4, 22], p => { const [a, b] = p.pt(.5, .5); p.px(a - 4, b - 9, 9, 9, '#3d68b2'); p.px(a - 4, b - 1, 4, 2, '#5a3524'); p.px(a + 1, b - 1, 4, 2, '#5a3524'); p.px(a - 3, b - 13, 7, 4, '#f3bd94'); p.px(a - 4, b - 11, 9, 5, '#fffaf0'); p.px(a - 2, b - 12, 1, 1, INK); p.px(a + 2, b - 12, 1, 1, INK); for (let i = 0; i < 8; i++) p.px(a - 4 + i / 2, b - 14 - i, 9 - i, 1, '#c4362f'); })], { label: 'Gnomo', verb: 'Cumprimentar', brinca: ['Ele piscou. Juro que piscou.', '“Bom dia para quem rega as plantas.”'], use: [[x, y + 1, 'ny'], [x + 1, y, 'nx']] }), J_);
   poe('guarda', 'Mesa com guarda-sol', 38, 'mel', 'Jardim', (id, x, y) => { const l = [].concat(guardaSol(id, x, y, '#c4362f')), m = l[0]; return { ...m, id }; }, J_);
+
+  Brinquedos.moveis(poe); // the toy shop
 
   // every piece turns: four ways, two for rugs and pictures, one for what looks the same from every side
   const IGUAIS = /^(lateral|mesaJ|urso|abajur|planta|plantona|chuveiro|ventilador|luminaria|arv\d|arbusto|poste|fogueira|fonte|gnomo|guarda)$/, DOIS = /^(tap\d|pedras)$/;

@@ -32,6 +32,7 @@ const Comidas = (() => {
     flor: r => { r(3, 0, 7, 7, K); r(4, 1, 5, 5, '#d9478a'); r(6, 3, 1, 1, '#fff1c4'); r(6, 6, 1, 7, '#4f8446'); r(7, 8, 2, 2, '#6da159'); },
     prancha: r => { r(4, 0, 5, 13, K); r(5, 1, 3, 11, '#8fd3e0'); r(6, 1, 1, 11, '#e2583a'); }
   };
+  Object.assign(A, Brinquedos.ICONES); // the toys to carry
   const TIPOS = Object.keys(A), pinta = (g, t, x, y) => A[t]?.((a, b, w, h, c) => { g.fillStyle = c; g.fillRect(x + a, y + b, w, h); });
   const icone = t => { const c = document.createElement('canvas'); c.width = c.height = 13; pinta(c.getContext('2d'), t, 0, 0); return c; };
   return { TIPOS, pinta, icone };

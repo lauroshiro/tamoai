@@ -119,7 +119,7 @@
   const same = (a, b) => !!a && a.x === b.x && a.y === b.y, taken = s => npcs.some(p => same(p.seat, s)) || [...folk.values()].some(p => !p.mine && (same(p.seat, s) || same(p.sitting, s))), crowded = (x, y) => [...folk.values()].some(p => !p.mine && p.goal && p.goal[0] === x && p.goal[1] === y);
   const swings = Casa.ITEMS.filter(i => i.swing), swingOf = s => { for (const i of swings) { const k = i.seats.indexOf(s); if (k >= 0) return [i, k]; } return null; };
   const THRONES = new Set(Casa.ITEMS.filter(i => i.label === 'Vaso').flatMap(i => i.seats));
-  const VERSAO = '3.1.8'; // goes up with every update of the game
+  const VERSAO = '3.1.9'; // goes up with every update of the game
   let mark = null, climbing = false, cover = false;
   // A new order in mid step finishes the step first, so nobody slides back to the last tile
   const heading = p => p.route.length && !p.seat ? [Math.sign(p.route[0][0] - p.x), Math.sign(p.route[0][1] - p.y)] : [0, 0];
@@ -515,7 +515,7 @@
   addEventListener('keyup', e => { const k = named(e); if (held.delete(k)) liftedAt = performance.now(); if (k === 'j') thumb(false); if (k === 'i') mao.solta(); }); addEventListener('blur', () => { mao.solta(); held.clear(); tapUntil = 0; thumb(false); });
   // keyboard focus goes back to the scene after a click on the header, so Enter does not press the button again
   $('botoes').addEventListener('click', e => { if (e.detail && !dlg.open && !e.target.closest('#som')) $('palco').focus({ preventScroll: true }); });
-  function touchNear() { const near = [...npcItems, dogItem, ...Casa.ITEMS.filter(i => i.verb)].map(it => ({ it, d: it === dogItem ? gap2(dog, me) : it.who ? gap2(it.who, me) : Math.min(...(it.via ? it.via.map(v => byId[v].seats[0]) : it.seats || it.use.map(u => ({ x: u[0], y: u[1] }))).map(q => Math.hypot(q.x - me.x, q.y - me.y))) })).filter(o => o.d < 5).sort((a, b) => a.d - b.d)[0]; if (near) { wake(); const [a, b] = Casa.toScreen((near.it.who || near.it).x + .5 || me.x + .5, (near.it.who || near.it).y + .5 || me.y + .5, 20); use(near.it, null, (a - cam.x) * zoom, (b - cam.y) * zoom, true); } }
+  function touchNear() { const near = [...npcItems, dogItem, ...Casa.ITEMS.filter(i => i.verb && (i.via || i.seats || i.use))].map(it => ({ it, d: it === dogItem ? gap2(dog, me) : it.who ? gap2(it.who, me) : Math.min(...(it.via ? it.via.map(v => byId[v].seats[0]) : it.seats || it.use.map(u => ({ x: u[0], y: u[1] }))).map(q => Math.hypot(q.x - me.x, q.y - me.y))) })).filter(o => o.d < 5).sort((a, b) => a.d - b.d)[0]; if (near) { wake(); const [a, b] = Casa.toScreen((near.it.who || near.it).x + .5 || me.x + .5, (near.it.who || near.it).y + .5 || me.y + .5, 20); use(near.it, null, (a - cam.x) * zoom, (b - cam.y) * zoom, true); } }
   // on ice the keys push instead of walking: speed builds up slowly, stays when they are let go and bounces off the boards
   let ice = [0, 0]; const icy = p => !!Casa.PLACES[isle(p)]?.gelo?.(p.x - isle(p) * UP + .5, p.y + .5);
   function glide(v, left) {
@@ -690,11 +690,11 @@
   const SNACKS = [['Pipoca salgada', '#f6d98a', 'Quentinha e crocante!'], ['Pipoca doce', '#f08bb4', 'Doce e cor-de-rosa!'], ['Água de coco', '#eef6e0', 'Geladinha. Saúde!']];
   // whatever is in the hand waits for the I key (mao.js) and goes away by itself after a few minutes
   function hold(c, ms = 25000, conta) { me.cup = c || null; mao.pega(me, me.cup, conta); share(); clearTimeout(cupT); if (c) cupT = setTimeout(() => hold(null), Mao.COISAS[c] ? 4e5 : ms); }
-  const mao = Mao.criar({ me, calmo: calm, diz: (t, ms) => say(t, ms), bip: (...a) => J.bip(...a), soma: k => dados.soma(k), comeu: k => ['abriu', 'flores'].includes(k) ? dados.soma(k) : dados.comeu(k), anuncia: t => J.anuncia(t), lembra: (k, d) => store.get(k, d), guarda: (k, v) => store.set(k, v), toque: () => TOUCH && mostra.gestos, larga: () => hold(null), ilha: x => Casa.isle(Math.round(x)),
+  const mao = Mao.criar({ me, calmo: calm, diz: (t, ms) => say(t, ms), bip: (...a) => J.bip(...a), soma: k => dados.soma(k), comeu: k => ['abriu', 'flores'].includes(k) ? dados.soma(k) : dados.comeu(k), anuncia: t => J.anuncia(t), lembra: (k, d) => store.get(k, d), guarda: (k, v) => store.set(k, v), toque: () => TOUCH && mostra.gestos, larga: () => hold(null), vazia: () => { if (!Brinquedos.meus().length) return false; Brinquedos.painel(); return true; }, ilha: x => Casa.isle(Math.round(x)),
     age: (p, ms) => { if (ms) { p.act = 'usa'; p.actT = performance.now() + ms; p.mate = null; } else if (p.act === 'usa') p.actT = 0; }, envia: (k, v) => send('usa', v === undefined ? k : k + ',' + v), lugar: () => !!lugar()?.usaMao?.(J), lani: t => { const l = Casa.beside(...tileOf())[0] || tileOf(); sendDog(...l, 'happy', 8000); say(t, 4000); },
     // a bin nearby is always worth a try; otherwise the floor ahead, as far as the arm goes
     alvo: tras => { const [x, y] = tileOf(), n = isle(me), l = Casa.ITEMS.filter(i => i.label === 'Lixeira' && isle(i) === n && Math.hypot(i.x - x, i.y - y) < 7).sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y))[0]; if (l) return { x: l.x, y: l.y, cesta: true }; const [a, b] = AHEAD[me.dir] || [1, 1], s = tras ? -1 : 1, r = [x, y]; const cabe = (u, v) => Casa.free(u, v) && !Casa.isSoft(u, v) && !(n < 1 && u > 24 && u < 32 && v > 11 && v < 17); for (let i = 0; i < 3 && Casa.can(...r, a * s, b * s) && cabe(r[0] + a * s, r[1] + b * s); i++) { r[0] += a * s; r[1] += b * s; } return { x: r[0], y: r[1] }; },
-    botao: () => { const b = $('gmao'), c = me.mao && Mao.desenho(me.mao.c, me.mao.q), g = b.firstChild.getContext('2d'); b.hidden = !c; g.clearRect(0, 0, 13, 13); if (c) g.drawImage(c, 0, 0); b.setAttribute('aria-label', c ? mao.dica() : 'Usar o item da mão'); } });
+    botao: () => { const b = $('gmao'), c = me.mao && Mao.desenho(me.mao.c, me.mao.q), q = !c && Brinquedos.meus()[0], g = b.firstChild.getContext('2d'); b.hidden = !c && !q; g.clearRect(0, 0, 13, 13); if (c) g.drawImage(c, 0, 0); else if (q) { g.globalAlpha = .55; g.drawImage(Comidas.icone(q), 0, 0); g.globalAlpha = 1; } b.setAttribute('aria-label', c ? mao.dica() : q ? 'Pegar um brinquedo' : 'Usar o item da mão'); } });
   // Board tables: the two stools are the two sides. The match itself lives in damas.js or xadrez.js and travels in presence.j
   function mesaDeJogo(nome, verbo, bancos, cria) {
     const STOOLS = bancos.map(id => byId[id].seats[0]); let rivalId = null, rivalSaw, leftBoard = false, sentado = false;
@@ -1118,11 +1118,12 @@
     tela: (x, y, z = 0) => { const [a, b] = Casa.toScreen(x + base() * UP, y, z); return [Math.round(a - cam.x), Math.round(b - cam.y)]; }, get vista() { return view; }, lani: { get x() { return dog.x - isle(me) * UP; }, get y() { return dog.y; }, get aqui() { return isle(dog) === isle(me); }, vem: heel, manda: (x, y, m = '', ms = 5000) => sendDog(x + isle(me) * UP, y, m, ms), opcoes: dogOptions, get roupa() { return dog.roupa; }, vestir: o => Nuvem.gravar('lani', o) }, nuvem: Nuvem,
     troca: was => { J.fechaQuadro(); mineNow = null; shared = ''; const now = lugar(); if (was !== now) { was?.saiu?.(J); now?.chegou?.(J); } },
     opcoes(it, p) {
-      if (isle(it) < 4 || it.portal) return null; const at = it.seats && it.sentado ? f => () => sit(nearest([...it.seats].sort((a, b) => taken(a) - taken(b)).filter((s, i) => !i || !taken(s)), p || me), f) : it.semAndar ? f => f : near(it), l = [];
+      if (isle(it) < 4 && !(it.movel && it.movel[0] !== '@' && it.acoes) || it.portal) return null; const at = it.seats && it.sentado ? f => () => sit(nearest([...it.seats].sort((a, b) => taken(a) - taken(b)).filter((s, i) => !i || !taken(s)), p || me), f) : it.semAndar ? f => f : near(it), l = [];
       if (it.loja) l.push(...J.loja(it.loja, at)); if (it.acoes) l.push(...it.acoes(J, it).map(([n, f, v]) => [n, at(f), ...(v === undefined ? [] : [v])])); if (!l.length) return null;
       if (it.seats) l.push(['Sentar', () => sit(nearest([...it.seats].sort((a, b) => taken(a) - taken(b)).filter((s, i) => !i || !taken(s)), p || me))]); return l;
     }
   };
+  Brinquedos.liga(J); mao.botao?.();
   Moradia.liga(J, { renova, mapa: () => { planOf = 'mundo'; panel('plan'); }, vai: (x, y, d = 'ne') => teleporta(x, y, d, 'Lar, doce lar!'), sai: (x, y) => leaveBy(() => appear(x, y, 's', () => say('Esta casa foi desmontada.'))) });
   missoes = Missoes.criar({ lembra: (k, d) => store.get(k, d), guarda: (k, v) => store.set(k, v), ganha: (n, t) => J.ganha(n, t), diz: t => say(t, 6000), toca: (f, d, em) => J.bip(f, d, 'triangle', .06, em), fala: (p, t) => { talkTo(p, t, 8000); say(p.name + ': ' + t, 8000); marcas(); }, calmo: calm }); const marcas = () => npcs.forEach(p => { const s = missoes.sinal(p.npc.id); if (s) p.nm.dataset.sinal = s; else delete p.nm.dataset.sinal; }); marcas(); setInterval(marcas, 1000);
   purseLine(); $('quadro').addEventListener('pointerdown', () => { if (me.afk) afk(false); }); $('qfechar').onclick = () => J.fechaQuadro();

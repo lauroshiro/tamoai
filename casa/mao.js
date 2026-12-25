@@ -16,7 +16,8 @@ const Mao = (() => {
     paodequeijo: M('pão de queijo', 'paodequeijo', '#f2cf7a', { n: 3, gole: ['Puxou queijo!', 'Uai, que trem bão!'] }), pao: M('pão', 'pao', '#d9913f', { n: 4, gole: ['Croc! Que casquinha.', 'Nhac!'] }), bolo: M('bolo', 'bolo', '#f7dc96', { gole: ['Só mais um pedacinho.', 'Guardei a cereja para o fim.'] }), biscoito: M('biscoito', 'biscoito', '#c98a3c', { n: 3, gole: ['Crec!', 'Comi a perninha primeiro.'] }), maca: M('maçã do amor', 'maca', '#c4362f', { n: 5, resto: 'miolo', gole: ['Croc! Grudou no dente.', 'Que caramelo!'] }), marshmallow: M('marshmallow', 'marshmallow', '#fffaf0', { n: 2, resto: 'palito', gole: ['Esticou até aqui!', 'Quente, quente, quente!'] }),
     pipoca: M('pipoca', 'pipoca', '#fff1c4', { modo: 'pega', n: 10, resto: 'papel', gole: ['Pof!', 'Só mais uma…', 'Peguei uma com manteiga!'], vira: 'Chuva de pipoca!', chuva: 1 }), '#f6d98a': M('pipoca', 'pipoca', '#f6d98a', { modo: 'pega', n: 10, resto: 'papel', gole: ['Pof!', 'Só mais uma…'], vira: 'Chuva de pipoca!', chuva: 1 }), '#f08bb4': M('pipoca doce', 'pipoca', '#f08bb4', { modo: 'pega', n: 10, resto: 'papel', gole: ['Docinha!', 'Pof!'], vira: 'Chuva de pipoca doce!', chuva: 1 }),
     presente: { nome: 'presente', conta: 'abriu', modo: 'outro', verbo: 'chacoalhar', tudo: 'abrir', n: 1e9, resto: 'papel', tinta: '#f2b13c', gole: ['Chac, chac… o que será?', 'Faz barulhinho!', 'É leve. Meias?'], vira: '' }, flor: { nome: 'flor', conta: 'flores', modo: 'outro', verbo: 'cheirar', tudo: 'brincar de bem me quer', n: 1e9, resto: 'cabo', tinta: '#d9478a', gole: ['Que perfume!', 'Atchim!', 'Cheirinho de jardim.'], vira: 'Bem me quer, mal me quer…' },
-    racao: { nome: 'ração', conta: 'petiscos', modo: 'lani', verbo: 'dar para a Lani', n: 1 }, prancha: { nome: 'prancha', modo: 'outro', verbo: 'fazer pose', tudo: 'surfar no seco', n: 1e9, eterna: 1, gole: ['Aloha!', 'Cadê a onda?'], vira: 'Uhuuu! Tubo perfeito!' }
+    racao: { nome: 'ração', conta: 'petiscos', modo: 'lani', verbo: 'dar para a Lani', n: 1 }, prancha: { nome: 'prancha', modo: 'outro', verbo: 'fazer pose', tudo: 'surfar no seco', n: 1e9, eterna: 1, gole: ['Aloha!', 'Cadê a onda?'], vira: 'Uhuuu! Tubo perfeito!' },
+    ...Brinquedos.COISAS // anima draws the toy while somebody plays; toca is its sound; dura, the time of one touch
   };
   const SURPRESAS = ['Era um par de meias!', 'Ganhei um ursinho!', 'Uma caneca com a cara da Lani!', 'Outra caixa menor… com outra caixa menor…', 'Um pião! Que relíquia.', 'Um cachecol de cinco metros. Foi a Dona Lurdes!'];
   /* o jeito de cada idade: ms de um gole, tudo = segundos para acabar segurando, sinal da mão, tremida, pulinho, altura do arremesso, frases */
@@ -66,7 +67,7 @@ const Mao = (() => {
     function pega(p, c, conta) { p.mao = c ? { c, q: 1, conta: conta || COISAS[c]?.conta } : null; if (p !== me) return; desde = 0; virando = false; A.botao(); if (c && COISAS[c] && !usou) { clearTimeout(tT); tT = setTimeout(() => { if (me.mao?.c === c) A.diz(dica(), 6000); }, 2800); } }
     function dica() { const o = COISAS[me.mao?.c]; if (!o) return ''; const t = A.toque() ? 'Toque no botão do item' : 'Aperte I'; if (me.mao.q <= 0) return `${t} para jogar fora.`; return o.modo === 'lani' ? `${t} para ${verbo(o)}.` : `${t} para ${verbo(o)}. Segure para ${o.tudo || 'acabar de uma vez'}.`; }
     const usa = (p, k, ms) => { p.mao && (p.mao.usa = { k, t0: agora(), ms }); A.age(p, ms); };
-    const som = o => { if (o.modo === 'bebe') { A.bip(230, .07, 'sine', .07); A.bip(170, .08, 'sine', .07, .12); } else if (o.modo === 'lambe') A.bip(520, .09, 'sine', .05); else if (o.modo === 'outro') A.bip(400, .06, 'triangle', .05); else { A.bip(140, .04, 'square', .04); A.bip(110, .05, 'square', .04, .09); } };
+    const som = o => { if (o.toca) o.toca(A.bip); else if (o.modo === 'bebe') { A.bip(230, .07, 'sine', .07); A.bip(170, .08, 'sine', .07, .12); } else if (o.modo === 'lambe') A.bip(520, .09, 'sine', .05); else if (o.modo === 'outro') A.bip(400, .06, 'triangle', .05); else { A.bip(140, .04, 'square', .04); A.bip(110, .05, 'square', .04, .09); } };
     const contaToque = o => A.soma(o.modo === 'bebe' ? 'goles' : o.modo === 'lambe' ? 'lambidas' : o.modo === 'outro' ? 'brincou' : 'mordidas');
 
     function acaba(o, deUma) {
@@ -84,26 +85,26 @@ const Mao = (() => {
     function voa(l) { lixos.push({ ...l, t0: agora() }); if (lixos.length > 40) lixos.shift(); }
     function golinho(o) {
       const m = me.mao, I = idade(me); if (m.usa && agora() < m.usa.t0 + m.usa.ms * .7) return; contaToque(o); som(o); if (o.modo !== 'outro') m.q = Math.max(0, Math.round((m.q - 1 / o.n) * 100) / 100); if (m.q < .03) return acaba(o, false);
-      usa(me, 'gole', I.ms); A.envia('gole'); if (Math.random() < .5) A.diz(pick(o.modo === 'outro' || o.gole && Math.random() < .6 ? o.gole : I.bebe), 2200); A.botao();
+      usa(me, 'gole', o.dura || I.ms); A.envia('gole'); if (Math.random() < .5) A.diz(pick(o.modo === 'outro' || o.gole && Math.random() < .6 ? o.gole : I.bebe), 2200); A.botao();
     }
     const segundos = o => idade(me).tudo * (o.modo === 'outro' ? .8 : 1);
     const api = {
       COISAS, pega, dica, desenho, usa,
       aperta() {
-        if (desde) return; if (A.lugar()) return; const m = me.mao, o = COISAS[m?.c]; if (!o) return A.diz('Sua mão está vazia. Pegue algo na geladeira ou em uma das lojas!'); if (m.usa && ['fim', 'gela', 'arremessa'].includes(m.usa.k) && agora() < m.usa.t0 + m.usa.ms) return;
+        if (desde) return; if (A.lugar()) return; const m = me.mao, o = COISAS[m?.c]; if (!o) return A.vazia?.() || A.diz('Sua mão está vazia. Pegue algo na geladeira ou em uma das lojas!'); if (m.usa && ['fim', 'gela', 'arremessa'].includes(m.usa.k) && agora() < m.usa.t0 + m.usa.ms) return;
         usou = Math.min(9, usou + 1); A.guarda('lugar.usouI', usou); if (o.modo === 'lani') { A.lani(m.c === 'racao' ? 'A Lani comeu tudinho!' : 'Croc! A Lani adorou.'); A.soma('petiscos'); m.usa = null; return A.larga(); } if (m.q <= 0) return fora(); desde = agora();
       },
       solta() { if (!desde) return; desde = 0; const o = COISAS[me.mao?.c]; if (virando) { virando = false; if (me.mao && me.mao.q > 0) { me.mao.usa = null; A.age(me, 0); A.envia('para'); if (o?.modo !== 'outro') A.diz('Ufa… guardei um pouquinho.', 2000); } return; } if (o && me.mao.q > 0) golinho(o); },
       passo(dt) {
         for (let i = lixos.length; i--;) if (agora() - lixos[i].t0 > (lixos[i].cesta ? VOO : FICA)) lixos.splice(i, 1);
         if (!desde) return; const m = me.mao, o = COISAS[m?.c]; if (!o || m.q <= 0) { desde = 0; virando = false; return; } if (agora() - desde < 300) return;
-        if (!virando) { virando = true; usa(me, 'vira', 1e5); A.envia('vira'); if (o.vira && o.modo === 'outro') A.diz(o.vira, 2500); }
+        if (!virando) { virando = true; usa(me, 'vira', 1e5); A.envia('vira'); if (o.vira && o.modo === 'outro') A.diz(o.vira, 2500); if (o.toca) { o.toca(A.bip); contaToque(o); } }
         const antes = Math.floor(m.q * 8); if (o.eterna) return; m.q -= dt / segundos(o); if (Math.floor(m.q * 8) !== antes) { som(o); if (o.modo !== 'outro') contaToque(o); A.botao(); } if (m.q <= 0) acaba(o, true);
       },
       // the others: what they do and how much is left
       nivel(p, c, v) { if (!c) { p.mao = null; return; } if (p.mao?.c !== c) p.mao = { c, q: 1 }; if (Number.isFinite(v) && !(p.mao.usa?.k === 'vira' && agora() < p.mao.usa.t0 + 6000)) p.mao.q = Math.max(0, Math.min(1, v / 20)); },
       ouve(p, k) {
-        const I = idade(p); if (typeof k !== 'string') return; if (k === 'gole') usa(p, 'gole', I.ms); else if (k === 'vira') usa(p, 'vira', 9000); else if (k === 'para') { if (p.mao) p.mao.usa = null; A.age(p, 0); } else if (k === 'fim') { if (p.mao) p.mao.q = 0; usa(p, 'fim', 700); }
+        const I = idade(p); if (typeof k !== 'string') return; if (k === 'gole') usa(p, 'gole', COISAS[p.mao?.c]?.dura || I.ms); else if (k === 'vira') usa(p, 'vira', 9000); else if (k === 'para') { if (p.mao) p.mao.usa = null; A.age(p, 0); } else if (k === 'fim') { if (p.mao) p.mao.q = 0; usa(p, 'fim', 700); }
         else { const m = /^joga,(\d),(-?\d{1,6}),(\d{1,2})$/.exec(k), r = m && Object.keys(RESTO)[+m[1]]; if (!r || Math.hypot(+m[2] - p.x, +m[3] - p.y) > 9) return; if (lixos.filter(l => l.quem === p.id).length > 5) return; voa({ r, de: [p.x, p.y], x: +m[2], y: +m[3], alto: I.alto, quem: p.id }); A.age(p, 500); p.mao = null; }
       },
       // how the body moves while using it: changes to the options of Avatar.draw
@@ -121,6 +122,7 @@ const Mao = (() => {
         const E = d.includes('w'), t = u ? agora() - u.t0 : 0, vira = u?.k === 'vira' && como; let x, y, gira = 0;
         if (como?.boca || como && c === 'flor' && como.gesture === 'bebe') { const h = ondeBoca(p, d, como.gesture, senta ? 'sit' : 'stand'); x = X + h.x + (d === 's' ? como.gesture === 'vira' ? 3 : 1 : (o?.modo === 'bebe' ? 4 : 2) * (E ? -1 : 1)); y = Y + h.y + (o?.modo !== 'bebe' ? 0 : d === 's' ? 2 : bebe || vira ? 0 : -3); if (o?.modo === 'bebe') gira = vira || bebe ? 1 : .5; }
         else { x = X + ({ se: 8, sw: -8, s: 8, e: 7, w: -8 }[d]) + (bebe ? E ? 2 : -2 : 0); y = Y - (senta ? 13 : bebe ? 9 : 14); if (como && c === 'presente' && u.k !== 'fim') { x = X + (E ? -5 : 5); y -= 4 + (Math.floor(t / 60) % 2); } }
+        if (como && o?.anima && (u.k === 'gole' || u.k === 'vira')) { const s = E ? -1 : 1, q = calmo ? u.ms > 5000 ? 600 : u.ms * .3 : t; return o.anima((a, b, w, h, k) => { g.fillStyle = k; g.fillRect(a, b, w, h); }, { x, y, X, Y, s, t: q, f: Math.min(1, q / u.ms), forte: u.k === 'vira', icone: (a, b, giro = 0, vira = 1, leve) => { g.save(); g.translate(Math.round(a), Math.round(b)); g.scale(s * vira, 1); if (giro) g.rotate(leve ? Math.floor(giro) * Math.PI / 2 : giro); g.drawImage(c13, -6, -6); g.restore(); } }); }
         x = Math.round(x + (como?.x || 0)); y = Math.round(y + (como?.y || 0)); g.save(); g.translate(x, y); if (E) g.scale(-1, 1); if (gira === 1) g.rotate(-Math.PI / 2); g.drawImage(c13, -6, gira === .5 ? -4 : -6); g.restore();
         if (como && u) respinga(g, p, o, u, t, X + (como.x || 0), x, y, E);
       },
