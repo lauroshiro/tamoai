@@ -119,7 +119,7 @@
   const same = (a, b) => !!a && a.x === b.x && a.y === b.y, taken = s => npcs.some(p => same(p.seat, s)) || [...folk.values()].some(p => !p.mine && (same(p.seat, s) || same(p.sitting, s))), crowded = (x, y) => [...folk.values()].some(p => !p.mine && p.goal && p.goal[0] === x && p.goal[1] === y);
   const swings = Casa.ITEMS.filter(i => i.swing), swingOf = s => { for (const i of swings) { const k = i.seats.indexOf(s); if (k >= 0) return [i, k]; } return null; };
   const THRONES = new Set(Casa.ITEMS.filter(i => i.label === 'Vaso').flatMap(i => i.seats));
-  const VERSAO = '3.1.9'; // goes up with every update of the game
+  const VERSAO = '3.1.10'; // goes up with every update of the game
   let mark = null, climbing = false, cover = false;
   // A new order in mid step finishes the step first, so nobody slides back to the last tile
   const heading = p => p.route.length && !p.seat ? [Math.sign(p.route[0][0] - p.x), Math.sign(p.route[0][1] - p.y)] : [0, 0];
@@ -165,7 +165,7 @@
     if (it.sleep) { const open = l => { const f = l.filter(s => !taken(s)); return f.length ? f : l; }; return [['Deitar', () => sit(nearest(open(it.lie), p || me), () => say('Zzz…', 5000))], ['Sentar na cama', () => sit(nearest(open(it.seats), p || me))]]; }
     if (it.seats && it.board) return [[mesaDe(it).verbo, () => mesaDe(it).joga(it.seats[0])], ['Sentar', () => sit(it.seats[0])]];
     if (it.seats) return [['Sentar', () => sit(nearest(it.seats.filter(s => !taken(s)).concat(it.seats).slice(0, it.seats.filter(s => !taken(s)).length || 1), p || me))]];
-    if (it.via) return [['Bloco de notas', () => sit(nearest(it.via.map(v => byId[v].seats[0]).sort((a, b) => taken(a) - taken(b)).filter((s, i) => !i || !taken(s)), p || me), () => panel('notes'))]];
+    if (it.via) return [['Bloco de notas', () => sit(nearest(it.via.map(v => byId[v].seats[0]).sort((a, b) => taken(a) - taken(b)).filter((s, i) => !i || !taken(s)), p || me), () => panel('notes'))], ['Trabalhar', () => sit(nearest(it.via.map(v => byId[v].seats[0]).sort((a, b) => taken(a) - taken(b)).filter((s, i) => !i || !taken(s)), p || me), () => Carreira.painel())]];
     const at = f => () => go((it.use || []).filter(u => Casa.free(u[0], u[1])), () => { const t = tileOf(), u = it.use.find(q => q[0] === t[0] && q[1] === t[1]); if (u) me.dir = Casa.FACE[u[2]]; share(); f(); });
     if (it.id === 'escada' || it.id === 'descida') return [[it.verb, () => climb()]]; if (it.portal) return [[it.verb, () => cross(it)]];
     const extra = places(it, f => at(f)); if (extra) return extra;
@@ -177,6 +177,7 @@
     if (it.id === 'tv') return [['Futebol', 'futebol', 'Começou o jogo!'], ['Desenho', 'desenho', 'Esse episódio é ótimo.'], ['Pititico', 'pititico', pick(['É hora do Pititico!', 'Canta comigo, Pititico!'])], ['Praia', 'praia', 'Que vontade de viajar.']].map(([n, v, t]) => [n, at(() => { set('tv', v); say(t); }), on.tv === v]).concat([['Desligar', at(() => { set('tv', false); say('TV desligada.'); }), !on.tv]]);
     if (it.id === 'vitrola') return DISCS.map(d => [d.nome, at(() => playDisc(d.id)), on.vitrola === d.id]).concat([['Aleatória', at(() => playDisc(''))], ['Desligar', at(() => playDisc(null)), !on.vitrola]]);
     const two = [0, 1].map(i => [it.verb[i], at(() => { set(it.like || it.id, !i); say(it.say[i]); }), i ? !on[it.like || it.id] : !!on[it.like || it.id]]);
+    if (it.movel === 'mesaE') return [['Trabalhar', at(() => Carreira.painel())], ...two];
     if (it.id === 'fogo') return on.fogo ? [['Assar marshmallow', at(() => { hold('marshmallow'); say(pick(['Dourado por fora, derretido por dentro!', 'Passou um tiquinho, mas está gostoso.', 'Hmm, no ponto!'])); })], two[1]] : [two[0]];
     return (it.like || it.id) === 'carro' ? [['Ir para a pracinha', at(() => travel(2 * UP + 24, 11, 'e', 'Chegamos na pracinha!'))], ['Ir para a biblioteca', at(() => travel(3 * UP + 14, 15, 'ne', 'Chegamos na biblioteca!'))], ...two] : two;
   }
@@ -333,7 +334,7 @@
   let missoes = { opcoes: () => [], lani: () => [], coisas: () => [], passo() {}, sinal: () => '' }, news = null, match = null, myAct = ['', '', 0], live = null, state = 'wait', msgs = [], msgId = 0, dest = null;
   function share(to) {
     if (to) dest = [Math.round(to[0]), Math.round(to[1])]; if (!live) return; if (fase()) return naEntrada(); const [x, y] = dest || tileOf(), e = { ...disc.estado };
-    live.presence({ lb: 0, n: me.name, l: { ...me.look, name: '' }, x, y, d: DIRS.indexOf(me.dir), s: me.seat ? me.seat.lie ? 2 : 1 : 0, c: CUPS.indexOf(me.cup), mq: me.mao ? Math.ceil(me.mao.q * 20) : undefined, m: msgs, z: me.pose || undefined, u: J.vivo(), o: Object.fromEntries(Object.entries(world).filter(([q]) => q === 'lani' || !HOME[q] || HOME[q] === isle(me))), k: e, w: talkLog.podeGravar ? 1 : 0, af: me.afk ? 1 : undefined, zp: me.zap ? 1 : undefined, v: voz.ligado ? 1 : 0, a: myAct, j: match, ...namoro.campos }).catch(() => {});
+    live.presence({ lb: 0, n: me.name, l: { ...me.look, name: '' }, x, y, d: DIRS.indexOf(me.dir), s: me.seat ? me.seat.lie ? 2 : 1 : 0, c: CUPS.indexOf(me.cup), mq: me.mao ? Math.ceil(me.mao.q * 20) : undefined, m: msgs, z: me.pose || undefined, u: J.vivo(), o: Object.fromEntries(Object.entries(world).filter(([q]) => q === 'lani' || !HOME[q] || HOME[q] === isle(me))), k: e, w: talkLog.podeGravar ? 1 : 0, af: me.afk ? 1 : undefined, zp: me.zap ? 1 : undefined, tr: Carreira.cracha, v: voz.ligado ? 1 : 0, a: myAct, j: match, ...namoro.campos }).catch(() => {});
   }
   function hearWorld(q) {
     let changed = false; const o = q.o && typeof q.o === 'object' ? q.o : {};
@@ -431,8 +432,8 @@
   const eRua = n => !!Casa.PLACES[n]?.rua, whereIs = p => { const n = isle(p); if (n > 3 && !eRua(n)) return Lugares.por[n]?.nome || 'Rua'; const z = Casa.ZONES[Casa.zone(...tileOf(p))]; return (n < 2 ? 'Casa, ' : '') + (z ? n < 2 ? z[0].toLowerCase().replace('da criança', 'Família 3').replace('fam2 e fam1', 'Principal') : z[0] : 'rua'); };
   let listed = '';
   function peopleList(force = true) {
-    const l = [...folk.values()].sort((a, b) => b.mine - a.mine), k = l.map(p => p.id + p.name + whereIs(p) + p.last?.v + p.mudo + !!p.afk).join('|') + [...entrada.values()].map(p => p.name + p.fase + JSON.stringify(p.look)).join('|'); if (!force && k === listed) return; listed = k; const ul = document.createElement('ul'), note = document.createElement('p');
-    l.forEach(p => { const li = document.createElement('li'), c = document.createElement('canvas'), d = document.createElement('div'), b = document.createElement('b'), s = document.createElement('span'); c.width = c.height = 44; Avatar.draw(c.getContext('2d'), p.look, { x: 22, y: 45, dir: 's', pose: 'stand' }); b.textContent = (p.name || 'Sem apelido') + (p.mine ? ' (você)' : ''); s.textContent = whereIs(p) + (p.afk ? ', dormindo (AFK)' : '') + ((p.mine ? voz.ligado : p.last?.v === 1) ? ', microfone ligado' : '') + (p.mudo ? ', silenciado por você' : ''); d.append(b, s); li.append(c, d);
+    const l = [...folk.values()].sort((a, b) => b.mine - a.mine), k = l.map(p => p.id + p.name + whereIs(p) + p.last?.v + p.last?.tr + p.mudo + !!p.afk).join('|') + [...entrada.values()].map(p => p.name + p.fase + JSON.stringify(p.look)).join('|'); if (!force && k === listed) return; listed = k; const ul = document.createElement('ul'), note = document.createElement('p');
+    l.forEach(p => { const li = document.createElement('li'), c = document.createElement('canvas'), d = document.createElement('div'), b = document.createElement('b'), s = document.createElement('span'); c.width = c.height = 44; Avatar.draw(c.getContext('2d'), p.look, { x: 22, y: 45, dir: 's', pose: 'stand' }); b.textContent = (p.name || 'Sem apelido') + (p.mine ? ' (você)' : ''); s.textContent = (q => q ? q + ', ' : '')(Carreira.deQuem(p.last?.tr, p.look)) + whereIs(p) + (p.afk ? ', dormindo (AFK)' : '') + ((p.mine ? voz.ligado : p.last?.v === 1) ? ', microfone ligado' : '') + (p.mudo ? ', silenciado por você' : ''); d.append(b, s); li.append(c, d);
       if (!p.mine) { const go2 = document.createElement('button'); go2.type = 'button'; go2.textContent = 'Ir até lá'; go2.onclick = () => { dlg.close(); goTo(p); }; const mute = document.createElement('button'); mute.type = 'button'; mute.textContent = p.mudo ? 'Ouvir de novo' : 'Silenciar'; mute.setAttribute('aria-pressed', !!p.mudo); mute.onclick = () => { p.mudo = !p.mudo; p.el.classList.toggle('mudo', p.mudo); if (p.mudo) p.st.querySelectorAll('.balao').forEach(b => b.remove()); peopleList(); }; li.append(go2, mute); } ul.append(li); });
     const vem = document.createElement('ul'), tit = document.createElement('h3'); tit.textContent = 'Na entrada'; tit.hidden = vem.hidden = !entrada.size;
     entrada.forEach(p => { const li = document.createElement('li'), c = document.createElement('canvas'), d = document.createElement('div'), b = document.createElement('b'), s = document.createElement('span'); c.width = c.height = 44; Avatar.draw(c.getContext('2d'), p.look, { x: 22, y: 45, dir: 's', pose: 'stand' }); b.textContent = p.name || 'Alguém sem apelido ainda'; s.textContent = NA_ENTRADA[p.fase]; d.append(b, s); li.append(c, d); vem.append(li); });
@@ -509,7 +510,7 @@
       e.preventDefault(); if (e.repeat || held.has(k) || menu.contains(at)) return; if (!held.size) tapUntil = performance.now() + 110; held.add(k); want = pressed(); liftedAt = 0;
       if (me.seat) return stand(); mark = null; me.done = null; if (!me.fast) me.route = [];
     } else if (k === 'Backspace' || (k === ' ' && (at === $('palco') || at === document.body))) { e.preventDefault(); if (!e.repeat) dash(); }
-    else if (k === 'j') { if (!e.repeat) thumb(true); } else if (k === 'b') { if (!e.repeat) cuddle(); } else if (k === 'f') { if (!e.repeat) salute(); } else if (k === 'p') { if (!e.repeat) punch(); } else if (k === 'i') { if (!e.repeat) mao.aperta(); } else if (k === 'y' || k === 'n') { if (!e.repeat) nod(k === 'y' ? 'sim' : 'nao'); }
+    else if (k === 'j') { if (!e.repeat) thumb(true); } else if (k === 'b') { if (!e.repeat) cuddle(); } else if (k === 'f') { if (!e.repeat) salute(); } else if (k === 'p') { if (!e.repeat) punch(); } else if (k === 'i') { if (!e.repeat) mao.aperta(); } else if (k === 't') { if (!e.repeat) Carreira.aperta(); } else if (k === 'y' || k === 'n') { if (!e.repeat) nod(k === 'y' ? 'sim' : 'nao'); }
     else if ((k === 'Enter' || k === 'e') && (at === $('palco') || at === document.body)) { e.preventDefault(); if (k === 'Enter') { if (!e.repeat) openChat(true); } else touchNear(); }
   });
   addEventListener('keyup', e => { const k = named(e); if (held.delete(k)) liftedAt = performance.now(); if (k === 'j') thumb(false); if (k === 'i') mao.solta(); }); addEventListener('blur', () => { mao.solta(); held.clear(); tapUntil = 0; thumb(false); });
@@ -681,7 +682,7 @@
   function npcOptions(p) {
     const m = p.npc, near = f => () => { p.stopT = performance.now() + 9000; const [x, y] = tileOf(p); go(m.atende ? m.atende.map(([a, b]) => [a + isle(p) * UP, b]) : p.seat ? Casa.beside(x, y) : [[x, y], ...around(x, y)].slice(1), () => { face(me, Math.round(p.x) - me.x, Math.round(p.y) - me.y); share(); f(); }); };
     const chat = () => { p.talk = true; dados.soma('papos'); Papo.abrir({ guia: m.guia ? Guia : null, modelo: m.modelo, id: m.id, nome: p.name, look: p.look, quem: me.name, lugar: whereIs(p), falas: m.falas, aoFalar: t => talkTo(p, t.length > 150 ? t.slice(0, 147) + '…' : t, 9000), aoFechar: () => { p.talk = false; if (!dlg.open) $('palco').focus({ preventScroll: true }); } }); };
-    return [...missoes.opcoes(m.id).map(([t, f]) => [t, near(() => f(p))]), [m.guia ? 'Perguntar sobre o jogo' : 'Conversar', near(chat)], ...(m.loja ? J.loja(m.loja, near) : []), ...(m.acoes?.(J, p) || []).map(([n, f, v]) => [n, near(f), ...(v === undefined ? [] : [v])]), ...(m.id === 'zeca' ? SNACKS.map(([n, c, t], i) => ['Pedir ' + n.toLowerCase(), near(() => { hold(c); talkTo(p, pick(['Saindo no capricho!', 'Para você é por conta da casa!'])); })]) : []),
+    return [...missoes.opcoes(m.id).map(([t, f]) => [t, near(() => f(p))]), [m.guia ? 'Perguntar sobre o jogo' : 'Conversar', near(chat)], ...(Carreira.ehChefe(m.id) ? [['Trabalhar aqui', near(() => Carreira.painel())]] : []), ...(m.loja ? J.loja(m.loja, near) : []), ...(m.acoes?.(J, p) || []).map(([n, f, v]) => [n, near(f), ...(v === undefined ? [] : [v])]), ...(m.id === 'zeca' ? SNACKS.map(([n, c, t], i) => ['Pedir ' + n.toLowerCase(), near(() => { hold(c); talkTo(p, pick(['Saindo no capricho!', 'Para você é por conta da casa!'])); })]) : []),
       ['Dar joinha', near(() => { act(me, 'joia'); send('joia', ''); act(p, 'joia'); talkTo(p, pick(['Joia!', 'Valeu!', 'Tamo junto!']), 2500); setTimeout(() => { me.actT = p.actT = 0; send('', ''); }, 1800); })]];
   }
 
@@ -1125,7 +1126,14 @@
   };
   Brinquedos.liga(J); mao.botao?.();
   Moradia.liga(J, { renova, mapa: () => { planOf = 'mundo'; panel('plan'); }, vai: (x, y, d = 'ne') => teleporta(x, y, d, 'Lar, doce lar!'), sai: (x, y) => leaveBy(() => appear(x, y, 's', () => say('Esta casa foi desmontada.'))) });
-  missoes = Missoes.criar({ lembra: (k, d) => store.get(k, d), guarda: (k, v) => store.set(k, v), ganha: (n, t) => J.ganha(n, t), diz: t => say(t, 6000), toca: (f, d, em) => J.bip(f, d, 'triangle', .06, em), fala: (p, t) => { talkTo(p, t, 8000); say(p.name + ': ' + t, 8000); marcas(); }, calmo: calm }); const marcas = () => npcs.forEach(p => { const s = missoes.sinal(p.npc.id); if (s) p.nm.dataset.sinal = s; else delete p.nm.dataset.sinal; }); marcas(); setInterval(marcas, 1000);
+  missoes = Missoes.criar({ lembra: (k, d) => store.get(k, d), guarda: (k, v) => store.set(k, v), ganha: (n, t) => J.ganha(n, t + ' E mais 30 de experiência de trabalho.'), diz: t => say(t, 6000), toca: (f, d, em) => J.bip(f, d, 'triangle', .06, em), fala: (p, t) => { talkTo(p, t, 8000); say(p.name + ': ' + t, 8000); marcas(); }, calmo: calm }); const marcas = () => npcs.forEach(p => { const s = missoes.sinal(p.npc.id); if (s) p.nm.dataset.sinal = s; else delete p.nm.dataset.sinal; }); marcas(); setInterval(marcas, 1000);
+  /* ---------- work: carreira.js knows the jobs; here is where the person is and which buttons show ---------- */
+  const mesaPerto = () => { const n = isle(me); return Casa.ITEMS.some(i => (i.id === 'mesaE' || i.movel === 'mesaE') && isle(i) === n && me.x >= i.x - 1.6 && me.x <= i.x + i.w + .6 && me.y >= i.y - 1.6 && me.y <= i.y + i.d + 1.2); }, botaoTrab = () => { $('gtrab').hidden = !Carreira.mostra; };
+  Carreira.liga(J, { eu: me, missoes: () => missoes.feitas()[0], ilha: () => isle(me), mesa: mesaPerto, lugar: () => whereIs(me), casa: () => !!(SITE && window.claude.conta?.lar && !Carreira.le().d), existe: n => n < 4 || !!Lugares.por[n]?.pronto, nomeDe: n => n === 3 ? 'Biblioteca' : Lugares.por[n]?.nome || '', mudou: () => { botaoTrab(); share(); } });
+  { const pode = () => me.name && !climbing && !cover && !dlg.open; $('bcarreira').onclick = () => { if (pode()) Carreira.painel(); }; $('gtrab').onclick = () => { if (pode()) Carreira.aperta(); }; // on the click: the button hides, and an earlier event would let the same tap fall on what is under it
+    setInterval(() => { botaoTrab(); if (pode() && !me.route.length && $('quadro').hidden && menu.hidden) Carreira.chegou(); }, 1000); }
+  // in the game inside Claude, whoever owns it already has a career; on the site the owner of the house accepts it in the panel
+  if (!SITE) (async () => { const u = await window.claude?.use?.('user').catch(() => null); if (u && await u.isOwner().catch(() => false) && !Carreira.le().d) Carreira.assume(); })();
   purseLine(); $('quadro').addEventListener('pointerdown', () => { if (me.afk) afk(false); }); $('qfechar').onclick = () => J.fechaQuadro();
 
   /* ---------- little map: the whole world, same directions as the screen ---------- */
