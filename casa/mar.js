@@ -27,7 +27,8 @@ const Mar = (() => {
   function mede() { const a = (-26 - 56) * 16, b = (174 - 52) * 16; x0 = a; linha = new Float32Array(b - a); pe = new Float32Array(b - a); for (let i = 0; i < b - a; i++) { let y = SUL + 14; for (let k = 0; k < 12; k++) y = SUL + Terras.mar((i + a) / 16 + y); linha[i] = ((i + a) / 16 + 2 * y) * 8; pe[i] = (i + a) / 16 + y; } }
   const ESP = [['#ffffff', []], ['#d9f6f0', []], ['#a5e2dc', []]], CICLO = 5200;
   function ondas(g, X, Y, w, h, t) {
-    if (!linha) mede(); const n = linha.length, L = ESP.map(() => new Path2D()); let viu = false;
+    if (!linha) mede(); const n = linha.length, perto = sx => { const y = linha[max(0, min(n - 1, round(sx - x0)))]; return y > Y - 130 && y < Y + h + 130; }; let viu = false;
+    if (!Array.from({ length: 9 }, (_, i) => X - 80 + (w + 160) * i / 8).some(perto)) return; const L = ESP.map(() => new Path2D()); // no beach in sight
     for (let v = 0; v < 3; v++) { // three breakers, one after the other; each comes in, climbs the sand and thins away
       const e0 = t === null ? [.3, .55, .8][v] : (t / CICLO + v / 3) % 1;
       for (let sx = max(floor(X) - 80, x0); sx < X + w + 80; sx++) {

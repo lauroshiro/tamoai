@@ -154,14 +154,18 @@ const Casa = (() => {
     ...UPPER
   ];
 
-  const iguais = new Map();
+  const iguais = new Map(), folhas = [], TRACO = (255 << 24 | parseInt(INK.slice(5, 7), 16) << 16 | parseInt(INK.slice(3, 5), 16) << 8 | parseInt(INK.slice(1, 3), 16)) >>> 0;
   function sprite(fp, draw, line, ghost, small) {
     const chave = draw.chave && draw.chave + '|' + fp.slice(0, 5) + (line ? 1 : 0), ja = chave && iguais.get(chave); if (ja) return { ...ja, fp, ghost };
-    const W = small ? 80 : 620, H = small ? 200 : 500, ox = small ? 40 : 310, oy = small ? 150 : 230, big = cv(W, H); draw(new Pen(big, ox, oy)); if (line) outline(big, INK);
-    const d = big.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, W, H).data; let a = W, b = H, c = 0, e = 0;
-    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (d[(y * W + x) * 4 + 3]) { if (x < a) a = x; if (y < b) b = y; if (x >= c) c = x + 1; if (y >= e) e = y + 1; }
-    const img = cv(Math.max(1, c - a), Math.max(1, e - b)); img.getContext('2d').drawImage(big, -a, -b);
-    const r = { fp, img, dx: a - ox, dy: b - oy, ghost }; if (chave) iguais.set(chave, r); return r;
+    const W = small ? 80 : 620, H = small ? 200 : 500, ox = small ? 40 : 310, oy = small ? 150 : 230;
+    // one sheet of each size is kept to draw on, in plain memory, because every piece is read back once
+    const k = small ? 1 : 0, big = folhas[k] || cv(W, H), g = big.getContext('2d', { willReadFrequently: true }); folhas[k] = null; big.width = W; draw(new Pen(big, ox, oy));
+    const d = new Uint32Array(g.getImageData(0, 0, W, H).data.buffer); folhas[k] = big; let a = W, b = H, c = 0, e = 0;
+    for (let y = 0, i = 0; y < H; y++) for (let x = 0; x < W; x++, i++) if (d[i] > 0xffffff) { if (x < a) a = x; if (y < b) b = y; if (x >= c) c = x + 1; e = y + 1; }
+    if (line && c) { a = Math.max(0, a - 1); b = Math.max(0, b - 1); c = Math.min(W, c + 1); e = Math.min(H, e + 1); }
+    const w = Math.max(1, c - a), h = Math.max(1, e - b), img = cv(w, h), q = img.getContext('2d'), m = q.createImageData(w, h), o = new Uint32Array(m.data.buffer), cheio = i => d[i] > 0xffffff;
+    if (c) for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const X = x + a, i = (y + b) * W + X; o[y * w + x] = cheio(i) ? d[i] : line && (X && cheio(i - 1) || X < W - 1 && cheio(i + 1) || i >= W && cheio(i - W) || i < W * (H - 1) && cheio(i + W)) ? TRACO : 0; }
+    q.putImageData(m, 0, 0); const r = { fp, img, dx: a - ox, dy: b - oy, ghost }; if (chave) iguais.set(chave, r); return r;
   }
   function buildWalls(WALLS = Casa.WALLS) {
     const out = [], cap = '#2b2a2c';

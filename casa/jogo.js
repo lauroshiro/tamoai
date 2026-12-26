@@ -39,9 +39,10 @@
   const porIlha = [], rects = (a, b, m = 0) => a.sx < b.sx + b.img.width + m && b.sx < a.sx + a.img.width + m && a.sy < b.sy + b.img.height + m && b.sy < a.sy + a.img.height + m;
   function* juntaNos(walls, items) {
     const l = walls.map(s => ({ box: s.box, get: () => s, wall: s.wall, tall: s.tall, a: s.tall && s.wall.tall(Casa.zone(me.x, me.y)) ? 1 : 0 }));
-    for (const it of items) { yield; Casa.itemSprites(it, false, 0).forEach((s, i) => { Casa.place(s); l.push({ box: s.box, item: it, flight2: it.id === 'escada' && i > 6 && i < 11, ghost: s.ghost, a: 1, get: () => { const q = Casa.itemSprites(it, stateOf(it), frameOf(it))[i]; return q.box ? q : Casa.place(q); } }); }); }
+    for (const it of items) { yield; if (it.anim && it.always) for (let f = 1; f < it.anim; f++) { Casa.itemSprites(it, false, f); yield; } // what always moves has all its pictures ready, one per step
+      Casa.itemSprites(it, false, 0).forEach((s, i) => { Casa.place(s); l.push({ box: s.box, um: s, item: it, flight2: it.id === 'escada' && i > 6 && i < 11, ghost: s.ghost, a: 1, get: () => { const q = Casa.itemSprites(it, stateOf(it), frameOf(it))[i]; return q.box ? q : Casa.place(q); } }); }); }
     l.forEach(n => { n.behind = []; n.isle = n.wall ? Casa.wallIsle(n.wall) : Casa.isle(n.item.x); });
-    for (let i = 0; i < l.length; i++) { if (i % 12 === 0) yield; for (let j = i + 1; j < l.length; j++) { const a = l[i], b = l[j]; if (a.isle !== b.isle || !rects(a.get(), b.get(), 14)) continue; const o = Casa.order(a.box, b.box); if (o < 0) b.behind.push(a); else if (o > 0) a.behind.push(b); } }
+    for (let i = 0; i < l.length; i++) { if (i % 12 === 0) yield; for (let j = i + 1; j < l.length; j++) { const a = l[i], b = l[j]; if (a.isle !== b.isle || !rects(a.um || a.get(), b.um || b.get(), 14)) continue; const o = Casa.order(a.box, b.box); if (o < 0) b.behind.push(a); else if (o > 0) a.behind.push(b); } }
     l.forEach(n => (porIlha[n.isle] ||= []).push(n));
   }
   const addNodes = (walls, items) => { for (const _ of juntaNos(walls, items)); };
@@ -119,7 +120,7 @@
   const same = (a, b) => !!a && a.x === b.x && a.y === b.y, taken = s => npcs.some(p => same(p.seat, s)) || [...folk.values()].some(p => !p.mine && (same(p.seat, s) || same(p.sitting, s))), crowded = (x, y) => [...folk.values()].some(p => !p.mine && p.goal && p.goal[0] === x && p.goal[1] === y);
   const swings = Casa.ITEMS.filter(i => i.swing), swingOf = s => { for (const i of swings) { const k = i.seats.indexOf(s); if (k >= 0) return [i, k]; } return null; };
   const THRONES = new Set(Casa.ITEMS.filter(i => i.label === 'Vaso').flatMap(i => i.seats));
-  const VERSAO = '3.2'; // goes up with every update of the game
+  const VERSAO = '3.2.1'; // goes up with every update of the game
   let mark = null, climbing = false, cover = false;
   // A new order in mid step finishes the step first, so nobody slides back to the last tile
   const heading = p => p.route.length && !p.seat ? [Math.sign(p.route[0][0] - p.x), Math.sign(p.route[0][1] - p.y)] : [0, 0];
