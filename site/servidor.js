@@ -6,6 +6,8 @@
      e escolhe quem vê o visual novo na tela de início (alfa, v: 1 ou 0)
      e quem é dono da casa original da rua (lar, v: 1 ou 0)
      dados: números de jogo de todas as contas, sem usuário, conversa nem PIN, para análise
+   GET  /ao-vivo/resumo           público e sem senha: só totais do jogo (online, contas, ativos, tempo por dia, lugares) e a versão no ar.
+     É o que o widget da Tela de Início lê. Nunca leva usuário, código de jogador, conversa nem PIN
    GET  /ao-vivo/sala             WebSocket; subprotocolos "tamo" e o passe
    O resto são os arquivos do jogo, servidos direto. Mudar a SENHA invalida todos os passes.
 
@@ -21,6 +23,7 @@
    A Sala dorme quando ninguém manda nada; ao acordar, pede a presença de todos de novo (rep). */
 import { DurableObject } from 'cloudflare:workers';
 import { Juiz } from './xadrez-juiz.js';
+import { resumoPublico } from './resumo.js';
 
 const PESSOAS = 40, TEXTO = 9000, GUARDA = 350, OBJETOS = 400;
 const CANAL = /^[\w:.~-]{1,60}$/, CHAVE = /^[\w.~-]{1,90}$/, SEGREDO = /^[a-z0-9]{16,40}$/;
@@ -58,7 +61,11 @@ export default {
   async fetch(req, env) {
     const u = new URL(req.url); if (!u.pathname.startsWith('/ao-vivo/')) return env.ASSETS.fetch(req);
     const o = req.headers.get('Origin'); if (o && new URL(o).host !== u.host) return json({ erro: 'origem' }, 403); // só a própria página conversa com a Sala
-    return env.SALA.get(env.SALA.idFromName('tamoai')).fetch(req);
+    const r = await env.SALA.get(env.SALA.idFromName('tamoai')).fetch(req); if (u.pathname !== '/ao-vivo/resumo' || !r.ok) return r;
+    // os nomes dos lugares e a versão vêm dos arquivos do próprio jogo, para nunca ficarem velhos aqui
+    const le = async p => { try { const a = await env.ASSETS.fetch(new URL(p, u)); return a.ok ? await a.text() : ''; } catch { return ''; } }, [o1, lista, novo] = await Promise.all([r.json(), le('/lugares.js'), le('/novidades.js')]);
+    const nomes = { 0: 'Casa', 2: 'Pracinha', 3: 'Biblioteca', 6: 'Rua das Delícias', 7: 'Avenida da Diversão', 91: 'Rua dos Bordos' }; for (const [, n, nome] of lista.matchAll(/\[(\d{1,3}), '\w+', '([^']+)'/g)) nomes[n] = nome;
+    const v = novo.match(/\['([\d.]+)', '(\d\d\/\d\d)', '([^']+)'/); return json({ ...o1, lugares: o1.lugares.map(l => ({ nome: nomes[l.n] || 'Outro lugar', visitas: l.visitas, s: l.s })), versao: v ? { n: v[1], dia: v[2], titulo: v[3] } : null });
   }
 };
 
@@ -98,6 +105,7 @@ export class Sala extends DurableObject {
       if (!await igual(req.headers.get('x-passe') || '', await passe(senha))) return json({ erro: 'passe' }, 403);
       const m = await this.pedido(req, DADOS + 2000); if (!m) return json({ erro: 'pedido' }, 400); const f = { criar: 1, entrar: 1, trocar: 1, ler: 1, salvar: 1, sair: 1 }; return json(Object.hasOwn(f, m.fazer) ? await this['conta_' + m.fazer](m, ip) : { erro: 'pedido' });
     }
+    if (u.pathname === '/ao-vivo/resumo' && req.method === 'GET') return json(this.resumo());
     if (u.pathname !== '/ao-vivo/sala' || req.headers.get('Upgrade') !== 'websocket') return json({ erro: 'nada-aqui' }, 404);
     const [, meu = ''] = (req.headers.get('Sec-WebSocket-Protocol') || '').split(',').map(s => s.trim()), [a, b] = Object.values(new WebSocketPair());
     const recusa = (c, r) => { b.accept(); b.close(c, r); return new Response(null, { status: 101, webSocket: a, headers: { 'Sec-WebSocket-Protocol': 'tamo' } }); };
@@ -135,6 +143,11 @@ export class Sala extends DurableObject {
     // primeira gravação do dia: antes de trocar, guarda como a conta terminou o dia anterior. É uma linha por conta por dia
     const t = Date.now(), hoje = dia(t); if (c.dia !== hoje) { this.sql.exec('INSERT OR REPLACE INTO fotos (u, dia, v) VALUES (?, ?, ?)', c.u, c.dia || dia(t - DIA), JSON.stringify(paraAnalise(c.dados))); this.sql.exec('DELETE FROM fotos WHERE u = ? AND dia < ?', c.u, dia(t - FOTOS * DIA)); }
     this.sql.exec('UPDATE contas SET dados = ?, versao = ?, vista = ?, dia = ? WHERE u = ?', d, c.versao + 1, t, hoje, c.u); return { versao: c.versao + 1 };
+  }
+  // refeito no máximo uma vez por minuto; quem está online é sempre de agora
+  resumo() {
+    if (!(Date.now() - this.resumoT < 6e4)) { this.resumoV = resumoPublico(this.sql.exec('SELECT u, criada, dia, dados FROM contas').toArray(), this.sql.exec('SELECT u, dia, v FROM fotos WHERE dia >= ? ORDER BY dia', dia(Date.now() - 40 * DIA)).toArray(), { dia, paraAnalise }); this.resumoT = Date.now(); }
+    return { ...this.resumoV, online: this.ctx.getWebSockets().filter(w => this.ficha(w).peer).length };
   }
   async conta_sair({ s }) { if (typeof s === 'string' && SESSAO.test(s)) this.sql.exec('DELETE FROM sessoes WHERE s = ?', await resumo(s)); return {}; }
   async dono({ fazer, u, v }) {

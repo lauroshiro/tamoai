@@ -45,4 +45,8 @@ Depois da senha, cada pessoa pode criar uma conta com usuário e PIN. O personag
 
 Para ajudar quem esquece o PIN, crie outro segredo, chamado `DONO`, com pelo menos 10 letras, diferente da `SENHA`. Depois abra `/dono.html` no site e entre com ele: a página lista os usuários e dá um PIN provisório, que a pessoa troca ao entrar.
 
+### Resumo público
+
+`GET /ao-vivo/resumo` devolve só totais, sem senha: quem está online, contas, ativos e tempo de jogo por dia, lugares mais visitados e a versão no ar. Não leva nomes, conversas nem PIN. É o que o widget da Tela de Início lê.
+
 Para testar no computador, ponha `SENHA=alguma-coisa` em um arquivo `.dev.vars` e rode `npx wrangler dev`.
