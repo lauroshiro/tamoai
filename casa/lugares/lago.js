@@ -214,7 +214,7 @@ if (typeof Casa !== 'undefined') {
   itens.push(pedra('lagPed1', 3, 12), pedra('lagPed2', 22, 13), pedra('lagPed3', 9, 13, .7));
   const junco = (id, x, y) => I(id, x, y, 1, 1, () => [P([.2, .2, 0, .6, .6, 40], Mato.em('junco', x + y * 3))], { label: 'Taboa', soft: true });
   itens.push(junco('lagJun1', 5, 12), junco('lagJun2', 18, 13), junco('lagJun3', 25, 9), junco('lagJun4', 2, 4), junco('lagJun5', 16, 13));
-  const banco = (id, x, y) => ({ ...Casa.kit.banco(id, x, y, 'ny'), label: 'Banco' });
+  const banco = (id, x, y) => ({ ...Casa.kit.banco(id, x, y, 'py'), label: 'Banco' });
   itens.push(banco('lagBan1', 6, 14), banco('lagBan2', 17, 15));
   itens.push(I('lagBarraca', 8, 16, 3, 1, () => [P([.05, .1, 0, 2.9, .8, 17], p => Coisas.em(p, 'lagoBalcao')), P([.05, .1, 17, 2.9, .8, 50], p => Coisas.em(p, 'lagoBarraca', 0, 0, 0, '#2f9c95'))],
     { label: 'Barraca do lago', verb: 'Pedir', use: [[8, 17, 'ny'], [9, 17, 'ny'], [10, 17, 'ny']], loja: [{ nome: 'Peixe na brasa', preco: 9, tipo: 'peixe', frase: 'Esse você não precisou pescar.' }, { nome: 'Água de coco', preco: 5, tipo: 'coco', frase: 'Geladinha!' }, { nome: 'Pão de queijo', preco: 4, tipo: 'paodequeijo', frase: 'Quentinho. Os peixes também querem.' }] }));

@@ -178,12 +178,13 @@
       const decote = !['moletom', 'trico', 'cachecol', 'polo', 'social', 'flanela', 'blazer', 'jaqueta', 'natal'].includes(k);
       const roupa = (a, t, y) => {
         const f = abs(a), j = y - topo, v = vinco(a, t);
-        if (decote && f < (j < 1 ? 48 : j < 2 ? 26 : 0)) return [pele, -.35]; if (nuB && t < .22 && f > 62 && f < 120) return pele;
+        // a snug collar, right at the neck
+        if (decote && j < 1 && f < 54) return f < 12 && !['listrada', 'camiseta', 'estrela', 'coracao', 'capivara', 'estampada', 'time', 'bolsa'].includes(k) ? [pele, -.35] : [k === 'listrada' || k === 'time' ? CR : bab ? CR : camisa, -.6]; if (nuB && t < .22 && f > 62 && f < 120) return pele;
         if (DES && f < 72 && !(kid && k === 'time')) { const [y0, m] = DES, w = m[0]?.length || 0, c = round(larg(t) * sin(a * rad) + w / 2 - .5), q = m[j - y0 + (kid ? 1 : 0)]?.[c]; if (q && q !== '.') return PAL[q]; }
         if (k === 'time') { if (f > 60 && f < 120) return [CR, v]; if (j < 1) return CR; }
         if (k === 'natal') { if (j === 1 || t > .86) return CR; if (j === 2) return (floor((a + 180) / 16) % 2) ? CR : T; if (t > .7 && t < .8) return floor((a + 180) / 16) % 2 ? CR : [T, -.4]; return [T, v]; }
         if (k === 'listrada' && j % 4 > 1 && j > 1) return [CR, v];
-        if (k === 'polo') { if (j < 1) return [T, .7]; if (j < 2 && f < 40) return f < 9 ? pele : [T, .7]; if (j < 6 && f < 6) return [T, -.6]; }
+        if (k === 'polo') { if (j < 1) return [T, -.6]; if (j < 2 && f < 34) return f < 7 ? pele : [T, -.45]; if (j < 6 && f < 6) return [T, -.6]; }
         if (k === 'bolsa') { const d = (a * lado > -80 && a * lado < 100) ? t * 150 - 70 : 999; if (f < 100 && abs(a * lado - d) < 13) return ramp('#80553a'); }
         if (k === 'jaqueta' || k === 'blazer') { if (f < 17) return [CR, v]; if (f < 27) return [T, -.5]; if (k === 'blazer' && t < .45 && f < 34) return [T, .3]; }
         if (k === 'florida') { if ((floor((a + 180) / 13) * 3 + j * 2) % 7 === 0) return CR; if ((floor((a + 180) / 13) * 3 + j * 2) % 7 === 3 && j % 2) return ramp('#f2cf56'); }
@@ -418,7 +419,7 @@
   }
 
   /* ---------- drawings kept in memory, cut to their size ---------- */
-  const cache = new Map(), keep = (k, c) => { if (cache.size > 2600) cache.clear(); cache.set(k, c); return c; };
+  const cache = new Map(), keep = (k, c) => { if (cache.size > 2600) for (const q of cache.keys()) { cache.delete(q); if (cache.size < 2000) break; } cache.set(k, c); return c; };
   // Soft contour (never black): one pixel around the figure, in the dark tone of the color it touches
   const SOMBRA = '#2a1f3c', escuros = new Map(), escuro = c => { let e = escuros.get(c); if (!e) escuros.set(c, e = mix(c, SOMBRA, .6)); return e; };
   function contorno(cor, w, h, ate = 0, de = 0) {
@@ -439,7 +440,7 @@
   // from the names used outside to what pinta understands
   function pedido(L, dir, pose = 'stand', carry, gesto, breath) {
     dir = DIRS.includes(dir) ? dir : 'se'; if (A.GESTURES.includes(pose)) { gesto = pose; pose = 'stand'; } if (!A.GESTURES.includes(gesto) && !['beijo', 'abraco', 'segura'].includes(gesto) || L.age === 'bebe' && !['dorme', 'bebe'].includes(gesto) || DANCA[gesto] && (!['s', 'n'].includes(dir) || pose === 'sit')) gesto = '';
-    pose = { walk1: 'w0', walk2: 'w4' }[pose] || pose; let ph = -1, dash = false; const [, t, n] = /^([wpd])(\d+)$/.exec(pose) || [];
+    pose = { walk1: 'w0', walk2: 'w4' }[pose] || pose; let ph = -1, dash = false; const [, t, n] = /^([wpd])([\d.]+)$/.exec(pose) || [];
     if (t) { dash = t === 'd'; ph = t === 'p' ? n / FR % 1 : t === 'w' ? n / 8 : n / 4; if (L.age === 'bebe') { ph = floor(ph * 8) / 8; dash = false; } if (L.cadeira !== 'nada') ph = floor(ph * 24) / 24; }
     const chao = pose === 'chao' && L.age !== 'bebe' && L.cadeira === 'nada', sit = pose === 'sit' || chao; if ((sit && L.age !== 'bebe' || gesto === 'dorme' && L.age === 'bebe' && dir !== 's') && DIAG[dir]) dir = DIAG[dir]; const colo = carry && A.canCarry(L) ? puro(carry) : null; return [dir, { ph, dash, sit, chao, gesto, breath: ph >= 0 ? 0 : breath === 1 || breath === 2 ? breath : 0, colo: colo && colo.age === 'bebe' ? colo : null }];
   }
