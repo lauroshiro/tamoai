@@ -88,7 +88,8 @@ const Terras = (() => {
   };
   const RUAS = { 55: 1, 56: 1, 57: 1 };
   // behind the shops: the avenue turns around under a tree, then a paved lane follows the back doors
-  const beco = (n, x, y, k) => { const r = n === 55 ? Math.hypot(x - 7.5, y - 6.5) : 99, piche = Piso.asfalto(x, y);
+  const beco = (n, x, y, k) => { if (n === 57 && y < 9.4 && x > 71.8 && x < 84.2) { const e = Math.abs(x - 78), l = 1.75 + Math.max(0, y - 7.9) ** 2 * .7; if (y < 1.5 || e < l + .28) return y < 1.5 ? e < 3.4 || y < 1.25 ? Piso.laje(x, y) : '#a89b87' : e > l ? '#e4dccb' : Piso.calco(x, y); } // the road to the door of Royal Parc (condominios.js)
+    const r = n === 55 ? Math.hypot(x - 7.5, y - 6.5) : 99, piche = Piso.asfalto(x, y);
     if (r < 2.1) return null; if (r < 2.35) return '#e4dccb'; if (r < 5.4 || r < 9 && x < 5 && y > 3 && y < 10) return Math.abs(r - 3.9) < .06 && f(Math.atan2(y - 6.5, x - 7.5), .5) < .28 ? '#e9e4d8' : piche; if (r < 5.65) return '#e4dccb';
     if (r < 7 || r < 9.5 && x < 4 && y < 3) return Piso.laje(x, y);
     if (y < 9.4) return null; if (y < 9.6) return '#a89b87'; return y > 13.4 && y < 13.6 ? '#8d8373' : Piso.calco(x, y); };
@@ -140,7 +141,7 @@ const Terras = (() => {
   const beira = (n, w, x0 = 1) => [...predios.filter(q => q[0] === n).map(q => q[1]), ...Array.from({ length: Math.ceil((w - x0) / 18 - .5) }, (_, i) => post('tb' + n + '_' + i, x0 + 2 + i * 18, 9)), ...Array.from({ length: Math.floor((w - x0) / 6) }, (_, i) => caixote('tc' + n + '_' + i, x0 + 4 + i * 6, 13, i + n))];
   peca(55, 'rotatoria', 'Rua do Lago', [tree('rtArv', 7, 6, 1), ...[2, 5, 10].map((x, i) => flowers('rtF' + i, [6, 8, 7][i], [7, 7, 5][i], 1, 1, [['#d9478a', '#f08bb4', '#fff1c4'], ['#e8b53a', '#f28c38', '#fff1c4']][i % 2])), ...beira(55, 55, 15), bench('rtB1', 16, 8, 'py'), bench('rtB2', 34, 8, 'py'), ...espalha(55, 16, 31, mata(55), 2.1, [[0, 0, 15, 14], [0, 9, 55, 11], [15, 7, 4, 2], [33, 7, 4, 2]])]);
   peca(56, 'beco', 'Beco das Delícias', [...beira(56, 57), bench('bcB1', 8, 8, 'py'), bench('bcB2', 27, 9, 'py'), ...espalha(56, 14, 32, mata(56), 2.1, [[0, 9, 57, 11], [7, 7, 4, 2], [26, 7, 4, 3]])]);
-  peca(57, 'fundos', 'Beco da Avenida', [...beira(57, 88), bench('fdB1', 20, 8, 'py'), bench('fdB2', 50, 8, 'py'), ...espalha(57, 34, 33, mata(57), 2.1, [[0, 9, 88, 11], [19, 7, 4, 2], [49, 7, 4, 2]]).filter(q => !(q.x > 31 && q.x < 59 && q.y < 5 || q.x > 69 && q.x < 87 && q.y < 5))]);
+  peca(57, 'fundos', 'Beco da Avenida', [...beira(57, 88), bench('fdB1', 20, 8, 'py'), bench('fdB2', 50, 8, 'py'), ...espalha(57, 34, 33, mata(57), 2.1, [[0, 9, 88, 11], [19, 7, 4, 2], [49, 7, 4, 2]]).filter(q => !(q.x > 31 && q.x < 59 && q.y < 5 || q.x > 69 && q.x < 87 && q.y < 5 || q.x > 73 && q.x < 83))]);
 
   /* ---------- the new neighbourhood: maples, nine lots for sale, the house, a mailbox at each drive ---------- */
   const bordo = (id, x, y, s, grande) => I(id, x, y, 1, 1, () => [P([.3, .3, 0, .4, .4, Arvores.alto('bordo', grande ? 1.3 : 1)], Arvores.em('bordo', s * 5 + 1, grande ? 1.3 : 1))], { copa: grande ? 46 : 36 });

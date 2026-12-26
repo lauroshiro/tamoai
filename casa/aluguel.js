@@ -57,7 +57,7 @@ const Aluguel = (() => {
     [0, .12, .24].forEach((t, i) => J.bip(520 + i * 130, .1, 'triangle', .05, t)); G.vai((100 + n) * UP + 4, entrada(n), 'ne', meu ? 'Lar, doce lar!' : 'Apartamento ' + numero(n) + ', de ' + e[1] + '.');
   }
   // for people walking from the lobby to an apartment (jogo.js): the lift works as the door
-  const porta = (a, b) => { if (b === Condominios.LAZER && a === PREDIOS[1].n) return { id: 'elevador', use: [[a * UP + 6, 0, 'ny'], [a * UP + 7, 0, 'ny']], para: b }; const n = b - 100; return ehApe(n) && a === PREDIOS[predioDe(n)].n ? { id: 'elevador', use: [[a * UP + 6, 0, 'ny'], [a * UP + 7, 0, 'ny']], para: b } : null; };
+  const porta = (a, b) => { if (Condominios.LAZER.some(l => l[0] === b) && a === PREDIOS[1].n) return { id: 'elevador', use: [[a * UP + 6, 0, 'ny'], [a * UP + 7, 0, 'ny']], para: b }; const n = b - 100; return ehApe(n) && a === PREDIOS[predioDe(n)].n ? { id: 'elevador', use: [[a * UP + 6, 0, 'ny'], [a * UP + 7, 0, 'ny']], para: b } : null; };
   const chegadaEm = b => [b, [b * UP + 4, entrada(b - 100)], 'ne'], paiDe = b => PREDIOS[predioDe(b - 100)].n;
 
   /* ---------- panels ---------- */
@@ -103,8 +103,7 @@ const Aluguel = (() => {
       box.append(secao('Mudança', bt('Devolver o apartamento', () => { fecha(); M().pergunta('Devolver o ' + numero(n) + '?', 'O apartamento volta a ficar vago na hora. O aluguel de hoje não volta. Os móveis ficam guardados e aparecem no próximo apartamento que você alugar.', 'Devolver', async () => { if (await pede('sai', n)) J.diz('Apartamento devolvido. Seus móveis ficam guardados.'); }); })));
     })();
   }
-  const lazer = () => G.vai(Condominios.LAZER * UP + 11, 2, 's', 'Piscina, academia e área kids!');
-  const elevador = p => { const m = meuN(); return [...(m && predioDe(m) === p ? [['Ir para o meu, ' + numero(m), () => vai(m)]] : []), ['Escolher o andar', () => andares(p)], ...(p ? [['Área de lazer', lazer]] : [])]; };
+  const elevador = p => { const m = meuN(); return [...(m && predioDe(m) === p ? [['Ir para o meu, ' + numero(m), () => vai(m)]] : []), ['Escolher o andar', () => andares(p)], ...(p ? Condominios.LAZER.map(([i, , nome, x, y, t]) => [nome, () => G.vai(i * UP + x, y, 's', t)]) : [])]; };
   const portaria = p => [['Quanto custa?', () => J.diz(resumo(p))], ['Ver os apartamentos', () => andares(p)], ...(meuN() ? [['Meu contrato', painel]] : [])];
   function liga(j, g) { J = j; G = g; [0, 1].forEach(p => J.nuvem.aoMudar('predio-' + p, v => chega(p, v))); setTimeout(() => { chegaram[0] = chegaram[1] = true; }, 2500); setTimeout(cobraHoje, 7000); setInterval(cobraHoje, 3e4); }
   return { liga, elevador, portaria, andares, painel, abre, guarda, vai, porta, chegadaEm, paiDe, saguao, meuN, numero, contrato, emDia, predioDe, ehApe, MAIOR: Apartamentos.MAIOR, PLANTAS, planta, deve };
