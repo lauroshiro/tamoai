@@ -90,14 +90,14 @@ const Cidade = (() => {
   const entra = (rua, o, x, cara) => { const id = 'porta_' + o.id; PORTAS[id] = [o.n, [o.n * UP + 10, 10], 'ne']; PAI[o.n] = rua; return door(id, x, 0, 'y', 2, cara, { label: o.rotulo, use: [[x, 0, 'ny'], [x + 1, 0, 'ny']] }); };
   // street sign with up to three boards
   const placa = (id, x, y, l, verbos) => I(id, x, y, 1, 1, () => [P([.3, .3, 0, .4, .4, 66], p => { const [a, b] = p.pt(.5, .5); p.oval(a, b, 5, 3, '#2d4038'); p.px(a - 1, b - 62, 3, 62, '#565b66'); l.forEach(([t, c], i) => { const w = t.length * 4 + 7, z = b - 60 + i * 12; p.px(a - w / 2 - 1, z - 1, w + 2, 11, INK); p.px(a - w / 2, z, w, 9, c); write((u, v, q, h, k) => p.px(a - w / 2 + u, z + v, q, h, k), t, 4, 2, 1, '#ffffff'); }); })], { label: 'Placa', verb: 'Ler', brinca: verbos, use: [[x, y + 1, 'ny'], [x + 1, y, 'nx'], [x - 1, y, 'px'], [x, y - 1, 'py']] });
-  const grama = (x, y, k) => { const t = Math.floor(x) + Math.floor(y); return k > .994 && t % 3 === 0 ? ['#f7ecd0', '#e8b53a', '#d98ab8'][Math.floor(x) % 3] : k < .08 ? '#4f8446' : k < .16 ? '#83b468' : t % 2 ? '#6da159' : '#69995a'; };
-  const pedra = (x, y, k) => f(x, .8) < .06 || f(y, .8) < .07 ? '#b7a88f' : k < .12 ? '#cbbda5' : '#d9ccb2';
-  const portuguesa = (x, y, k) => wave(y, x) ? '#3f434c' : k < .1 ? '#ddd5c4' : '#ece5d6';
+  const grama = (x, y) => Piso.relva(x + 92, y);
+  const pedra = (x, y, k) => Piso.pedra(x, y);
+  const portuguesa = (x, y, k) => Piso.mosaico(x, y, wave(y, x));
 
   // 6: shops every 11 tiles, cobbles, Portuguese stone, a garden with tables
   const xl = i => 3 + i * 11, L6 = 82, guarda = Casa.kit.guardaSol;
-  const chao6 = (x, y) => { const k = grain(x, y); if (y < 3) return y > 2.82 ? '#e4dccb' : f(x, 1.5) < .05 || f(y, 1.5) < .06 ? '#a89b87' : (Math.floor(x / 1.5) + Math.floor(y / 1.5)) % 2 ? '#dcb894' : '#e8cdaa';
-    if (y < 8.4) { const l = Math.floor(y / .7), u = x + (l % 2) * .45; return f(u, .9) < .08 || f(y, .7) < .09 ? '#8d8373' : ['#b3a692', '#a99c88', '#bcb09c'][(Math.floor(u / .9) * 7 + l * 3) % 3]; } if (y < 8.6 || y > 13 && y < 13.2) return '#e4dccb'; if (y < 13.2) return portuguesa(x, y, k);
+  const chao6 = (x, y) => { const k = grain(x, y); if (y < 3) return y > 2.82 ? '#e4dccb' : Piso.laje(x, y, 1);
+    if (y < 8.4) return Piso.calco(x, y); if (y < 8.6 || y > 13 && y < 13.2) return '#e4dccb'; if (y < 13.2) return portuguesa(x, y, k);
     if (f(x, 22) > 10.4 && f(x, 22) < 12.6) return pedra(x, y, k); return grama(x, y, k); };
   Casa.juntar({ n: 6, nome: 'Rua das Delícias', rua: true, rect: [0, 0, L6, 20], floor: chao6, slab: ['#7a5b46', '#8f8b84'], zones: { delicias: ['Rua das Delícias', '', [6 * UP + 40, 9]] }, zone: () => 'delicias',
     lamps: LOJAS.flatMap((o, i) => [[xl(i) + 1.5, 1, 80], [xl(i) + 7.5, 1, 80]]).concat([4, 18, 32, 46, 60, 74].map(x => [x, 8, 95]), [11, 33, 55, 77].map(x => [x, 16, 85])),
@@ -114,12 +114,12 @@ const Cidade = (() => {
 
   // 7: wide avenue closed to cars, palms down the middle, stars on the pavement; the road from the house comes in from below
   const xa = i => 2 + i * 12, L7 = 88, R0 = 41, R1 = 47;
-  const chao7 = (x, y) => { const k = grain(x, y), asfalto = k < .1 ? '#50555f' : k > .93 ? '#6b707b' : '#5b606b';
-    if (y < 3) return y > 2.82 ? '#e4dccb' : f(x, 1.5) < .05 || f(y, 1.5) < .06 ? '#a89b87' : (Math.floor(x / 1.5) + Math.floor(y / 1.5)) % 2 ? '#c9b99c' : '#d3c4a8';
+  const chao7 = (x, y) => { const k = grain(x, y), asfalto = Piso.asfalto(x, y);
+    if (y < 3) return y > 2.82 ? '#e4dccb' : Piso.laje(x, y);
     if (x > R0 && x < R1 && y > 6) { if (x > R0 + 2.92 && x < R0 + 3.08 && y > 12 && f(y, 2) < 1.1) return '#e6b94f'; if (y > 9 && y < 10.6) return f(x - R0, .9) < .5 ? '#e9e4d8' : asfalto; return asfalto; }
-    if (y < 10) { if (y > 5.9 && y < 7.1 && x > 3 && x < 85) return y < 6.05 || y > 6.95 ? '#e4dccb' : grama(x, y, k); if ((Math.abs(y - 4.45) < .06 || Math.abs(y - 8.55) < .06) && f(x, 2) < 1.1) return '#e9e4d8'; return asfalto; }
+    if (y < 10) { if (y > 5.9 && y < 7.1 && x > 3 && x < 85) return y < 6.05 || y > 6.95 ? '#e4dccb' : Piso.relva(x - 26, y - 20); if ((Math.abs(y - 4.45) < .06 || Math.abs(y - 8.55) < .06) && f(x, 2) < 1.1) return '#e9e4d8'; return asfalto; }
     if (y < 10.2) return '#e4dccb'; if (y < 13) { const u = f(x, 4) - 2, v = y - 11.6, d = Math.hypot(u, v), w = Math.abs(f(Math.atan2(v, u) + 2.3562, 1.2566) - .6283); if (d < .239 / (Math.sin(.6283 - w) * 1 + Math.sin(w) * .4) * 1) return '#f2b13c'; return d < 1.15 ? '#8e4a60' : f(x, 4) < .05 ? '#565b66' : k < .1 ? '#3a3f49' : '#434955'; }
-    return y < 13.2 ? '#e4dccb' : grama(x, y, k); };
+    return y < 13.2 ? '#e4dccb' : Piso.relva(x - 26, y - 20); };
   Casa.juntar({ n: 7, nome: 'Avenida da Diversão', rua: true, rect: [0, 0, L7, 20], floor: chao7, slab: ['#7a5b46', '#8f8b84'], zones: { avenida: ['Avenida da Diversão', '', [7 * UP + 44, 11]] }, zone: () => 'avenida',
     lamps: AVENIDA.flatMap((o, i) => [[xa(i) + 2, 1, 95], [xa(i) + 6, 1, 90], [xa(i) + 10, 1, 95]]).concat([5, 19, 33, 53, 67, 81].map(x => [x, 11, 90]), [40, 47].map(x => [x, 17, 90])),
     walls: wall(7, AVENIDA.map((o, i) => ({ id: 'fr_' + o.id, ax: 'Y', c: 0, a: xa(i), b: xa(i) + 12, h: o.h, tall: sim, face: o.frente })).concat([[0, 2], [86, 88]].map(([a, b]) => ({ id: 'jd7_' + a, ax: 'Y', c: 0, a, b, h: 34, tall: sim, face: jardim })))),

@@ -12,16 +12,8 @@
   const write = (r, t, x, y, s, col, w) => [...t].forEach((c, i) => [...(ABC[c] || '00000')].slice(0, 5).forEach((row, j) => { for (let b = 0; b < 3; b++) if (+row & (4 >> b)) { const X = x + (i * 4 + b) * s; r(w ? w - X - s : X, y + j * s, s, s, col); } }));
 
   /* ---------- pieces ---------- */
-  const tree = (id, x, y, kind = 0) => I(id, x, y, 1, 1, () => [P([.3, .3, 0, .4, .4, 74], p => {
-    const n = seeded(kind * 53 + x * 7 + y), [a, b] = p.pt(.5, .5), bark = kind ? '#6d4c3a' : '#7a5b46'; p.oval(a, b, 9, 4, '#5d4a35'); p.px(a - 3, b - 34, 6, 34, bark); p.px(a + 1, b - 34, 2, 34, dim(bark)); p.px(a - 3, b - 34, 1, 34, lit(bark, .3));
-    const g = kind ? ['#b65a8c', '#d47fae', '#f0b3cf'] : ['#3f7a4f', '#558f5a', '#7bb066']; // pink ipê or an ordinary shade tree
-    [[0, -46, 21, 14], [-11, -40, 13, 9], [12, -41, 13, 9], [-5, -58, 14, 10], [7, -55, 13, 9]].forEach(([i, j, w, h]) => p.oval(a + i, b + j, w, h, g[0]));
-    [[-3, -50, 16, 10], [-12, -43, 9, 6], [9, -46, 9, 6], [-5, -60, 10, 7]].forEach(([i, j, w, h]) => p.oval(a + i, b + j, w, h, g[1]));
-    for (let i = 0; i < 46; i++) { const w = n() * 6.28, d = Math.sqrt(n()); p.px(a - 2 + Math.cos(w) * d * 19, b - 49 + Math.sin(w) * d * 14, 3, 2, n() < .55 ? g[2] : g[1]); }
-  })]);
-  const post = (id, x, y) => I(id, x, y, 1, 1, () => [P([.38, .38, 0, .24, .24, 62], p => {
-    const [a, b] = p.pt(.5, .5), k = '#2d4038'; p.oval(a, b, 5, 3, k); p.px(a - 1, b - 50, 3, 50, k); p.px(a - 1, b - 50, 1, 50, '#5b7a6c'); p.px(a - 3, b - 7, 7, 4, k); p.px(a - 5, b - 50, 11, 2, k); p.px(a - 4, b - 59, 9, 9, '#ffeaa8'); p.px(a - 2, b - 57, 3, 5, '#fffbe6'); p.px(a - 5, b - 61, 11, 2, k); p.px(a - 3, b - 63, 7, 2, k); p.px(a, b - 66, 1, 3, k);
-  })]);
+  const tree = (id, x, y, kind = 0) => { const t = kind ? 'ipe' : 'sombra'; return I(id, x, y, 1, 1, () => [P([.3, .3, 0, .4, .4, Arvores.alto(t)], Arvores.em(t, x * 7 + y * 3))], { copa: 38 }); }; // pink ipê or an ordinary shade tree
+  const post = (id, x, y) => I(id, x, y, 1, 1, () => [P([.38, .38, 0, .24, .24, 82], Mato.em('poste'))], { luz: 64 });
   // garden bench, two seats, facing dir
   const bench = (id, x, y, dir) => {
     const Y = dir[1] === 'y', w = Y ? 2 : 1, d = Y ? 1 : 2, wood = '#a8673f', back = { px: [.08, .1, .12, 1.8], nx: [.8, .1, .12, 1.8], py: [.1, .08, 1.8, .12], ny: [.1, .8, 1.8, .12] }[dir];
@@ -31,10 +23,7 @@
     }), P([back[0], back[1], 9, back[2], back[3], 13], p => { [11, 16].forEach(z => p.box(back[0], back[1], z, back[2], back[3], 4, wood)); (Y ? [[.2, back[1]], [1.7, back[1]]] : [[back[0], .2], [back[0], 1.7]]).forEach(([a, b]) => p.box(a, b, 8, .1, .1, 13, '#2d4038')); })],
     { label: 'Banco da praça', verb: 'Sentar', seats: [0, 1].map(i => seat(x + (Y ? i : 0), y + (Y ? 0 : i), dir)) });
   };
-  const flowers = (id, x, y, w, d, cols) => I(id, x, y, w, d, () => [P([.08, .08, 0, w - .16, d - .16, 14], p => {
-    const n = seeded(x * 31 + y * 7 + 3); p.box(.08, .08, 0, w - .16, d - .16, 4, '#cbbda5', '#5d4a35');
-    const q = []; for (let i = 0; i < w * d * 11; i++) q.push([.2 + n() * (w - .4), .2 + n() * (d - .4), n()]); q.sort((a, b) => a[0] + a[1] - b[0] - b[1]).forEach(([a, b, k]) => { const [X, Y] = p.pt(a, b, 4), h = 4 + (k * 5 | 0); p.px(X, Y - h, 1, h, '#4f8446'); p.px(X + 1, Y - 3, 2, 2, '#6da159'); p.px(X - 1, Y - h - 2, 3, 3, cols[k * cols.length | 0]); p.px(X, Y - h - 1, 1, 1, '#fff1c4'); });
-  })]);
+  const flowers = (id, x, y, w, d, cols) => I(id, x, y, w, d, () => [P([.08, .08, 0, w - .16, d - .16, 14], p => Mato.flores(p, w, d, cols, x * 7 + y * 3))]);
   // a door leaf that can be clicked, standing just in front of its wall
   const door = (id, x, y, side, n, face, o) => I(id, x, y, side === 'y' ? n : 1, side === 'y' ? 1 : n, () => [P(side === 'y' ? [0, .01, 0, n, .04, 54] : [.01, 0, 0, .04, n, 54], p => p.decal(side === 'y' ? [0, .05, 54] : [.05, 0, 54], side, art(n * 16, 54, r => face(r, n * 16, 54))))], { noSolid: true, noShadow: true, verb: 'Entrar', portal: true, ...o });
   const leaf = (col, glass, sign) => (r, w, h) => {
@@ -114,26 +103,26 @@
   function streetFloor(x, y) {
     const k = grain(x, y), tx = Math.floor(x), ty = Math.floor(y);
     if (x >= 40) { // the new stretch: boulevard, burgerQueen terrace, skate corner and flower lawns
-      if (y < 3) return y > 2.82 ? '#e4dccb' : f(x, 1.5) < .05 || f(y, 1.5) < .06 ? '#a89b87' : (Math.floor(x / 1.5) + Math.floor(y / 1.5)) % 2 ? '#c9b99c' : '#d3c4a8';
+      if (y < 3) return y > 2.82 ? '#e4dccb' : Piso.laje(x, y);
       if (x > 41.6 && x < 58.4 && y < 9.2) { const e = Math.min(x - 41.6, 58.4 - x, 9.2 - y); return e < .14 ? '#7a2f5d' : (Math.floor(x) + Math.floor(y)) % 2 ? k < .1 ? '#f0e2c8' : '#fff3dc' : k < .1 ? '#cf6590' : '#d9739c'; }
-      if (y > 10.2 && y < 12.8) return f(x, .8) < .06 || f(y, .8) < .07 ? '#b7a88f' : k < .12 ? '#cbbda5' : '#d9ccb2';
-      if (x > 48.7 && x < 51.3 && y >= 9.2 && y < 11.5) return f(x, .8) < .06 || f(y, .8) < .07 ? '#b7a88f' : '#d9ccb2';
+      if (y > 10.2 && y < 12.8) return Piso.pedra(x, y);
+      if (x > 48.7 && x < 51.3 && y >= 9.2 && y < 11.5) return Piso.pedra(x, y);
       if (y > 13.6 && y < 19 && x > 49 && x < 61) { const e = Math.min(x - 49, 61 - x, y - 13.6, 19 - y); return e < .16 ? '#565b66' : f(x + y, 4) < .12 ? '#8fd3e0' : k < .1 ? '#9aa0aa' : '#a5abb5'; }
     }
-    if (x < 2.8) return f(x, 1) < .05 || f(y, 1) < .05 ? '#b3aa9a' : k < .08 ? '#c0b7a6' : '#cbc2b1';
+    if (x < 2.8) return Piso.laje(x, y);
     if (x < 3) return '#e4dccb'; if (x > 9 && x < 9.2) return '#e4dccb';
     if (x < 9) {
       if (y > 9 && y < 12.4 && x > 3.4 && x < 8.6) return f(y - 9, .9) < .5 ? '#e9e4d8' : '#565b66'; // crossing
-      if (x > 5.92 && x < 6.08 && f(y, 2) < 1.1 && (y < 8.2 || y > 13)) return '#e6b94f'; return k < .1 ? '#50555f' : k > .93 ? '#6b707b' : '#5b606b';
+      if (x > 5.92 && x < 6.08 && f(y, 2) < 1.1 && (y < 8.2 || y > 13)) return '#e6b94f'; return Piso.asfalto(x, y);
     }
-    if (x < 11.3) return wave(y, x) ? '#3f434c' : k < .1 ? '#ddd5c4' : '#ece5d6';
-    if (y < 3) return y > 2.82 ? '#e4dccb' : f(x, 1.5) < .05 || f(y, 1.5) < .06 ? '#a89b87' : (Math.floor(x / 1.5) + Math.floor(y / 1.5)) % 2 ? '#c9b99c' : '#d3c4a8';
+    if (x < 11.3) return Piso.mosaico(x, y, wave(y, x));
+    if (y < 3) return y > 2.82 ? '#e4dccb' : Piso.laje(x, y);
     const d = Math.hypot(x - 25, y - 11.5); // the round of the fountain
-    if (d < 6.6) { if (d > 6.4) return '#a89b87'; const a = Math.atan2(y - 11.5, x - 25) / 6.2832 * 28; return d > 4.7 && d < 5.5 ? (f(a) < .5 ? '#c4562f' : '#e9dfcd') : f(d, .8) < .06 || f(a + (Math.floor(d / .8) % 2) * .5, 2) < .06 ? '#b7a88f' : k < .12 ? '#cbbda5' : '#d9ccb2'; }
+    if (d < 6.6) { if (d > 6.4) return '#a89b87'; const a = Math.atan2(y - 11.5, x - 25) / 6.2832 * 28; return d > 4.7 && d < 5.5 ? Piso.mosaico(x, y, f(a) < .5 ? 'telha' : 0) : Piso.laje(a * 32 / 28, d + 1.45); }
     const path = (y > 10.2 && y < 12.8 && (x < 32.6 || x > 39.2)) || (x > 15.7 && x < 18.3 && y < 11.5) || (x > 23.7 && x < 26.3 && y > 11);
-    if (path) return f(x, .8) < .06 || f(y, .8) < .07 ? '#b7a88f' : k < .12 ? '#cbbda5' : '#d9ccb2';
+    if (path) return Piso.pedra(x, y);
     if (x > 32.5 && x < 39.3 && y > 8.3 && y < 15.6) { const e = Math.min(x - 32.5, 39.3 - x, y - 8.3, 15.6 - y); return e < .16 ? '#8a5a3a' : k < .12 ? '#d9b878' : k > .92 ? '#f0d9a2' : '#e6c98c'; } // sandpit of the playground
-    if (k > .994 && (tx + ty) % 3 === 0) return ['#f7ecd0', '#e8b53a', '#d98ab8'][tx % 3]; return k < .08 ? '#4f8446' : k < .16 ? '#83b468' : (tx + ty) % 2 ? '#6da159' : '#69995a';
+    return Piso.relva(x + LOT, y);
   }
   // two swings; `on` is a string such as "1-" that says which are taken, so an empty swing hangs still
   const SWING = [0, .12, .17, .12, 0, -.12, -.17, -.12];
@@ -149,10 +138,10 @@
     p.px(a - 5, b - 19, 10, 4, INK); p.px(a - 4, b - 18, 8, 2, C.gold); p.oval(a, b - 26, 9, 9, INK); p.oval(a, b - 26, 8, 8, '#6fc3d6'); p.oval(a - 1, b - 27, 6, 6, '#a6e3ea'); const s = [[-3, -24], [1, -22], [3, -26], [0, -29]][fr % 4]; p.px(a + s[0], b + s[1], 3, 2, '#c9a4ec'); p.px(a - s[0], b + s[1] + 1, 2, 2, '#fbfcff'); p.px(a - 5, b - 31, 3, 2, '#ffffff');
   })], { label: 'Bola de cristal', verb: 'Perguntar ao Haiku', anim: 4, always, use: [[13, 4, 'nx'], [12, 5, 'ny'], [11, 4, 'px']] });
   const fountain = I('fonte', 23, 10, 4, 3, (on, fr) => [P([.1, .1, 0, 3.8, 2.8, 12], p => {
-    const [a, b] = p.pt(2, 1.5); p.oval(a, b, 50, 25, '#8d8373'); p.px(a - 50, b - 9, 100, 9, '#b9ad9b'); p.px(a + 22, b - 9, 28, 9, '#a2967f'); p.oval(a, b, 50, 25, '#b9ad9b'); p.oval(a, b - 9, 50, 25, '#e4dac6'); p.oval(a, b - 9, 44, 21, '#8d8373'); p.oval(a, b - 7, 43, 20, '#5fa8bf'); p.oval(a, b - 7, 36, 16, '#74bccf');
+    const [a, b] = p.pt(2, 1.5); p.oval(a, b, 50, 25, '#8d8373'); p.px(a - 50, b - 9, 100, 9, '#b9ad9b'); p.px(a + 22, b - 9, 28, 9, '#a2967f'); p.oval(a, b, 50, 25, '#b9ad9b'); p.oval(a, b - 9, 50, 25, '#e4dac6'); p.oval(a, b - 9, 44, 21, '#8d8373'); p.oval(a, b - 7, 43, 20, '#2f86a3'); p.oval(a, b - 6, 36, 15, '#3f9ab3');
     for (let i = 0; i < 14; i++) { const w = i * 2.4, d = 16 + (i * 7 + fr * 5) % 22; p.px(a + Math.cos(w) * d * .95, b - 7 + Math.sin(w) * d * .42, 5, 1, '#c5ecf2'); }
   }), P([1.5, 1.1, 12, 1, .8, 40], p => {
-    const [a, b] = p.pt(2, 1.5, 5); p.px(a - 4, b - 22, 8, 24, '#cfc3ac'); p.px(a + 1, b - 22, 3, 24, '#a79b8a'); p.oval(a, b - 22, 17, 7, '#a79b8a'); p.oval(a, b - 24, 17, 7, '#e4dac6'); p.oval(a, b - 24, 14, 5, '#74bccf'); p.px(a - 2, b - 34, 4, 11, '#cfc3ac');
+    const [a, b] = p.pt(2, 1.5, 5); p.px(a - 4, b - 22, 8, 24, '#cfc3ac'); p.px(a + 1, b - 22, 3, 24, '#a79b8a'); p.oval(a, b - 22, 17, 7, '#a79b8a'); p.oval(a, b - 24, 17, 7, '#e4dac6'); p.oval(a, b - 24, 14, 5, '#3f9ab3'); p.px(a - 2, b - 34, 4, 11, '#cfc3ac');
     for (let i = 0; i < 9; i++) { const s = i - 4, e = (fr / 4 + i * .3) % 1; p.px(a + s * 1.3 * (1 + e), b - 34 - Math.sin(e * 3.14) * 8 + e * 9, 1, 2, '#e9fafc'); }
     [-15, -8, 8, 15].forEach((x, i) => { for (let j = 0; j < 20; j++) if ((j + fr * 2 + i) % 5) p.px(a + x, b - 21 + j, 1, 1, j % 3 ? '#a9dfe9' : '#ffffff'); });
   })], { label: 'Fonte', verb: 'Jogar uma moeda', always: true, anim: 4, wish: true, use: [[22, 11, 'px'], [27, 11, 'nx'], [24, 13, 'ny'], [25, 13, 'ny'], [24, 9, 'py'], [25, 9, 'py']] });
@@ -184,10 +173,10 @@
   /* where the house used to be: the little terminal where the bus leaves who arrives in town */
   const terminal = (x, y) => {
     const k = grain(x, y), t = Math.floor(x) + Math.floor(y), pista = (m = 0) => y > .8 - m && y < 4.4 + m && x > 8 - m || x > 8 - m && x < 11.7 + m && y > .8 - m && y < 13.6 + m;
-    if (pista()) { if (x > 8.35 && x < 8.5 && y > 4.6 && y < 13 || y > 13.05 && y < 13.2 && x > 8.35 && x < 11.4) return '#e6b94f'; if (x > 11.7 && y > 2.5 && y < 2.62 && f(x, 1.4) < .8) return '#e9e4d8'; return k < .1 ? '#50555f' : k > .93 ? '#6b707b' : '#5b606b'; }
+    if (pista()) { if (x > 8.35 && x < 8.5 && y > 4.6 && y < 13 || y > 13.05 && y < 13.2 && x > 8.35 && x < 11.4) return '#e6b94f'; if (x > 11.7 && y > 2.5 && y < 2.62 && f(x, 1.4) < .8) return '#e9e4d8'; return Piso.asfalto(x, y); }
     if (x < LOT + 2.8 && pista(.2)) return '#e4dccb'; if (x > LOT) return null;
-    if (x > 11.7 || x > .8 && y > 1.2 && y < 13.4 || y > 9 && y < 11.4) { const e = Math.min(x - .8, y - 1.2, 13.4 - y); return x < 7.8 && e < .16 && !(y > 9 && y < 11.4) ? '#a89b87' : f(x, 1.5) < .05 || f(y, 1.5) < .06 ? '#a89b87' : (Math.floor(x / 1.5) + Math.floor(y / 1.5)) % 2 ? '#dcb894' : '#e8cdaa'; }
-    return k > .994 && t % 3 === 0 ? ['#f7ecd0', '#e8b53a', '#d98ab8'][Math.floor(x) % 3] : k < .08 ? '#4f8446' : k < .16 ? '#83b468' : t % 2 ? '#6da159' : '#69995a';
+    if (x > 11.7 || x > .8 && y > 1.2 && y < 13.4 || y > 9 && y < 11.4) { const e = Math.min(x - .8, y - 1.2, 13.4 - y); return x < 7.8 && e < .16 && !(y > 9 && y < 11.4) ? '#a89b87' : Piso.laje(x, y, 1); }
+    return Piso.relva(x, y);
   };
   const welcome = I('boasVindas', 1, 3, 5, 1, () => [P([0, .3, 0, 5, .4, 52], p => { [.3, 4.5].forEach(x => p.box(x, .4, 0, .2, .2, 44, '#8a5a3a')); p.box(0, .4, 14, 5, .2, 36, '#2f6b4f', '#4f8a6a'); p.decal([0, .61, 50], 'y', art(80, 36, r => { r(0, 0, 80, 36, '#2f6b4f'); r(2, 2, 76, 32, '#f7ecd0'); r(3, 3, 74, 30, '#2f6b4f'); write(r, 'BEM VINDO A', 18, 6, 1, '#f7ecd0'); write(r, 'TAMOAI', 17, 15, 2, '#f0b93a'); r(17, 28, 46, 1, '#6da159'); })); })], { label: 'Placa de boas-vindas', verb: 'Ler', brinca: ['“Bem-vindo a tamoAI! População: você e mais um pouquinho.”', '“Praia ao sul, neve ao norte, vizinhos por todo lado.”'], use: [[2, 4, 'ny'], [3, 4, 'ny'], [4, 4, 'ny']] });
   const plaza = [welcome, bench('bancoPt1', 6, 6, 'px'), bench('bancoPt2', 6, 11, 'px'), post('postePt1', 7, 4), post('postePt2', 7, 13), post('postePt3', 12, 14), tree('arvPt1', 1, 15), tree('arvPt2', 4, 17, 1), tree('arvPt3', 8, 16), tree('arvPt4', 11, 18, 1), tree('arvPt5', 3, 7), flowers('florPt1', 1, 5, 4, 1, ['#d9478a', '#f08bb4', '#fff1c4']), flowers('florPt2', 2, 12, 3, 1, ['#e8b53a', '#f28c38', '#fff1c4']), flowers('florPt3', 6, 18, 2, 1, ['#8c79b8', '#c7b3e6', '#f7ecd0'])];

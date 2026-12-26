@@ -108,7 +108,7 @@
     return c;
   }
   function lampsOf(n) {
-    if (n > 1) { const L = (Casa.PLACES[n].lamps || []).slice(); if (n === 3 && on.lareira) L.push([15, 4.5, 130]); if (n === 91 && on.carro) L.push([Terras.PORTAO[0] - 91 * UP - 2, 4.6, 110]); return L; }
+    if (n > 1) { const L = (Casa.PLACES[n].lamps || []).slice(); Casa.ITEMS.forEach(i => { const x = i.x - n * UP; if (i.luz && isle(i.x) === n && !L.some(([a, b]) => Math.hypot(a - x, b - i.y) < 2.2)) L.push([x, i.y, 85]); }); if (n === 3 && on.lareira) L.push([15, 4.5, 130]); if (n === 91 && on.carro) L.push([Terras.PORTAO[0] - 91 * UP - 2, 4.6, 110]); return L; }
     if (n) { const M = LAMPS_UP.slice(); [['abS1', 4], ['abS2', 9], ['abM1', 17], ['abM2', 21], ['ab21', 26], ['ab22', 30]].forEach(([k, x]) => { if (on[k]) M.push([x, 3.5, 55]); }); return M; }
     const L = LAMPS.slice(); if (on.abajur) L.push([24.4, 15.6, 80]); if (on.aparador) L.push([14.2, 8, 50]); if (on.carro) L.push([35, 4.6, 110]); if (on.churrasq) L.push([5, 15, 70]); if (on.fogo) L.push([3, 9, 120]); return L;
   }
@@ -119,7 +119,7 @@
   const same = (a, b) => !!a && a.x === b.x && a.y === b.y, taken = s => npcs.some(p => same(p.seat, s)) || [...folk.values()].some(p => !p.mine && (same(p.seat, s) || same(p.sitting, s))), crowded = (x, y) => [...folk.values()].some(p => !p.mine && p.goal && p.goal[0] === x && p.goal[1] === y);
   const swings = Casa.ITEMS.filter(i => i.swing), swingOf = s => { for (const i of swings) { const k = i.seats.indexOf(s); if (k >= 0) return [i, k]; } return null; };
   const THRONES = new Set(Casa.ITEMS.filter(i => i.label === 'Vaso').flatMap(i => i.seats));
-  const VERSAO = '3.1.16'; // goes up with every update of the game
+  const VERSAO = '3.2'; // goes up with every update of the game
   let mark = null, climbing = false, cover = false;
   // A new order in mid step finishes the step first, so nobody slides back to the last tile
   const heading = p => p.route.length && !p.seat ? [Math.sign(p.route[0][0] - p.x), Math.sign(p.route[0][1] - p.y)] : [0, 0];
@@ -978,7 +978,8 @@
   function sortVisible(top = isle(me)) {
     const z = here(), vis = [], seen = new Set(), out = [], box = { sx: cam.x, sy: cam.y, img: { width: view.w, height: view.h } };
     const home = isle(me), frente = top !== home && FUNDO.indexOf(top) > FUNDO.indexOf(home), [mx, my] = Casa.toScreen(...(([x, y]) => [x + .5, y + .5])(top === home ? [me.x, me.y] : (([a, b]) => [me.x + a, me.y + b])(desvio(home, top)))), perto = { sx: mx - 70, sy: my - 80, img: { width: 140, height: 90 } };
-    (porIlha[top] || []).forEach(n => { const want = frente ? ((n.box[1] < 1.2 || n.item?.predio) && rects(n.get(), perto) ? .12 : 1) : n.item?.predio ? (top === home && me.y < n.box[1] && rects(n.get(), perto) ? .12 : 1) : n.tall ? (n.wall.tall(z) ? 1 : 0) : n.ghost && n.ghost.split(' ').includes(z) ? 0 : n.flight2 && climbing === true && !top && me.y < 14.4 && me.x > 24.4 ? .25 : 1; n.a = calm ? want : n.a + (want - n.a) * .22; if (Math.abs(n.a - want) < .02) n.a = want; if (n.a > 0 && rects(n.get(), box)) vis.push(n); });
+    const [ux, uy] = top === home ? [me.x, me.y] : (([a, b]) => [me.x + a, me.y + b])(desvio(home, top)), corpo = { sx: mx - 9, sy: my - 46, img: { width: 18, height: 40 } };
+    (porIlha[top] || []).forEach(n => { const want = n.item?.copa && n.item.w === 1 && n.item.copa > 20 && n.box[0] + n.box[1] > ux + uy + .3 && rects(n.get(), corpo) ? .4 : frente ? ((n.box[1] < 1.2 || n.item?.predio) && rects(n.get(), perto) ? .12 : 1) : n.item?.predio ? (top === home && me.y < n.box[1] && rects(n.get(), perto) ? .12 : 1) : n.tall ? (n.wall.tall(z) ? 1 : 0) : n.ghost && n.ghost.split(' ').includes(z) ? 0 : n.flight2 && climbing === true && !top && me.y < 14.4 && me.x > 24.4 ? .25 : 1; n.a = calm ? want : n.a + (want - n.a) * .22; if (Math.abs(n.a - want) < .02) n.a = want; if (n.a > 0 && rects(n.get(), box)) vis.push(n); });
     const extra = new Map(), avs = [];
     [...folk.values(), ...npcs, dog].forEach(p => { if (isle(p) !== top) return;
       const s = p.seat, h = s ? p.hop : 1, px = p.x + (s ? s.ox : .5), py = p.y + (s ? s.oy : .5), z0 = s ? s.z : p === me && climbing === true && !top && p.x > 24.4 ? Casa.stair(p.x, p.y) : 0; let [ax, ay] = Casa.toScreen(px, py, s ? s.lie ? s.z : s.z - 7 : z0);
@@ -1007,7 +1008,7 @@
   }
   const noite = { c: document.createElement('canvas') };
   // the sea around the island: the same colour as the edge of the last pieces, with short waves that stay on the water
-  function mar(now) { g.fillStyle = Terras.AGUA; g.fillRect(0, 0, view.w, view.h); const [a, b] = salto(2), X = cam.x + a, Y = cam.y + b, t = calm ? 0 : now / 900; for (let i = Math.floor(X / 46) - 1; i * 46 < X + view.w; i++) for (let j = Math.floor(Y / 22) - 1; j * 22 < Y + view.h; j++) { const h = Math.sin(i * 12.9 + j * 78.2) * 43758.5, k = h - Math.floor(h), s = Math.sin(t + k * 20); if (k < .25 || s < -.2) continue; g.fillStyle = k > .6 ? '#5fb3ca' : '#3f97b3'; g.fillRect(Math.round(i * 46 + k * 40 - X), Math.round(j * 22 + k * 113 % 20 - Y), Math.round(6 + s * 8), 1); } }
+  function mar(now) { const [a, b] = salto(2); Mar.pinta(g, cam.x + a, cam.y + b, view.w, view.h, calm ? 0 : now); }
   // land that is still being painted shows in its plain colour, never as a hole of sea
   function rascunho(chao, prontas) { FUNDO.forEach(n => { if (Terras.COSTA[n] || prontas.some(q => q.n === n)) return; const [a, b] = salto(n), w = MUNDO[n][2], l = [[0, 0], [w, 0], [w, 20], [0, 20]].map(([x, y]) => { const [X, Y] = Casa.toScreen(n * UP + x, y); return [X - chao.x - a, Y - chao.y - b]; }), xs = l.map(q => q[0]), ys = l.map(q => q[1]); if (Math.max(...xs) < 0 || Math.max(...ys) < 0 || Math.min(...xs) > view.w || Math.min(...ys) > view.h) return; g.fillStyle = { n: '#ebf2fa', m: '#9db894', g: '#69995a', a: '#ecd3a0', c: '#c4b9a4' }[MUNDO[n][3]]; g.beginPath(); l.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.fill(); }); }
   function draw(now, dt) {
@@ -1015,7 +1016,7 @@
    
     if (!cam) cam = { fx: gx, fy: gy }; const k = calm ? 1 : 1 - Math.exp(-dt * 7), snap = v => Math.round(v * zoom) / zoom; cam.fx += (gx - cam.fx) * k; cam.fy += (gy - cam.fy) * k; const [ax, ay] = Casa.toScreen(me.x + .5, me.y + .5); cam.x = snap(ax) - snap(ax - cam.fx); cam.y = snap(ay) - snap(ay - cam.fy); /* same rounding as the character, so it does not shiver */ g.setTransform(zoom, 0, 0, zoom, 0, 0); g.imageSmoothingEnabled = false;
     g.globalCompositeOperation = 'source-over'; if (MUNDO[isle(me)]) mar(now); else if (luz().ceu) g.drawImage(skyOf(), 0, 0); else { g.fillStyle = luz().fundo; g.fillRect(0, 0, view.w, view.h); } const place = isle(me), chao = cam, partes = vizinhas(place).map(n => { const [a, b] = salto(n), [u, v] = OFF(n), S = Casa.sizeOf(n), q = { n, s: [a, b], cam: { ...chao, x: chao.x + a, y: chao.y + b }, x: u - chao.x - a, y: v - chao.y - b, w: S.w, h: S.h }; return q; }).filter(q => q.n === place || q.x < view.w && q.y < view.h && q.x + q.w > 0 && q.y + q.h > 0 && feitas.has(q.n) && sheets[q.n]);
-    garante(place); if (MUNDO[place]) rascunho(chao, partes); partes.forEach(q => g.drawImage(sheet(q.n), q.x, q.y));
+    garante(place); if (MUNDO[place]) rascunho(chao, partes); partes.forEach(q => g.drawImage(sheet(q.n), q.x, q.y)); if (MUNDO[place]) { const [a, b] = salto(2), [u, v] = Casa.toScreen(2 * UP, 0); Mar.ondas(g, cam.x + a - u, cam.y + b - v, view.w, view.h, calm ? null : now); Mar.corrente(g, cam.x + a - u, cam.y + b - v, view.w, view.h, calm ? 0 : now); }
     const tile = (x, y, col) => { [x, y] = daqui(x, y); const [a, b] = Casa.toScreen(x + .5, y); g.fillStyle = col; const X = a - 8 - cam.x, Y = b - 4 - cam.y; for (let i = 0; i < 16; i++) { const h = Math.floor(i / 2); [[X - 1 - i, Y + h], [X + i, Y + h], [X - 1 - i, Y + 15 - h], [X + i, Y + 15 - h]].forEach(q => g.fillRect(q[0], q[1], 1, 1)); } };
     if (hover && !hover.it) tile(hover.x, hover.y, '#ffffff'); if (mark) tile(mark.x, mark.y, '#e8623a');
     drawn = []; [...folk.values(), ...npcs, dog].forEach(p => { p.av = null; });
@@ -1075,6 +1076,7 @@
     if (luz().luz && MUNDO[place]) { // several streets in sight: the lamps of all of them on one sheet, brightest wins, then over the scene
       const c = noite.c, q = c.getContext('2d'); if (c.width !== view.w || c.height !== view.h) { c.width = view.w; c.height = view.h; } q.globalCompositeOperation = 'source-over'; q.fillStyle = luz().luz; q.fillRect(0, 0, view.w, view.h); q.globalCompositeOperation = 'lighten'; partes.forEach(p => q.drawImage(darkOf(p.n), Math.round(p.x), Math.round(p.y))); g.globalCompositeOperation = 'multiply'; g.drawImage(c, 0, 0); g.globalCompositeOperation = 'source-over';
     } else if (luz().luz) { const { x, y } = partes.find(q => q.n === place), S = Casa.sizeOf(place); g.globalCompositeOperation = 'multiply'; g.fillStyle = luz().luz; g.fillRect(0, 0, view.w, y); g.fillRect(0, y + S.h, view.w, view.h); g.fillRect(0, Math.max(0, y), x, S.h + Math.min(0, y)); g.fillRect(x + S.w, Math.max(0, y), view.w, S.h + Math.min(0, y)); g.drawImage(darkOf(place), x, y); g.globalCompositeOperation = 'source-over'; }
+    if (luz().luz) { g.globalCompositeOperation = 'lighter'; partes.forEach(q => { const o = q.n * UP; (porIlha[q.n] || []).forEach(({ item: i }) => { if (!i?.luz) return; const u = i.x - o + .5, v = i.y + .5, X = Math.round(q.x + S.ox + (u - v) * 16), Y = Math.round(q.y + S.oy + (u + v) * 8 - i.luz); if (X > -40 && Y > -40 && X < view.w + 40 && Y < view.h + 40) g.drawImage(Mato.brilho(), X - 32, Y - 32); }); }); g.globalCompositeOperation = 'source-over'; }
     if (place > 3 && lugar()?.sobre) { g.save(); lugar().sobre(g, J); g.restore(); g.imageSmoothingEnabled = false; } if (Moradia.arrumando) { g.save(); Moradia.sobre(g); g.restore(); }
     if (veil) { const e = (performance.now() - veil.t) / 240; g.globalAlpha = Math.max(0, Math.min(1, e < 1 ? e : 2.2 - e)); g.fillStyle = '#1d2130'; g.fillRect(0, 0, view.w, view.h); g.globalAlpha = 1; if (e > 2.2 && !veil.fn) veil = null; }
     [...folk.values(), ...npcs].forEach(p => { if (!p.av) { p.el.hidden = true; return; } const c = p.av.cam || cam, X = (p.av.ax - c.x) * zoom, Y = (p.av.ay - c.y - 37) * zoom, w = p.st.offsetWidth / 2 + 8, off = X < -40 || X > innerWidth + 40 || Y < -40 || Y > innerHeight + 160; p.el.hidden = off; if (off) return; p.nm.style.visibility = CUDDLE[doing(p)] ? 'hidden' : ''; p.el.style.transform = `translate(${Math.round(X)}px,${Math.round(Y)}px)`; p.st.style.marginLeft = Math.max(w - X, Math.min(0, innerWidth - w - X)) + 'px'; });

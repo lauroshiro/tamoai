@@ -154,12 +154,14 @@ const Casa = (() => {
     ...UPPER
   ];
 
+  const iguais = new Map();
   function sprite(fp, draw, line, ghost, small) {
+    const chave = draw.chave && draw.chave + '|' + fp.slice(0, 5) + (line ? 1 : 0), ja = chave && iguais.get(chave); if (ja) return { ...ja, fp, ghost };
     const W = small ? 80 : 620, H = small ? 200 : 500, ox = small ? 40 : 310, oy = small ? 150 : 230, big = cv(W, H); draw(new Pen(big, ox, oy)); if (line) outline(big, INK);
     const d = big.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, W, H).data; let a = W, b = H, c = 0, e = 0;
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (d[(y * W + x) * 4 + 3]) { if (x < a) a = x; if (y < b) b = y; if (x >= c) c = x + 1; if (y >= e) e = y + 1; }
     const img = cv(Math.max(1, c - a), Math.max(1, e - b)); img.getContext('2d').drawImage(big, -a, -b);
-    return { fp, img, dx: a - ox, dy: b - oy, ghost };
+    const r = { fp, img, dx: a - ox, dy: b - oy, ghost }; if (chave) iguais.set(chave, r); return r;
   }
   function buildWalls(WALLS = Casa.WALLS) {
     const out = [], cap = '#2b2a2c';
@@ -200,7 +202,7 @@ const Casa = (() => {
   function floorColor(x, y) {
     const tx = Math.floor(x), ty = Math.floor(y), n = ((tx * 73 + ty * 151) % 17) / 17, f = (v, m = 1) => ((v % m) + m) % m;
     const wood = (u, v) => { const r = Math.floor(v * 3), s = f(r * .37 + u, 2); return f(v * 3) < .12 || s < .05 ? '#a06f4c' : ['#c4916a', '#cc9b74', '#bd8a62'][(r * 7 + Math.floor(r * .37 + u) * 3) % 3 | 0]; };
-    const grass = () => { const h = Math.sin(x * 91.7 + y * 47.3) * 43758.5, k = h - Math.floor(h); return k < .08 ? '#4f8446' : k < .16 ? '#83b468' : (tx + ty) % 2 ? '#6da159' : '#69995a'; };
+    const grass = () => Piso.relva(x - 119, y - 20);
     const conc = k => f(x, 2) < .05 || f(y, 2) < .05 ? '#99968f' : mix(k, '#8f8c86', n * .18);
     const z = zone(tx, ty);
     if (z === 'deck') { if (y > 6.9 && x < 6) return wood(x, y); return x < 2.2 || y < 1.1 ? grass() : conc('#c0bcb3'); }
@@ -231,7 +233,7 @@ const Casa = (() => {
   let chao0 = null; function bakeFloor(guarda) {
     const c = cv(SCENE.w, SCENE.h), p = new Pen(c, SCENE.ox, SCENE.oy);
     if (chao0) c.getContext('2d').drawImage(chao0, 0, 0); else { chaoVazio(p); if (guarda) { chao0 = cv(SCENE.w, SCENE.h); chao0.getContext('2d').drawImage(c, 0, 0); } }
-    ITEMS.forEach(i => { if (!i.noShadow && isle(i.x) === 0) p.flat(i.x + .1, i.y + .14, i.w + .12, i.d + .06, 0, 'rgba(42,35,80,.2)'); });
+    ITEMS.forEach(i => { if (i.copa && isle(i.x) === 0) { const [a, b] = p.pt(i.x + .5, i.y + .5).map(Math.round); p.oval(a + 5, b + 2, i.copa, i.copa * .42, 'rgba(26,38,62,.24)'); } else if (!i.noShadow && isle(i.x) === 0) p.flat(i.x + .1, i.y + .14, i.w + .12, i.d + .06, 0, 'rgba(42,35,80,.2)'); });
     WALLS.forEach(w => { if (wallIsle(w)) return; const s = 'rgba(42,35,80,.16)'; for (let t = w.a; t < w.b; t++) if (!(w.doors || []).includes(t)) w.ax === 'Y' ? p.flat(t, w.c, 1, .3, 0, s) : p.flat(w.c, t, .3, 1, 0, s); });
     return outline(c, INK);
   }
@@ -246,7 +248,7 @@ const Casa = (() => {
   const sizeOf = n => { const L = n > 1 && PLACES[n]; return L ? { w: SCENE.ox + L.rect[2] * 16 + 24, h: SCENE.oy + (L.rect[2] + L.rect[3]) * 8 + 40 } : SCENE; };
   const forget = n => ITEMS.forEach(i => { if (isle(i.x) === n) for (const k in spriteCache) if (k.startsWith(i.id + '|')) delete spriteCache[k]; });
   // borda(n, x, y): colour lent by the neighbour at the edge of a piece of the big map (terras.js), or null
-  const hooks = { borda: null, limpa: null }, RGB = {}, tinta = c => RGB[c] ??= /^#[0-9a-f]{6}$/i.test(c) ? (255 << 24 | parseInt(c.slice(5, 7), 16) << 16 | parseInt(c.slice(3, 5), 16) << 8 | parseInt(c.slice(1, 3), 16)) >>> 0 : 0;
+  const hooks = { borda: null, limpa: null }, RGB = {}, tinta = c => RGB[c] ??= /^#[0-9a-f]{6}([0-9a-f]{2})?$/i.test(c) ? ((c.length > 7 ? parseInt(c.slice(7, 9), 16) : 255) << 24 | parseInt(c.slice(5, 7), 16) << 16 | parseInt(c.slice(3, 5), 16) << 8 | parseInt(c.slice(1, 3), 16)) >>> 0 : 0;
   // painted a few rows at a time, so that walking does not stop; the last value is the finished sheet
   function* bakeSteps(n) {
     const S = sizeOf(n), c = cv(S.w, S.h), p = new Pen(c, SCENE.ox, SCENE.oy), L = PLACES[n], [x0, y0, x1, y1] = L.rect, o = n * UP, W = (x1 - y0 - x0 + y1) * 16, X0 = (x0 - y1) * 16, R = 8, img = new ImageData(W, R), px = new Uint32Array(img.data.buffer), folha = L.solta ? c : cv(W, (x1 + y1 - x0 - y0) * 8), q = folha.getContext('2d'), [fx, fy] = L.solta ? [SCENE.ox + X0, SCENE.oy] : [0, -(x0 + y0) * 8]; // rows go straight to a sheet that is never reused: Safari may copy a canvas late. solta: joins other pieces, so no slab and no outline
@@ -255,7 +257,7 @@ const Casa = (() => {
       for (let j = 0; j < R; j++) for (let i = 0; i < W; i++) { const a = (i + X0 + .5) / 16, b = (s0 + j + .5) / 8, x = (a + b) / 2, y = (b - a) / 2; if (x < x0 || y < y0 || x >= x1 || y >= y1) continue; const k = L.solta && hooks.borda?.(n, x, y) || L.floor(x, y); if (k) px[j * W + i] = tinta(k); }
       q.putImageData(img, fx, fy + s0); yield; }
     if (folha !== c) c.getContext('2d').drawImage(folha, SCENE.ox + X0, SCENE.oy + (x0 + y0) * 8);
-    ITEMS.forEach(i => { if (!i.noShadow && isle(i.x) === n) p.flat(i.x - o + .1, i.y + .14, i.w + .12, i.d + .06, 0, 'rgba(42,35,80,.2)'); });
+    ITEMS.forEach(i => { if (i.copa && isle(i.x) === n) { const [a, b] = p.pt(i.x - o + .5, i.y + .5).map(Math.round); p.oval(a + 5, b + 2, i.copa, i.copa * .42, 'rgba(26,38,62,.24)'); } else if (!i.noShadow && isle(i.x) === n) p.flat(i.x - o + .1, i.y + .14, i.w + .12, i.d + .06, 0, 'rgba(42,35,80,.2)'); });
     WALLS.forEach(w => { if (wallIsle(w) !== n) return; const Y = w.ax === 'Y'; for (let t = w.a; t < w.b; t++) if (!(w.doors || []).includes(t)) Y ? p.flat(t - o, w.c, 1, .3, 0, 'rgba(42,35,80,.16)') : p.flat(w.c - o, t, .3, 1, 0, 'rgba(42,35,80,.16)'); });
     return L.solta ? c : outline(c, INK);
   }
@@ -440,7 +442,7 @@ const Casa = (() => {
       if (on) [[.62, 1.04], [2.57, 3]].forEach(([a, b]) => p.quad([[7.95, a, 0], [7.95, b, 0], [9.2, b + .3, 0], [9.2, a - .3, 0]], 'rgba(255,240,170,.35)'));
     })], { label: 'Geep Compass Night Eagle', verb: ['Acender os faróis', 'Apagar os faróis'], use: [[29, 7, 'ny'], [28, 7, 'ny'], [30, 7, 'ny']], say: ['Bi-bi!', 'Faróis apagados.'] }),
     I('oliveira', 36, 15, 1, 1, () => [P([.3, .3, 0, .4, .4, 62], p => { const [x, y] = p.pt(.5, .5, 0); p.fill([[x - 3, y], [x + 3, y], [x + 1, y - 26], [x - 2, y - 26]], '#8a7560'); p.leaf(x, y - 18, x - 14, y - 38, 1.6, '#8a7560'); p.leaf(x, y - 18, x + 13, y - 40, 1.6, '#8a7560'); const n = seeded(77); [['#6f8a63', 0], ['#8ea57c', -3], ['#b3c49b', -6]].forEach(([k, o], j) => { for (let i = 0; i < 120 - j * 35; i++) { const a = n() * 6.3, r = Math.sqrt(n()); p.px(x + Math.cos(a) * r * 21 + o / 2, y - 42 + Math.sin(a) * r * 15 + o, 3, 2, k); } }); })]),
-    ...[[33, 13], [33, 15], [33, 17], [38, 13], [39, 17], [31, 19]].map(([x, y], i) => I('lavanda' + i, x, y, 1, 1, () => [P([.15, .15, 0, .7, .7, 16], p => { const n = seeded(i * 91 + 7); for (let k = 0; k < 15; k++) { const [a, b] = p.pt(.2 + n() * .6, .2 + n() * .6, 0); p.px(a, b - 9, 1, 9, k % 2 ? '#7f9f86' : '#5f8468'); p.px(a + 1, b - 5, 1, 5, '#6f9277'); p.px(a, b - 13, 2, 4, k % 3 ? '#8c79b8' : '#a896cf'); } })])),
+    ...[[33, 13], [33, 15], [33, 17], [38, 13], [39, 17], [31, 19]].map(([x, y], i) => I('lavanda' + i, x, y, 1, 1, () => [P([.15, .15, 0, .7, .7, 16], Mato.em('lavanda', i))])),
     // Lani's kennel, on the back lawn
     I('casinha', 0, 4, 2, 2, () => [P([.1, .1, 0, 1.8, 1.8, 36], p => {
       const k = '#efe6d6', x = 1.65; p.box(.2, .2, 0, 1.45, 1.6, 15, k);
