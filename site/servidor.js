@@ -58,6 +58,8 @@ const TRACO = /^[012]{356}[01]{28}$/, planta = a => a === undefined || Array.isA
 // a fachada (fachada.js): nove valores, ou null
 const LIMITES = [6, 3, 0, 3, 4, 4, 4, 1, 1], fachada = f => f === undefined || f === null || Array.isArray(f) && f.length === 9 && f.every((q, i) => i === 2 ? typeof q === 'string' && /^[01]{25}$/.test(q) : Number.isInteger(q) && q >= 0 && q <= LIMITES[i]);
 const LOTES = 9, TERRA = { compra: 1, grava: 1, devolve: 1 };
+// apartamentos: 40 por prédio; prazos iguais aos de casa/aluguel.js
+const APES = 40, SEMANA = 7 * 864e5, GUARDA_APE = 2 * SEMANA, ADIANTA = 4, APE = { aluga: 1, paga: 1, sai: 1, grava: 1 };
 const GRUPO = 10, GRUPOS = 40, RECADOS = 300, ZAP = { lista: 1, gente: 1, cria: 1, poe: 1, abre: 1, manda: 1, lida: 1, sai: 1 }, LIMPA = /[\u0000-\u001f\u007f-\u009f\u061c\u200b\u200e\u200f\u2028-\u202e\u2060-\u206f\ufeff]/g;
 
 export default {
@@ -204,6 +206,7 @@ export class Sala extends DurableObject {
     if (m.k === 'zc') { const c = await this.dona(m.s); if (!c || c.prov) return this.manda(w, { k: 'r', n: m.n, erro: 'sessao' }); w.serializeAttachment({ ...this.ficha(w), u: c.u, sh: await resumo(m.s) }); return this.manda(w, { k: 'r', n: m.n, v: c.nome, id: await this.idDono(c.u), lar: c.lar ? 1 : 0 }); }
     if (m.k === 'z') return this.manda(w, { k: 'r', n: m.n, ...(!this.daConta(f) ? { erro: 'sessao' } : Object.hasOwn(ZAP, m.f) ? this['zap_' + m.f](f.u, m, f) : { erro: 'pedido' }) });
     if (m.k === 't') return this.manda(w, { k: 'r', n: m.n, ...(this.daConta(f) ? await this.terra(w, f.u, m) : { erro: 'sessao' }) });
+    if (m.k === 'ap') return this.manda(w, { k: 'r', n: m.n, ...(this.daConta(f) ? await this.ape(w, f.u, m) : { erro: 'sessao' }) });
     if (m.k === 'x') return this.manda(w, { k: 'r', n: m.n, ...(this.daConta(f) ? this.juiz.pede(f.u, m.f, objeto(m.o) ? m.o : {}) : { erro: 'sessao' }) });
     if (['bl', 'bs', 'ba'].includes(m.k)) { const r = this.banco(w, m); this.manda(w, { k: 'r', n: m.n, ...r }); }
   }
@@ -222,6 +225,20 @@ export class Sala extends DurableObject {
     if (f === 'compra') { if (tem) return { erro: 'vendido' }; for (let i = 1; i <= LOTES; i++) if (this.lote(i)?.u === id) return { erro: 'ja-tem' }; novo = { u: id, n: String(v?.n ?? '').replace(LIMPA, ' ').trim().slice(0, 16) }; }
     else { if (tem?.u !== id) return { erro: 'fora' }; if (f === 'devolve') novo = { u: '' }; else { if (!objeto(v) || !planta(v.a) || !fachada(v.f)) return { erro: 'pedido' }; novo = { ...v, u: id }; } }
     const s = JSON.stringify(novo); if (s.length > 6000) return { erro: 'pedido' }; return this.poeLote(w, l, novo, s);
+  }
+  /* ---------- apartamentos: contratos em predio-0 e predio-1 ({ a: { posição: [conta, nome, pago até] } }), móveis em ape-<conta> ---------- */
+  // o prazo conta no relógio daqui. As moedas ainda são conferidas só na página, como nos terrenos
+  guardaDoc(w, d, novo) { const s = JSON.stringify(novo); if (s.length > 6000) return { erro: 'pedido' }; const t = Date.now(), doc = { v: s, t }; this.sql.exec("INSERT OR REPLACE INTO docs (c, d, t, v) VALUES ('lugares', ?, ?, ?)", d, t, JSON.stringify(doc)); this.todos({ k: 'bd', c: 'lugares', d, v: doc }, w); return { v: novo, d, doc }; }
+  predio(p) { const o = this.sql.exec("SELECT v FROM docs WHERE c = 'lugares' AND d = ?", 'predio-' + p).toArray()[0]; try { const v = JSON.parse(JSON.parse(o.v).v); return objeto(v?.a) ? v.a : {}; } catch { return {}; } }
+  async ape(w, conta, { f, p, i, v }) {
+    if (!Object.hasOwn(APE, f) || p !== 0 && p !== 1 || !Number.isInteger(i) || i < 0 || i >= APES) return { erro: 'pedido' }; const id = await this.idDono(conta), t = Date.now(), vale = e => Array.isArray(e) && e[2] + GUARDA_APE > t; // daqui em diante não há espera: ninguém entra no meio
+    const a = Object.fromEntries(Object.entries(this.predio(p)).filter(([, e]) => vale(e))), meu = a[i]?.[0] === id, nome = String(v ?? '').replace(LIMPA, ' ').trim().slice(0, 16);
+    if (f === 'aluga') { if (a[i]) return { erro: 'ocupado' }; if ([a, this.predio(1 - p)].some(q => Object.values(q).some(e => vale(e) && e[0] === id))) return { erro: 'ja-tem' }; a[i] = [id, nome, t + SEMANA]; }
+    else if (!meu) return { erro: 'fora' };
+    else if (f === 'paga') { const ate = Math.max(t, a[i][2]) + SEMANA; if (ate > t + ADIANTA * SEMANA) return { erro: 'adiantado' }; a[i] = [id, nome || a[i][1], ate]; }
+    else if (f === 'sai') delete a[i];
+    else { if (!objeto(v) || !Array.isArray(v.m) || v.m.length > 90 || a[i][2] < t) return { erro: 'pedido' }; return this.guardaDoc(w, 'ape-' + id, { m: v.m, i: String(v.i ?? '').slice(0, 9), f: String(v.f ?? '').slice(0, 9) }); }
+    return this.guardaDoc(w, 'predio-' + p, { a });
   }
   /* ---------- WhatsUp: conversas privadas ---------- */
   // a aba ainda é da conta? Sair ou trocar o PIN apaga a sessão, e a partir daí ela não lê nem recebe mais nada
@@ -270,7 +287,7 @@ export class Sala extends DurableObject {
   banco(w, { k, c, d, v }) {
     if (c !== 'conversa' && c !== 'lugares') return { erro: 'invalid_argument' };
     if (k === 'bl') return { v: this.sql.exec('SELECT d, v FROM docs WHERE c = ? ORDER BY t DESC LIMIT ?', c, OBJETOS).toArray().map(o => [o.d, JSON.parse(o.v)]) };
-    if (!CHAVE.test(d)) return { erro: 'invalid_argument' }; if (k === 'ba' || c === 'lugares' && /^lote-/.test(d)) return { erro: 'permission_denied' };
+    if (!CHAVE.test(d)) return { erro: 'invalid_argument' }; if (k === 'ba' || c === 'lugares' && /^(lote|predio|ape)-/.test(d)) return { erro: 'permission_denied' };
     if (!objeto(v) || JSON.stringify(v).length > 7000) return { erro: 'invalid_argument' }; const t = Date.now(), tem = this.sql.exec('SELECT 1 FROM docs WHERE c = ? AND d = ?', c, d).toArray().length;
     if (c === 'conversa') {
       if (tem) return { v: 1 }; if (typeof v.n !== 'string' || typeof v.s !== 'string') return { erro: 'invalid_argument' }; v = { n: v.n.slice(0, 40), s: v.s.slice(0, 600), t };

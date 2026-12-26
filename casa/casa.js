@@ -166,9 +166,9 @@ const Casa = (() => {
   function contorna(img) { const W = img.width + 2, H = img.height + 2, c = cv(W, H), g = c.getContext('2d'); g.drawImage(img, 1, 1); const m = g.getImageData(0, 0, W, H), o = new Uint32Array(m.data.buffer), d = o.slice(); for (let i = 0; i < d.length; i++) if (d[i] <= 0xffffff) o[i] = contorno(d, W, H, i % W, i); g.putImageData(m, 0, 0); return c; }
   function sprite(fp, draw, line, ghost, small) {
     const chave = draw.chave && draw.chave + '|' + fp.slice(0, 5) + (line ? 1 : 0), ja = chave && iguais.get(chave); if (ja) return { ...ja, fp, ghost };
-    const W = small ? 80 : 620, H = small ? 200 : 500, ox = small ? 40 : 310, oy = small ? 150 : 230;
+    const torre = fp[2] + fp[5] > (small ? 146 : 226); if (torre) small = false; const W = small ? 80 : 620, H = small ? 200 : torre ? 700 : 500, ox = small ? 40 : 310, oy = small ? 150 : torre ? 430 : 230; // the towers need a taller sheet
     // one sheet of each size is kept to draw on, in plain memory, because every piece is read back once
-    const k = small ? 1 : 0, big = folhas[k] || cv(W, H), g = big.getContext('2d', { willReadFrequently: true }); folhas[k] = null; big.width = W; draw(new Pen(big, ox, oy));
+    const k = small ? 1 : torre ? 2 : 0, big = folhas[k] || cv(W, H), g = big.getContext('2d', { willReadFrequently: true }); folhas[k] = null; big.width = W; draw(new Pen(big, ox, oy));
     const d = new Uint32Array(g.getImageData(0, 0, W, H).data.buffer); folhas[k] = big; let a = W, b = H, c = 0, e = 0;
     for (let y = 0, i = 0; y < H; y++) for (let x = 0; x < W; x++, i++) if (d[i] > 0xffffff) { if (x < a) a = x; if (y < b) b = y; if (x >= c) c = x + 1; e = y + 1; }
     if (line && c) { a = Math.max(0, a - 1); b = Math.max(0, b - 1); c = Math.min(W, c + 1); e = Math.min(H, e + 1); }
