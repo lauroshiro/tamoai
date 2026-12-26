@@ -1,0 +1,14 @@
+{
+  "atualizado": "2026-12-26",
+  "itens": [
+    { "titulo": "Publicar 3.2.2: volume, luzes e sino", "estado": "travado" },
+    { "titulo": "Publicar os personagens novos", "estado": "travado" },
+    { "titulo": "Testar em celular e iPad de verdade", "estado": "a fazer" },
+    { "titulo": "Testar com mais pessoas online", "estado": "a fazer" },
+    { "titulo": "Dar volume aos bichos do mundo", "estado": "a fazer" },
+    { "titulo": "Conferir as moedas no servidor", "estado": "travado" },
+    { "titulo": "Analisar o uso com dados reais", "estado": "a fazer" },
+    { "titulo": "Trocar as imagens antigas do wiki", "estado": "a fazer" },
+    { "titulo": "Alpha 0.7: entrar na casa", "estado": "travado" }
+  ]
+}
