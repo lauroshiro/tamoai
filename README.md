@@ -47,6 +47,8 @@ Para ajudar quem esquece o PIN, crie outro segredo, chamado `DONO`, com pelo men
 
 ### Resumo público
 
-`GET /ao-vivo/resumo` devolve só totais, sem senha: quem está online, contas, ativos e tempo de jogo por dia, lugares mais visitados e a versão no ar. Não leva nomes, conversas nem PIN. É o que o widget da Tela de Início lê.
+`GET /ao-vivo/resumo` devolve, sem senha: quem está online, contas, ativos e tempo de jogo por dia, lugares mais visitados e a versão no ar. Em `jogadores` vão até 100 contas, da que mais jogou para a que menos jogou, com o nome da conta, o nome do personagem, o tempo de jogo total e de hoje, em segundos, e o endereço do rosto. Não leva conversas nem PIN. É o que o widget da Tela de Início lê.
+
+O rosto é um PNG de 128 por 128 que o próprio jogo desenha e envia. Ele abre em `/ao-vivo/rosto.png?j=...`, em que `j` é um código que não revela a conta.
 
 Para testar no computador, ponha `SENHA=alguma-coisa` em um arquivo `.dev.vars` e rode `npx wrangler dev`.
