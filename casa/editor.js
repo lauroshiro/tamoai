@@ -33,7 +33,7 @@ const Editor = (() => {
     [EY, ['Preto', 'Castanho', 'Mel', 'Verde', 'Azul', 'Cinza', 'Violeta']]]);
   const colorName = (k, v) => { for (const [list, names] of NAMES) if ((k === 'glassesColor') === (list === FR) && (k === 'eyeColor') === (list === EY) && list.includes(v)) return names[list.indexOf(v)]; return v; };
   // [title, shape key, color key, jump label, layout]
-  const GROUPS = [['Idade', 'age', null, 'Corpo', 'age'], ['Gênero', 'genero', null, , 'seg'], ['Altura', 'height', null, , 'seg'], ['Peso', 'weight', null, , 'seg'], ['Porte', 'build', null, , 'seg'], ['Cadeira de rodas', 'cadeira', 'cadeiraColor', 'Cadeira', 'age'], ['Pele', null, 'skin'], ['Cabelo', 'hair', 'hairColor', 'Cabelo'], ['Olhos', 'eyes', 'eyeColor', 'Rosto'], ['Óculos', 'face', 'glassesColor'], ['Barba e bigode', 'beard', 'beardColor'], ['Parte de cima', 'top', 'topColor', 'Roupa'], ['Parte de baixo', 'bottom', 'bottomColor'], ['Tênis e calçados', 'shoe', 'shoes'], ['Cabeça', 'head', 'headColor', 'Cabeça'], ['Celular', 'phone', 'phoneColor', 'Celular']];
+  const GROUPS = [['Idade', 'age', null, 'Corpo', 'age'], ['Gênero', 'genero', null, , 'seg'], ['Altura', 'height', null, , 'seg'], ['Peso', 'weight', null, , 'seg'], ['Porte', 'build', null, , 'seg'], ['Cadeira de rodas', 'cadeira', 'cadeiraColor', 'Cadeira', 'age'], ['Pele', null, 'skin'], ['Cabelo', 'hair', 'hairColor', 'Cabelo'], ['Olhos', 'eyes', 'eyeColor', 'Rosto'], ['Sobrancelhas', 'brow', null], ['Óculos', 'face', 'glassesColor'], ['Barba e bigode', 'beard', 'beardColor'], ['Parte de cima', 'top', 'topColor', 'Roupa'], ['Parte de baixo', 'bottom', 'bottomColor'], ['Tênis e calçados', 'shoe', 'shoes'], ['Cabeça', 'head', 'headColor', 'Cabeça'], ['Celular', 'phone', 'phoneColor', 'Celular']];
   // Crops of the 32x48 sprite of an average adult: x, y, w, h
   const CROP = { eyes: [4, 17, 24, 18], hair: [4, 14, 24, 20], face: [4, 17, 24, 18], beard: [4, 18, 24, 19], head: [4, 14, 24, 20], top: [4, 31, 24, 17], bottom: [4, 36, 24, 12], shoe: [9, 34, 14, 14] };
   const ONE = ['macacao', 'vestido', 'babado'], VIEWS = [['se', 'frente direita'], ['s', 'frente'], ['sw', 'frente esquerda'], ['w', 'esquerda'], ['nw', 'costas esquerda'], ['n', 'costas'], ['ne', 'costas direita'], ['e', 'direita']];
@@ -53,18 +53,18 @@ const Editor = (() => {
     let look = A.clean({}), dir = 0, step = 0, timer = 0, past = [], hairBefore = null;
 
     /* build */
-    const side = el('div', 'ed-lado'), view = canvas(48, 56), turn = button('Girar'), walk = button('Andar'), rand = button('Sortear'), undo = button('Desfazer'), tools = el('div', 'ed-acoes');
+    const side = el('div', 'ed-lado'), view = canvas(51, 68), turn = button('Girar'), walk = button('Andar'), rand = button('Sortear'), undo = button('Desfazer'), tools = el('div', 'ed-acoes');
     view.setAttribute('role', 'img'); tools.append(turn, walk, rand, undo); side.append(view, tools);
     const opts = el('div', 'ed-opcoes'), jump = el('nav', 'ed-ir'), models = el('div', 'ed-fila'), sets = {}, cells = [], swatches = {}, shapes = {};
     jump.setAttribute('aria-label', 'Partes do personagem');
     const set = (title, ...kids) => { const f = el('fieldset'); f.append(el('legend', '', title), ...kids); opts.append(f); return f; };
     set('Modelos prontos', models);
-    const modelBtns = MODELS.map(([t, l]) => { const b = button('', ''), c = canvas(32, 48); b.append(c, t); b.onclick = () => change({ ...l, genero: l.genero || look.genero }); models.append(b); return { b, c, l }; });
+    const modelBtns = MODELS.map(([t, l]) => { const b = button('', ''), c = canvas(36, 56); b.append(c, t); b.onclick = () => change({ ...l, genero: l.genero || look.genero }); models.append(b); return { b, c, l }; });
     GROUPS.forEach(([title, k, ck, go, lay]) => {
       const kids = [], id = k || ck;
       if (k) {
         const box = shapes[k] = el('div', lay === 'seg' ? 'ed-seg' : 'ed-grade' + (lay === 'age' ? ' ed-idade' : ''));
-        A.PARTS[k].forEach(([v, t]) => { const b = button('', ''); let c = null; if (lay === 'seg') b.setAttribute('aria-label', `${title}: ${t}`); else b.append(c = canvas(lay ? 32 : k === 'shoe' ? 28 : 24, lay ? 48 : k === 'shoe' ? 28 : 24)); b.append(t); b.onclick = () => choose(k, v); box.append(b); cells.push({ b, c, k, v }); });
+        A.PARTS[k].forEach(([v, t]) => { const b = button('', ''); let c = null; if (lay === 'seg') b.setAttribute('aria-label', `${title}: ${t}`); else b.append(c = canvas(lay ? 36 : k === 'shoe' ? 28 : 24, lay ? 56 : k === 'shoe' ? 28 : 24)); b.append(t); b.onclick = () => choose(k, v); box.append(b); cells.push({ b, c, k, v }); });
         kids.push(box);
       }
       if (ck) {
@@ -89,23 +89,23 @@ const Editor = (() => {
 
     /* paint */
     function frame() {
-      const q = view.getContext('2d'); q.clearRect(0, 0, 48, 56);
-      q.fillStyle = '#efe4cf'; for (let j = -8; j <= 8; j++) { const w = (8 - Math.abs(j)) * 2; q.fillRect(24 - w, 46 + j, w * 2 + 1, 1); }
-      A.draw(q, look, { x: 24, y: 47, dir: VIEWS[dir][0], pose: timer ? A.walkPose(step * 2, look) : 'stand' });
+      const q = view.getContext('2d'); q.clearRect(0, 0, 51, 68);
+      q.fillStyle = '#efe4cf'; for (let j = -8; j <= 8; j++) { const w = (8 - Math.abs(j)) * 2; q.fillRect(25 - w, 58 + j, w * 2 + 1, 1); }
+      A.draw(q, look, { x: 25, y: 59, dir: VIEWS[dir][0], pose: timer ? A.walkPose(step * 2, look) : 'stand' });
     }
     function paint() {
       frame(); view.setAttribute('aria-label', `Seu personagem visto de ${VIEWS[dir][1]}`);
       cells.forEach(({ b, c, k, v }) => {
         b.setAttribute('aria-pressed', look[k] === v); if (!c) return;
         const q = c.getContext('2d'); q.clearRect(0, 0, c.width, c.height);
-        if (k === 'age') return q.drawImage(A.sprite(ageLook(look, v), 'se', 'stand'), 0, 0);
-        if (k === 'cadeira') return q.drawImage(A.sprite({ ...look, cadeira: v }, 'se', 'stand'), 0, 0);
+        if (k === 'age') return A.draw(q, ageLook(look, v), { x: 17, y: 51, dir: 'se' });
+        if (k === 'cadeira') return A.draw(q, { ...look, cadeira: v }, { x: 17, y: 51, dir: 'se' });
         if (k === 'phone') return A.phoneArt(q, v, look.phoneColor, 3, 0, 3);
-        const r = CROP[k], t = { ...look, [k]: v, age: 'adulto', height: 'M', weight: 'M', build: 'regular' }, z = k === 'shoe' ? 2 : 1;
-        if (k === 'hair' || k === 'beard' || k === 'eyes') t.head = 'nada'; if (k === 'beard' || k === 'eyes') t.face = 'nada'; if (k === 'bottom' && ONE.includes(t.top)) t.top = 'camiseta';
-        q.imageSmoothingEnabled = false; q.drawImage(A.sprite(t, 'se', 'stand'), ...r, 0, z === 2 ? 0 : 24 - r[3] - (k === 'bottom' ? 4 : 0), r[2] * z, r[3] * z);
+        const t = { ...look, [k]: v, age: 'adulto', height: 'M', weight: 'M', build: 'regular' };
+        if (k === 'hair' || k === 'beard' || k === 'eyes' || k === 'brow') t.head = 'nada'; if (k === 'beard' || k === 'eyes' || k === 'brow') t.face = 'nada'; if (k === 'bottom' && ONE.includes(t.top)) t.top = 'camiseta';
+        q.imageSmoothingEnabled = false; A.peca(q, t, k, c.width, c.height);
       });
-      modelBtns.forEach(({ b, c, l }) => { const L = A.clean({ ...l, genero: l.genero || look.genero }), q = c.getContext('2d'); b.setAttribute('aria-pressed', same(L, look)); q.clearRect(0, 0, 32, 48); q.drawImage(A.sprite(L, 'se', 'stand'), 0, 0); });
+      modelBtns.forEach(({ b, c, l }) => { const L = A.clean({ ...l, genero: l.genero || look.genero }), q = c.getContext('2d'); b.setAttribute('aria-pressed', same(L, look)); q.clearRect(0, 0, 36, 56); A.draw(q, L, { x: 17, y: 51, dir: 'se' }); });
       const baby = look.age === 'bebe', show = (n, v) => { n.hidden = !v; };
       show(swatches.headColor, !['nada', 'oculos'].includes(look.head)); show(swatches.glassesColor, look.face !== 'nada' || look.head === 'oculos');
       show(sets.cadeira, !baby); show(swatches.cadeiraColor, look.cadeira !== 'nada'); show(sets.beard, !A.YOUNG.includes(look.age)); show(swatches.beardColor, look.beard !== 'nada'); show(sets.build, !baby); show(sets.bottom, !baby);

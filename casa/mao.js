@@ -117,11 +117,11 @@ const Mao = (() => {
         return h;
       },
       // draws the item in the hand, or at the mouth while eating and drinking
-      pinta(g, p, X, Y, dir, como, senta) {
+      pinta(g, p, X, Y, dir, como, senta, m) {
         if (!p.mao) return; const { c, q, usa: u } = p.mao, o = COISAS[c], bebe = p.look.age === 'bebe', d = como?.dir || dir; if (d[0] === 'n') return; const c13 = bebe && o?.modo === 'bebe' && q > 0 ? mamadeira(c, q) : desenho(c, q); if (!c13) return;
         const E = d.includes('w'), t = u ? agora() - u.t0 : 0, vira = u?.k === 'vira' && como; let x, y, gira = 0;
         if (como?.boca || como && c === 'flor' && como.gesture === 'bebe') { const h = ondeBoca(p, d, como.gesture, senta ? 'sit' : 'stand'); x = X + h.x + (d === 's' ? como.gesture === 'vira' ? 3 : 1 : (o?.modo === 'bebe' ? 4 : 2) * (E ? -1 : 1)); y = Y + h.y + (o?.modo !== 'bebe' ? 0 : d === 's' ? 2 : bebe || vira ? 0 : -3); if (o?.modo === 'bebe') gira = vira || bebe ? 1 : .5; }
-        else { x = X + ({ se: 8, sw: -8, s: 8, e: 7, w: -8 }[d]) + (bebe ? E ? 2 : -2 : 0); y = Y - (senta ? 13 : bebe ? 9 : 14); if (como && c === 'presente' && u.k !== 'fim') { x = X + (E ? -5 : 5); y -= 4 + (Math.floor(t / 60) % 2); } }
+        else { x = X + (m && !bebe ? m.x + (E ? -1 : 1) : ({ se: 8, sw: -8, s: 8, e: 7, w: -8 }[d]) + (bebe ? E ? 2 : -2 : 0)); y = Y + (m && !bebe ? m.y - 2 : -9); if (como && c === 'presente' && u.k !== 'fim') { x = X + (E ? -5 : 5); y -= 4 + (Math.floor(t / 60) % 2); } }
         if (como && o?.anima && (u.k === 'gole' || u.k === 'vira')) { const s = E ? -1 : 1, q = calmo ? u.ms > 5000 ? 600 : u.ms * .3 : t; return o.anima((a, b, w, h, k) => { g.fillStyle = k; g.fillRect(a, b, w, h); }, { x, y, X, Y, s, t: q, f: Math.min(1, q / u.ms), forte: u.k === 'vira', icone: (a, b, giro = 0, vira = 1, leve) => { g.save(); g.translate(Math.round(a), Math.round(b)); g.scale(s * vira, 1); if (giro) g.rotate(leve ? Math.floor(giro) * Math.PI / 2 : giro); g.drawImage(c13, -6, -6); g.restore(); } }); }
         x = Math.round(x + (como?.x || 0)); y = Math.round(y + (como?.y || 0)); g.save(); g.translate(x, y); if (E) g.scale(-1, 1); if (gira === 1) g.rotate(-Math.PI / 2); g.drawImage(c13, -6, gira === .5 ? -4 : -6); g.restore();
         if (como && u) respinga(g, p, o, u, t, X + (como.x || 0), x, y, E);

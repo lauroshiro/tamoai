@@ -36,7 +36,7 @@ body.compacta #papo{padding:8px 10px 10px;max-height:min(300px,44dvh)}body.compa
   function pinta() {
     if (quem.hidden || !op) return; const { l, entrada, nota } = op.gente(), k = JSON.stringify([l.map(p => [p.nome, p.onde, p.look, p.eu]), entrada, nota]); if (k === antes) return; antes = k;
     const no = (t, x) => { const e = document.createElement(t); if (x) e.textContent = x; return e; }, ul = no('ul'), sai = [ul];
-    l.forEach(p => { const li = no('li'), c = no('canvas'), d = no('div'); c.width = c.height = 44; Avatar.draw(c.getContext('2d'), p.look, { x: 22, y: 45, dir: 's', pose: 'stand' }); d.append(no('b', p.nome + (p.eu ? ' (você)' : '')), no('small', p.onde)); li.append(c, d); if (!p.eu) { const b = no('button', 'Ir até lá'); b.type = 'button'; b.setAttribute('aria-label', 'Ir até ' + p.nome); b.onclick = () => { fecha(); op.vai(p.vai); }; li.append(b); } ul.append(li); });
+    l.forEach(p => { const li = no('li'), c = no('canvas'), d = no('div'); c.width = c.height = 44; Avatar.draw(c.getContext('2d'), p.look, { x: 22, topo: 7, dir: 's', pose: 'stand' }); d.append(no('b', p.nome + (p.eu ? ' (você)' : '')), no('small', p.onde)); li.append(c, d); if (!p.eu) { const b = no('button', 'Ir até lá'); b.type = 'button'; b.setAttribute('aria-label', 'Ir até ' + p.nome); b.onclick = () => { fecha(); op.vai(p.vai); }; li.append(b); } ul.append(li); });
     if (entrada.length) sai.push(no('p', 'Na entrada: ' + entrada.join(', ') + '.')); if (nota) sai.push(no('p', nota));
     const t = no('button', 'Ver lista completa'); t.type = 'button'; t.onclick = () => { fecha(); op.tudo(); }; quem.replaceChildren(...sai, t);
   }

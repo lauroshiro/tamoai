@@ -25,8 +25,9 @@ const Moradores = (() => {
   LISTA.push({ id: 'haiku', nome: 'Haiku', rota: [[12, 3, 1e6, 's']], guia: true, modelo: 'claude-haiku-5-5', look: { age: 'velho', skin: '#dc9c6c', hair: 'longo', hairColor: '#eceff1', beard: 'longa', head: 'cartola', headColor: '#7c58ab', top: 'vestido', topColor: '#7c58ab', shoe: 'pantufa', shoes: '#fbfcff' },
       falas: { oi: ['Eu já sabia que você viria. Pergunte!', 'A bola de cristal está limpinha. O que você quer saber?'], papo: ['As brumas não mostram isso. Mas mostram a praia, o cinema e uma pipoca quentinha.', 'Hmm, a bola embaçou. Pergunte de um lugar, de um gesto ou das moedas.', 'Isso nem eu sei! Que tal perguntar o que dá para fazer no lago?'], sozinho: ['Vejo… vejo… pipoca!', 'Perguntas? Eu tenho respostas!', 'O futuro é pixelado.'] } });
   const PARA = { se: [1, 0], sw: [0, 1], nw: [-1, 0], ne: [0, -1], e: [1, -1], s: [1, 1], w: [-1, 1], n: [-1, -1] };
+  const ELAS = new Set('Ana Bia Celeste Cida Cora Dandara Dona Duda Ester Helena Iara Íris Jade Ju Jurema Lia Lua Magda Manu Marina Marlene Mel Nanda Nina Nonna Odete Olívia Pipa Professora Reitora Rosa Rosângela Rute Sofia Soninha Suzi Yumi Zulmira'.split(' '));
   function prepara(m, k, X0) {
-    m.look = Avatar.clean({ v: 1, name: '', ...m.look }); m.fase = k * 37;
+    m.look = Avatar.clean({ v: 1, name: '', genero: !m.look.beard && ELAS.has(m.nome.split(' ')[0]) ? 'ela' : 'ele', ...m.look }); m.fase = k * 37;
     if (m.banco) { m.seat = Casa.ITEMS.find(i => i.id === m.banco[0]).seats[m.banco[1]]; return m; }
     // the round trip as a list of steps with the time each one starts
     m.passos = []; let t = 0; const R = m.rota.map(([x, y, ...o]) => [x + X0, y, ...o]);

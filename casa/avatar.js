@@ -15,6 +15,7 @@
    Beijo só entre dois adultos; em outro caso vira abraço. Com três, o menor fica no meio. Bebê não entra (devolve false).
    Dança: Avatar.draw(ctx, look, {x, y, scale, ...Avatar.dance(nome, ms, bpm)}); nomes em Avatar.DANCES. Dois passos por batida.
    look.eyes: "padrao" | "asiatico", formato do olho, separado da cor.
+   look.brow: formato da sobrancelha (Avatar.PARTS.brow); a cor é a do cabelo.
    Sentado, as direções retas usam a diagonal vizinha. Bebê também, e não faz gesto nem dash.
    Sprite de 32x52, âncora em (16, 46); use Avatar.W/H/AX/AY em vez de números fixos.
    look.eyeColor: cor da íris (Avatar.COLORS.eyeColor); a primeira, preta, é o padrão.
@@ -50,6 +51,7 @@
   };
   PARTS.cadeira = [['nada', 'Sem cadeira'], ['manual', 'Manual'], ['esportiva', 'Esportiva'], ['motorizada', 'Motorizada']];
   PARTS.eyes = [['padrao', 'Padrão'], ['asiatico', 'Asiático']];
+  PARTS.brow = [['natural', 'Natural'], ['aberta', 'Arqueada aberta'], ['fechada', 'Arqueada fechada'], ['reta', 'Reta'], ['caida', 'Caída'], ['grossa', 'Grossa'], ['fina', 'Fina'], ['unida', 'Monocelha'], ['nada', 'Sem']];
   PARTS.phone = [['liso', 'Liso'], ['camera', 'Duas câmeras'], ['coracao', 'Capinha de coração'], ['coelho', 'Capinha de coelho'], ['dobravel', 'De dobrar'], ['antena', 'Tijolão']];
   // the phone from behind, as the others see it. C case, D its shadow, S screen, W light, K outline, R heart
   const PHONES = {
@@ -58,7 +60,7 @@
     dobravel: ['.KKKK.', 'KCCCCK', 'KCWWCK', 'KCCCCK', 'KKKKKK', 'KDDDDK', 'KCCCCK', '.KKKK.'], antena: ['....K.', '....K.', 'KKKKKK', 'KCSSCK', 'KCCCCK', 'KDWDWK', 'KWDWDK', 'KKKKKK']
   };
   const COLORS = { cadeiraColor: CLOTH, phoneColor: CLOTH, skin: SKIN, hairColor: HAIRC, topColor: CLOTH, bottomColor: CLOTH, shoes: CLOTH, headColor: CLOTH, glassesColor: FRAME, eyeColor: EYES, beardColor: ['igual', ...HAIRC] }; // 'igual' follows the hair color
-  const BASE = { v: 1, name: '', cadeira: 'nada', cadeiraColor: CLOTH[8], genero: 'nada', age: 'adulto', height: 'M', weight: 'M', build: 'regular', skin: SKIN[1], hair: 'curto', hairColor: HAIRC[1], top: 'camiseta', topColor: CLOTH[7], bottom: 'calca', bottomColor: CLOTH[1], shoes: CLOTH[0], face: 'nada', glassesColor: FRAME[0], eyeColor: INK, eyes: 'padrao', beard: 'nada', beardColor: 'igual', shoe: 'classico', head: 'nada', headColor: CLOTH[3], phone: 'liso', phoneColor: CLOTH[6] };
+  const BASE = { v: 1, name: '', cadeira: 'nada', cadeiraColor: CLOTH[8], genero: 'nada', age: 'adulto', height: 'M', weight: 'M', build: 'regular', skin: SKIN[1], hair: 'curto', hairColor: HAIRC[1], top: 'camiseta', topColor: CLOTH[7], bottom: 'calca', bottomColor: CLOTH[1], shoes: CLOTH[0], face: 'nada', glassesColor: FRAME[0], eyeColor: INK, eyes: 'padrao', brow: 'natural', beard: 'nada', beardColor: 'igual', shoe: 'classico', head: 'nada', headColor: CLOTH[3], phone: 'liso', phoneColor: CLOTH[6] };
 
   // the newest pieces, shown first at the clothes shop
   const NOVAS = { top: ['coracao', 'estrela', 'capivara', 'florida', 'flanela', 'blazer', 'natal'], bottom: ['cargo', 'pijama'], shoe: ['luzinha', 'patins', 'galocha', 'pantufa', 'sapatilha'], face: ['coracao', 'gatinho'], head: ['natal', 'cartola', 'coelho', 'chef', 'capivara', 'marinheiro'] };
@@ -993,5 +995,5 @@
     return { x: flip ? W - 1 - 2 * AX - hand[0] : hand[0], y: hand[1] };
   }
   function phoneArt(g, model, color, x, y, z = 1) { const pal = { C: color, D: dk(color, .3), S: '#bfe6dc', W: lt(color, .6), K: INK, R: color === CLOTH[3] ? CLOTH[0] : CLOTH[3] }; (PHONES[model] || PHONES.liso).forEach((r, j) => [...r].forEach((c, i) => { if (c !== '.') { g.fillStyle = pal[c]; g.fillRect(x + i * z, y + j * z, z, z); } })); }
-  root.Avatar = { NOVAS, vazia, traseira: d => (BACK[d] || BACK.se).slice(2), phoneArt, GESTURES: SIGNS, dance, DANCES: Object.keys(DANCES), together, GROUP: GR, hand: handAt, walkPose, stride, breathe, canCarry, STRIDE, LIE: { W: LW, H: LH, AX: LX, AY: LY }, W, H, AX, AY, INK, YOUNG, PARTS, COLORS, BASE, clean, sprite, draw, dirs: DIRS };
+  root.Avatar = { NOVAS, vazia, FOOT, traseira: d => (BACK[d] || BACK.se).slice(2), phoneArt, GESTURES: SIGNS, dance, DANCES: Object.keys(DANCES), together, GROUP: GR, hand: handAt, walkPose, stride, breathe, canCarry, STRIDE, LIE: { W: LW, H: LH, AX: LX, AY: LY }, W, H, AX, AY, INK, YOUNG, PARTS, COLORS, BASE, clean, sprite, draw, dirs: DIRS };
 })(typeof window !== 'undefined' ? window : globalThis);

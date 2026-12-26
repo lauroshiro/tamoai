@@ -46,7 +46,7 @@
     etiqueta(s, x, y, { tam = 13, cor = INK, fundo = PAPEL, titulo } = {}) {
       const w = this.largura(s, tam, titulo) + 12 / this.k, h = (tam + 9) / this.k; x = Math.min(this.W - w - 1, Math.max(1, x - w / 2)); this.caixa(x, y - h / 2, w, h, fundo); this.texto(s, x + w / 2, y + .5 / this.k, { tam, cor, lado: 'center', titulo });
     }
-    boneco(look, x, y, escala, dir, pose = 'stand', mais) { if (root.Avatar) root.Avatar.draw(this.g, look || {}, { x: Math.round(x), y: Math.round(y), scale: escala, dir, pose, ...mais }); else { this.px(x - 4 * escala, y - 30 * escala, 8 * escala, 30 * escala, '#3d68b2'); this.disco(x, y - 34 * escala, 6 * escala, 6 * escala, '#dc9c6c'); } }
+    boneco(look, x, y, escala, dir, pose = 'stand', mais) { if (root.Avatar) root.Avatar.draw(this.g, look || {}, { x: Math.round(x), y: Math.round(y), scale: escala * .62, dir, pose, ...mais }); else { this.px(x - 4 * escala, y - 30 * escala, 8 * escala, 30 * escala, '#3d68b2'); this.disco(x, y - 34 * escala, 6 * escala, 6 * escala, '#dc9c6c'); } }
   }
 
   /* ---------- pessoas na mesma partida ----------

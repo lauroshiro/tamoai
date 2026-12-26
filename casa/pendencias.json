@@ -1,11 +1,6 @@
 {
   "atualizado": "2026-12-26",
   "itens": [
-    { "titulo": "Refazer os animais", "estado": "fazendo" },
-    { "titulo": "Tirar postes sobrepostos", "estado": "fazendo" },
-    { "titulo": "Desligar os postes durante o dia", "estado": "fazendo" },
-    { "titulo": "Publicar 3.2.2, com tudo junto", "estado": "a fazer" },
-    { "titulo": "Publicar os personagens novos", "estado": "travado" },
     { "titulo": "Testar em celular e iPad de verdade", "estado": "a fazer" },
     { "titulo": "Testar com mais pessoas online", "estado": "a fazer" },
     { "titulo": "Conferir as moedas no servidor", "estado": "travado" },

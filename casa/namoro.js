@@ -40,7 +40,7 @@ const Namoro = (() => {
   }
   // the two arms of a couple holding hands, over the drawings that are already there
   function bracos(g, a, b, xa, ya, xb, yb) {
-    if (xa > xb) [a, b, xa, ya, xb, yb] = [b, a, xb, yb, xa, ya]; const x0 = xa + 6, x1 = xb - 6, y0 = ya - 15, y1 = yb - 15, n = Math.max(1, Math.round(x1 - x0)); if (n > 34) return;
+    if (xa > xb) [a, b, xa, ya, xb, yb] = [b, a, xb, yb, xa, ya]; const alto = p => Avatar.altura(p.look) * .34, x0 = xa + 8, x1 = xb - 8, y0 = Math.round(ya - alto(a)), y1 = Math.round(yb - alto(b)), n = Math.max(1, Math.round(x1 - x0)); if (n > 34) return;
     for (let i = 0; i <= n; i++) { const k = i / n, y = Math.round(y0 + (y1 - y0) * k + Math.sin(k * Math.PI) * 3), p = k < .5 ? a : b; g.fillStyle = Avatar.dk ? Avatar.dk(p.look.skin, .35) : '#8a5a3a'; g.fillRect(Math.round(x0 + i), y + 3, 1, 1); g.fillStyle = p.look.skin; g.fillRect(Math.round(x0 + i), y, 1, 3); }
   }
   return { criar, bracos };

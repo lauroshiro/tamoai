@@ -10,7 +10,7 @@
    Lani.head(dir, pose) dá o topo da cabeça em relação ao ponto do chão, para corações ou balão.
    Sprite de 40x32, âncora em (19, 29): use Lani.W/H/AX/AY. */
 (function (root) {
-  const W = 40, H = 32, AX = 19, AY = 29, INK = '#1d2130';
+  const W = 40, H = 32, AX = 19, AY = 29, INK = '#1d2130', suave = c => '#' + [1, 3, 5].map((i, k) => Math.round(parseInt(c.substr(i, 2), 16) * .36 + [48, 26, 29][k] * .64).toString(16).padStart(2, '0')).join('');
   const G = '#dd9f50', GL = '#f1c47c', GH = '#fbe0a8', GD = '#bd7d3b', EAR = '#a8652f', ED = '#8a4f27', RED = '#c23a22', TAG = '#f2cf56', TNG = '#ee7d87';
   const lite = (h, t, w = 255) => '#' + [1, 3, 5].map(i => { const v = parseInt(h.slice(i, i + 2), 16); return Math.round(v + (w - v) * t).toString(16).padStart(2, '0'); }).join('');
   const CORPO = ['nada', 'colete', 'trico', 'poa', 'capa', 'bandana'], CABECA = ['nada', 'laco', 'gorro', 'coroa', 'flor', 'festa'], TOSA = ['natural', 'curtinha', 'leao', 'pompom'], HEX = /^#[0-9a-f]{6}$/i;
@@ -100,7 +100,7 @@
     if (R.tosa === 'pompom') { const [a, b] = low ? [0, 21 - (wag ? 2 : 0)] : sit ? [wag ? 1 : 0, wag ? 16 : 22] : [wag ? 1 : 3, (back ? 11 : 8) + bob - (wag ? 0 : 1)]; puff(a, b); }
     if (R.molhada) { [[9, 14], [15, 12], [21, 14], [12, 18], [18, 19], [25, 7], [29, 6], [7, 20]].forEach(([a, b], i) => { if (g[(b + 2) * W + a + 1]) { blob(a, b + (i + (wag ? 1 : 0)) % 2, 4, 3, i % 2 ? '#dff3f8' : '#ffffff'); } }); }
     const o = g.slice();
-    for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) if (!g[j * W + i] && ((i && g[j * W + i - 1]) || (i < W - 1 && g[j * W + i + 1]) || (j && g[(j - 1) * W + i]) || (j < H - 1 && g[(j + 1) * W + i]))) o[j * W + i] = INK;
+    for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) if (!g[j * W + i] && ((i && g[j * W + i - 1]) || (i < W - 1 && g[j * W + i + 1]) || (j && g[(j - 1) * W + i]) || (j < H - 1 && g[(j + 1) * W + i]))) o[j * W + i] = suave((j && g[(j - 1) * W + i]) || (i < W - 1 && g[j * W + i + 1]) || (i && g[j * W + i - 1]) || g[(j + 1) * W + i]);
     return { o, top: [hx + 6 - AX, hy - AY] };
   }
   const cache = new Map();

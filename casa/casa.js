@@ -22,11 +22,16 @@ const Casa = (() => {
     if (H > 20) for (let i = 0; i < 5; i++) { const p = (t + i * .21) % 1; r(Math.round(cx + ((i * 11) % 7 - 3) / 3 * W * .32 + S(i * .4) * 2), Math.round(by - H * (.45 + p * .75)), 1, 1, p < .6 ? FOGO[3] : FOGO[1]); }
   };
   const art = (w, h, fn) => { const c = cv(w, h), g = c.getContext('2d'); fn((x, y, a, b, k) => { g.fillStyle = k; g.fillRect(x, y, a, b); }, g); return c; };
+  // soft contour: never black, it is the dark tone of the color it touches
+  const macio = (v, s) => Math.round(v * .36 + s * .64), tracoDe = p => (255 << 24 | macio(p >> 16 & 255, 48) << 16 | macio(p >> 8 & 255, 26) << 8 | macio(p & 255, 29)) >>> 0;
   function outline(c, color) {
     const w = c.width, h = c.height, g = c.getContext('2d'), d = g.getImageData(0, 0, w, h).data, out = [];
     const on = (x, y) => x >= 0 && y >= 0 && x < w && y < h && d[(y * w + x) * 4 + 3] > 0;
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (!d[(y * w + x) * 4 + 3] && (on(x - 1, y) || on(x + 1, y) || on(x, y - 1) || on(x, y + 1))) out.push(x, y);
-    g.fillStyle = color; for (let i = 0; i < out.length; i += 2) g.fillRect(out[i], out[i + 1], 1, 1);
+    for (let i = 0; i < out.length; i += 2) {
+      const x = out[i], y = out[i + 1], q = [[x, y - 1], [x + 1, y], [x - 1, y], [x, y + 1]].find(p => on(...p)), k = (q[1] * w + q[0]) * 4;
+      g.fillStyle = color === INK ? `rgb(${macio(d[k], 29)},${macio(d[k + 1], 26)},${macio(d[k + 2], 48)})` : color; g.fillRect(x, y, 1, 1);
+    }
     return c;
   }
 
@@ -154,7 +159,11 @@ const Casa = (() => {
     ...UPPER
   ];
 
-  const iguais = new Map(), folhas = [], TRACO = (255 << 24 | parseInt(INK.slice(5, 7), 16) << 16 | parseInt(INK.slice(3, 5), 16) << 8 | parseInt(INK.slice(1, 3), 16)) >>> 0;
+  // the contour is the colour of the piece itself, darker and cooler, lighter where the sun hits (above) and a little see-through: never a black line
+  const TRACO = (255 << 24 | parseInt(INK.slice(5, 7), 16) << 16 | parseInt(INK.slice(3, 5), 16) << 8 | parseInt(INK.slice(1, 3), 16)) >>> 0, iguais = new Map(), folhas = [], tracos = new Map(), traco = (v, sol) => { const id = (v & 0xffffff) * 2 + sol; let k = tracos.get(id); if (k === undefined) { const t = sol ? .5 : .36, m = (c, f) => Math.round(c * t + f * (.72 - t) * .9); tracos.set(id, k = ((sol ? 200 : 226) << 24 | m(v >> 16 & 255, 78) << 16 | m(v >> 8 & 255, 42) << 8 | m(v & 255, 43)) >>> 0); } return k; };
+  const contorno = (d, W, H, X, i) => i < W * (H - 1) && d[i + W] > 0xffffff ? traco(d[i + W], 1) : i >= W && d[i - W] > 0xffffff ? traco(d[i - W], 0) : X && d[i - 1] > 0xffffff ? traco(d[i - 1], 0) : X < W - 1 && d[i + 1] > 0xffffff ? traco(d[i + 1], 0) : 0;
+  // the same contour for a picture that is drawn live, one pixel bigger on each side
+  function contorna(img) { const W = img.width + 2, H = img.height + 2, c = cv(W, H), g = c.getContext('2d'); g.drawImage(img, 1, 1); const m = g.getImageData(0, 0, W, H), o = new Uint32Array(m.data.buffer), d = o.slice(); for (let i = 0; i < d.length; i++) if (d[i] <= 0xffffff) o[i] = contorno(d, W, H, i % W, i); g.putImageData(m, 0, 0); return c; }
   function sprite(fp, draw, line, ghost, small) {
     const chave = draw.chave && draw.chave + '|' + fp.slice(0, 5) + (line ? 1 : 0), ja = chave && iguais.get(chave); if (ja) return { ...ja, fp, ghost };
     const W = small ? 80 : 620, H = small ? 200 : 500, ox = small ? 40 : 310, oy = small ? 150 : 230;
@@ -163,8 +172,11 @@ const Casa = (() => {
     const d = new Uint32Array(g.getImageData(0, 0, W, H).data.buffer); folhas[k] = big; let a = W, b = H, c = 0, e = 0;
     for (let y = 0, i = 0; y < H; y++) for (let x = 0; x < W; x++, i++) if (d[i] > 0xffffff) { if (x < a) a = x; if (y < b) b = y; if (x >= c) c = x + 1; e = y + 1; }
     if (line && c) { a = Math.max(0, a - 1); b = Math.max(0, b - 1); c = Math.min(W, c + 1); e = Math.min(H, e + 1); }
-    const w = Math.max(1, c - a), h = Math.max(1, e - b), img = cv(w, h), q = img.getContext('2d'), m = q.createImageData(w, h), o = new Uint32Array(m.data.buffer), cheio = i => d[i] > 0xffffff;
-    if (c) for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const X = x + a, i = (y + b) * W + X; o[y * w + x] = cheio(i) ? d[i] : line && (X && cheio(i - 1) || X < W - 1 && cheio(i + 1) || i >= W && cheio(i - W) || i < W * (H - 1) && cheio(i + W)) ? TRACO : 0; }
+    const w = Math.max(1, c - a), h = Math.max(1, e - b), img = cv(w, h), q = img.getContext('2d'), m = q.createImageData(w, h), o = new Uint32Array(m.data.buffer), cheio = i => d[i] > 0xffffff, cor = i => cheio(i) && d[i] !== TRACO ? d[i] : 0, muda = [];
+    // black lines drawn inside a piece also take the dark tone of the colour beside them
+    if (c) for (let y = b; y < b + h; y++) for (let x = a, i = y * W + a; x < a + w; x++, i++) if (d[i] === TRACO) { const v = y && cor(i - W) || x < W - 1 && cor(i + 1) || x && cor(i - 1) || y < H - 1 && cor(i + W); if (v) muda.push(i, tracoDe(v)); }
+    for (let k = 0; k < muda.length; k += 2) d[muda[k]] = muda[k + 1];
+    if (c) for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const X = x + a, i = (y + b) * W + X; o[y * w + x] = cheio(i) ? d[i] : line ? contorno(d, W, H, X, i) : 0; }
     q.putImageData(m, 0, 0); const r = { fp, img, dx: a - ox, dy: b - oy, ghost }; if (chave) iguais.set(chave, r); return r;
   }
   function buildWalls(WALLS = Casa.WALLS) {
@@ -507,7 +519,7 @@ const Casa = (() => {
   const spriteCache = {};
   function itemSprites(it, on, frame) {
     const f = (on || it.always) && it.anim ? frame % it.anim : 0, k = it.id + '|' + (on || '') + '|' + f;
-    return spriteCache[k] ||= it.parts(on || false, f).map(p => ({ ...sprite(p.fp, p.draw, !it.liso, p.ghost), x: it.x, y: it.y, item: it }));
+    return spriteCache[k] ||= it.parts(on || false, f).map(p => ({ ...sprite(p.fp, p.draw, !it.liso && !p.draw.liso, p.ghost), x: it.x, y: it.y, item: it }));
   }
   // a wall stands on the far edge of its tile, so for the draw order it is only a thin sheet there: whatever shares the tile stays behind it
   const place = s => { const [x, y, z, w, d, h] = s.fp; s.box = [s.x + x, s.y + y, z, s.x + x + w, s.y + y + d, z + h]; if (s.wall) s.box[s.wall.ax === 'Y' ? 1 : 0] += T - .05; s.sx = SCENE.ox + (s.x - s.y) * 16 + s.dx; s.sy = SCENE.oy + (s.x + s.y) * 8 + s.dy; return s; };
@@ -528,7 +540,7 @@ const Casa = (() => {
   const muro = (n, l, o = 0) => { const D = n * UP + o; return l.map(w => w.ax === 'Y' ? { ...w, a: w.a + D, b: w.b + D, doors: w.doors?.map(t => t + D) } : { ...w, c: w.c + D }); };
   // the pool table of the games room and the bowling alley; mesa() is Sinuca.mesa(), made on the first click
   const sinuca = (id, x, y, mesa) => I(id, x, y, 4, 2, () => [P([.05, .05, 0, 3.9, 1.9, 22], p => { [[.2, .2], [3.5, .2], [.2, 1.5], [3.5, 1.5]].forEach(([a, b]) => p.box(a, b, 0, .3, .3, 10, '#4d2519')); p.box(.05, .05, 10, 3.9, 1.9, 7, '#6d3a24', '#8a4a2e'); p.flat(.25, .25, 3.5, 1.5, 17, '#2f8a63'); [[.25, .25], [2, .25], [3.7, .25], [.25, 1.7], [2, 1.7], [3.7, 1.7]].forEach(([a, b]) => { const [x, y] = p.pt(a, b, 17); p.oval(x, y, 3, 2, INK); }); [[2.6, 1, '#e2453a'], [2.8, .85, '#ffd35c'], [2.8, 1.15, '#4a86d8'], [3, .7, '#8c79d8'], [3, 1, INK], [3, 1.3, '#67b872'], [1, 1, '#ffffff']].forEach(([a, b, k]) => { const [x, y] = p.pt(a, b, 17); p.px(x - 1, y - 3, 3, 3, k); }); const [x, y] = p.pt(.4, 1.25, 19), [X, Y] = p.pt(.9, 1.05, 19); p.quad([[.1, 1.35, 19], [.9, 1.02, 19], [.9, 1.08, 19], [.1, 1.42, 19]], '#e0b878'); })], { label: 'Sinuca', verb: 'Jogar', acoes: J => [['Jogar sinuca', () => mesa().abrir(J)]], use: [[x + 1, y + 2, 'ny'], [x + 2, y + 2, 'ny'], [x - 1, y + 1, 'px'], [x + 4, y, 'nx']] });
-  return { sizeOf, forget, tira, esquece, isSoft, juntar, isle, wallIsle, bakePlace, bakeSteps, hooks, PLACES, kit: { chama, sinuca, I, P, seat, CHAIR, plant, art, mix, lit, dim, seeded, chair, C, INK, T, ponha, muro },
+  return { contorna, sizeOf, forget, tira, esquece, isSoft, juntar, isle, wallIsle, bakePlace, bakeSteps, hooks, PLACES, kit: { chama, sinuca, I, P, seat, CHAIR, plant, art, mix, lit, dim, seeded, chair, C, INK, T, ponha, muro },
     fits, GX, GY, UP, inside, floorUp, WALL, stair, bakeUpper, SCENE, ZONES, WALLS, ITEMS, zone, floorColor, buildWalls, bakeFloor, itemSprites, place, order, path, beside, can, free, toScreen, toTile, Pen, cv, FACE: { px: 'se', py: 'sw', nx: 'nw', ny: 'ne' } };
 })();
 if (typeof window !== 'undefined') window.Casa = Casa;
