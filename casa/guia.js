@@ -5,13 +5,13 @@
    Guia.IDEIAS           perguntas prontas para os botões */
 const Guia = (() => {
   const LISTA = [
-    ['joystick|anda|andar|mover|movimento|caminh|setas?|setinhas?|wasd|controle', 'Para andar, use as setas ou W, A, S e D, ou clique no chão. No celular, use o joystick da tela, com três tamanhos em Opções; lá, tocar no chão não faz andar.'],
+    ['joystick|anda|andar|mover|movimento|caminh|setas?|setinhas?|wasd|controle', 'Para andar, use as setas ou W, A, S e D, ou clique no chão. No celular, encoste o dedo em qualquer lugar da tela e arraste: o joystick aparece ali e some quando você solta. Um toque rápido usa objetos e fala com pessoas. O tamanho dele fica em Opções, junto com o lado dos botões de gestos.'],
     ['dash|correr|corrida rapida|rapido|espaco|backspace', 'O dash é no Espaço ou no Backspace. No celular, é o botão Dash.'],
     ['gestos?|teclas?|atalhos?|comandos?|botoes', 'Gestos: J faz joia, F bate continência, P dá um soco de luva no ar, Y diz sim, N diz não, B cumprimenta quem está perto e Espaço dá um dash. No celular, toque em Gestos.'],
     ['joia|joinha|high ?five|bater as maos', 'Aperte J para fazer joia. Segure J perto de outra pessoa e vira um high-five.'],
     ['continencia|salute', 'Aperte F para bater continência. No celular, o botão se chama Salute.'], ['soco|luva|boxe', 'Aperte P para dar um soco de luva. Ninguém se machuca: quem está na frente bloqueia.'],
     ['(diz|dizer|fazer|falar) (sim|nao)|balanc\\w* a cabeca|assent', 'Y diz sim com a cabeça e N diz não.'],
-    ['cumpriment\\w*|saudar|abrac\\w*|beij\\w*|adoleta|aperto de mao|cafune', 'Chegue pertinho de alguém e aperte B, ou toque em Saudar. O cumprimento muda com a dupla: crianças brincam de adoleta, homens dão um aperto firme, avós fazem cafuné. A família se abraça!'],
+    ['cumpriment\\w*|saudar|abrac\\w*|beij\\w*|adoleta|aperto de mao|cafune', 'Chegue pertinho de alguém e aperte B, ou toque em Saudar. Sem ninguém por perto, sai um coração coreano com os dedos. O cumprimento muda com a dupla: crianças brincam de adoleta, homens dão um aperto firme, avós fazem cafuné. A família se abraça!'],
     ['conversa\\w*|digita\\w*|chat|mensage\\w*|falar com|escrev\\w*', 'Aperte Enter para abrir a conversa e digitar, e Enter vazio para fechar. No celular, toque no botão do balãozinho. Ela abre por cima de tudo, até dos jogos: durante uma partida, Enter chama a conversa e Espaço joga. Para falar com um morador, clique nele e escolha Conversar.'],
     ['contas?|login|logar|pin|salv\\w*|outro (aparelho|celular|computador)', 'No site do jogo dá para criar uma conta com usuário e PIN: o personagem, as moedas e as missões voltam em qualquer aparelho. Fica em Opções. Quem esquece o PIN pede um provisório a quem cuida do jogo.'],
     ['afk|ausente|dormir|dormindo|cochil\\w*|zzz|volto ja', 'Vai sair um pouquinho? Aperte Enter, escreva /afk e mande. O seu personagem dorme e todo mundo vê o AFK no seu nome. Para acordar, mande /afk de novo ou ande.'],

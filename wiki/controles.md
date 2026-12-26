@@ -1,12 +1,12 @@
 # Controles e convivência
 
-No computador, quase tudo tem uma tecla. No celular, você anda com o joystick e usa os botões da tela.
+No computador, quase tudo tem uma tecla. No celular, encoste o dedo em qualquer lugar e arraste: o joystick aparece ali. Um toque rápido usa objetos e fala com pessoas.
 
 ## Andar e agir
 
 | Ação | Computador | Celular |
 | --- | --- | --- |
-| Andar | Setas, W A S D ou clique no chão | Joystick |
+| Andar | Setas, W A S D ou clique no chão | Arraste o dedo em qualquer lugar da tela |
 | Correr | Segure Shift | Escolha a velocidade em Opções |
 | Dash | Espaço | Botão Dash |
 | Usar o que está perto | Tecla E, ou clique no objeto | Toque no objeto |
@@ -22,6 +22,7 @@ No celular, eles ficam no botão Gestos.
 | --- | --- |
 | Joia, ou high-five se segurar perto de alguém | J |
 | Bater continência | F |
+| Coração coreano, sem ninguém por perto | B |
 | Soco de luva | P |
 | Sim | Y |
 | Não | N |
@@ -41,7 +42,7 @@ No celular, ficam à mão só o microfone e a conversa. Os outros botões estão
 - **Carinha:** muda o visual do personagem.
 - **Microfone:** fala por voz com quem está perto.
 - **Balãozinho:** conversa.
-- **Engrenagem:** velocidade, joystick, mini mapa, zoom, nomes, filtro da conversa e conta.
+- **Engrenagem:** velocidade, joystick, lado dos botões de gestos, mini mapa, zoom, nomes, filtro da conversa e conta.
 - **Trilha:** troca a música. Na opção Do lugar, cada ambiente toca a sua.
 
 A placa do canto de cima mostra quantas pessoas estão online. Toque nela para ver a lista e ir até alguém. Para silenciar, toque em “Ver lista completa”.

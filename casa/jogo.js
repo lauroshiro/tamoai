@@ -136,7 +136,7 @@
   const same = (a, b) => !!a && a.x === b.x && a.y === b.y, taken = s => npcs.some(p => same(p.seat, s)) || [...folk.values()].some(p => !p.mine && (same(p.seat, s) || same(p.sitting, s))), crowded = (x, y) => [...folk.values()].some(p => !p.mine && p.goal && p.goal[0] === x && p.goal[1] === y);
   const swings = Casa.ITEMS.filter(i => i.swing), swingOf = s => { for (const i of swings) { const k = i.seats.indexOf(s); if (k >= 0) return [i, k]; } return null; };
   const THRONES = new Set(Casa.ITEMS.filter(i => i.label === 'Vaso').flatMap(i => i.seats));
-  const VERSAO = '3.2.3'; // goes up with every update of the game
+  const VERSAO = '3.2.4'; // goes up with every update of the game
   let mark = null, climbing = false, cover = false;
   // A new order in mid step finishes the step first, so nobody slides back to the last tile
   const heading = p => p.route.length && !p.seat ? [Math.sign(p.route[0][0] - p.x), Math.sign(p.route[0][1] - p.y)] : [0, 0];
@@ -511,9 +511,9 @@
     if (Casa.free(x, y) && !crowded(x, y)) return go([[x, y]]); if (!Casa.inside(x, y)) return;
     const near = []; for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) if (Casa.free(x + a, y + b) && !crowded(x + a, y + b) && Casa.zone(x + a, y + b) === Casa.zone(x, y)) near.push([x + a, y + b]); if (near.length) go(near);
   }
-  // a finger on the floor does not walk while the joystick is on the screen; objects, doors and people still answer
-  let dedo = false; cvs.addEventListener('pointerdown', e => { dedo = e.pointerType === 'touch'; });
-  cvs.addEventListener('click', e => { if (!cam) return; $('palco').focus({ preventScroll: true }); if (!menu.hidden) return closeMenu(); wake(); emojis(false); const [sx, sy] = local(e), it = hit(sx, sy), [x, y] = real(...Casa.toTile(sx, sy)); if (Moradia.toque(it, x, y)) return; if (it === WALL) return; if (it?.verb) { hover = null; return use(it, { x, y }, e.clientX, e.clientY); } if (dedo && mostra.setas) return; toward(x, y); });
+  // with the joystick on, a finger that drags walks and a finger that taps uses objects, doors and people; a tap on the floor does nothing
+  let dedo = false, arrastou = false; cvs.addEventListener('pointerdown', e => { dedo = e.pointerType === 'touch'; });
+  cvs.addEventListener('click', e => { if (arrastou) { arrastou = false; return; } if (!cam) return; $('palco').focus({ preventScroll: true }); if (!menu.hidden) return closeMenu(); wake(); emojis(false); const [sx, sy] = local(e), it = hit(sx, sy), [x, y] = real(...Casa.toTile(sx, sy)); if (Moradia.toque(it, x, y)) return; if (it === WALL) return; if (it?.verb) { hover = null; return use(it, { x, y }, e.clientX, e.clientY); } if (dedo && mostra.setas) return; toward(x, y); });
   const tip = $('dica');
   cvs.addEventListener('pointermove', e => { if (e.pointerType === 'touch' || !cam) return; const [sx, sy] = local(e), it = hit(sx, sy), [x, y] = real(...Casa.toTile(sx, sy)); hover = it?.verb ? { it } : !it && Casa.free(x, y) ? { x, y } : null; cvs.style.cursor = hover ? 'pointer' : 'default'; tip.hidden = !hover?.it || !menu.hidden; if (hover?.it) { tip.textContent = hover.it.label; tip.style.transform = `translate(${Math.min(e.clientX + 14, innerWidth - 230)}px,${e.clientY + 18}px)`; } });
   cvs.addEventListener('pointerleave', () => { hover = null; tip.hidden = true; });
@@ -583,13 +583,22 @@
       if (!was) tapUntil = performance.now() + 110; l.forEach(k => held.add(k)); want = pressed(); liftedAt = 0; if (me.seat) { stand(); return; } mark = null; me.done = null; if (!me.fast) me.route = [];
     };
     const stick = (x, y) => { pad.style.setProperty('--jx', x + 'px'); pad.style.setProperty('--jy', y + 'px'); };
+    // it shows up under the finger, anywhere over the game, and follows a finger that goes far, so turning back is quick
+    let ox = 0, oy = 0;
+    const poe = (x, y) => { ox = x; oy = y; pad.style.left = x + 'px'; pad.style.top = y + 'px'; };
     const point = e => {
-      const r = pad.getBoundingClientRect(), x = e.clientX - r.left - r.width / 2, y = e.clientY - r.top - r.height / 2, d = Math.hypot(x, y), k = Math.min(1, r.width * .34 / (d || 1)); stick(x * k, y * k);
-      press(d < r.width * .1 ? [] : WAYS[(Math.round(Math.atan2(y, x) / (Math.PI / 4)) + 8) % 8]);
+      const w = pad.offsetWidth; if (!w) return lift(); let x = e.clientX - ox, y = e.clientY - oy; const d = Math.hypot(x, y), far = w * .5;
+      if (d > far) { const k = 1 - far / d; poe(ox + x * k, oy + y * k); x -= x * k; y -= y * k; }
+      const k = Math.min(1, w * .34 / (Math.hypot(x, y) || 1)); stick(x * k, y * k);
+      const go = d >= w * .1; if (go) arrastou = true; pad.classList.toggle('anda', go); press(go ? WAYS[(Math.round(Math.atan2(y, x) / (Math.PI / 4)) + 8) % 8] : []);
     };
-    const lift = e => { if (e && e.pointerId !== finger) return; finger = null; clearInterval(again); pad.classList.remove('on'); stick(0, 0); press([]); };
-    pad.addEventListener('pointerdown', e => { e.preventDefault(); if (finger !== null) return; finger = e.pointerId; pad.classList.add('on'); try { pad.setPointerCapture(finger); } catch {} wake(); point(e); clearInterval(again); again = setInterval(() => { if (!pad.offsetWidth) lift(); else if (way.length) press(way); }, 100); });
-    pad.addEventListener('pointermove', e => { if (e.pointerId === finger) point(e); }); ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(t => pad.addEventListener(t, lift)); pad.addEventListener('contextmenu', e => e.preventDefault()); addEventListener('blur', () => lift());
+    const lift = e => { if (e && e.pointerId !== finger || finger === null) return; finger = null; clearInterval(again); pad.classList.remove('on', 'anda'); stick(0, 0); press([]); };
+    cvs.addEventListener('pointerdown', e => {
+      if (finger !== null) return; arrastou = false; if (e.pointerType === 'mouse' || !mostra.setas || !ready() || !menu.hidden) return;
+      finger = e.pointerId; poe(e.clientX, e.clientY); pad.classList.add('on'); try { cvs.setPointerCapture(finger); } catch { /* finger already up */ } wake();
+      clearInterval(again); again = setInterval(() => { if (!pad.offsetWidth) lift(); else if (way.length) press(way); }, 100);
+    });
+    cvs.addEventListener('pointermove', e => { if (e.pointerId === finger) point(e); }); ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(t => cvs.addEventListener(t, lift)); cvs.addEventListener('contextmenu', e => { if (dedo) e.preventDefault(); }); addEventListener('blur', () => lift());
     const j = $('gjoia'); j.addEventListener('pointerdown', e => { e.preventDefault(); if (!ready()) return; try { j.setPointerCapture(e.pointerId); } catch {} thumb(true); }); ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(t => j.addEventListener(t, () => thumb(false))); j.addEventListener('contextmenu', e => e.preventDefault());
     // the on-screen keyboard covers fixed bars in some browsers: lift the chat above it
     const v = window.visualViewport; v?.addEventListener('resize', () => { const up = Math.max(0, innerHeight - v.height - v.offsetTop); document.body.style.setProperty('--teclado', (v.scale > 1.05 ? 0 : up) + 'px'); }); }
@@ -762,7 +771,7 @@
   /* ---------- gestures: dash, thumbs up, high five ---------- */
   // myAct = [kind, peer it is for, time]; it travels with the presence and others replay it when the time changes
   let dashAt = 0, thumbAt = 0, slapped = false;
-  const ACTS = { foguete: 2600, usa: 900, sim: 1300, nao: 1300, soco: 420, continencia: 1800, dash: 420, joia: 6000, toca: 1100, beijo: 2400, abraco: 2600, familia: 3600, adoleta: 4400, firme: 2400, beijinhos: 2400, cotovelo: 1900, soquinho: 1900, toque: 3000, timidos: 4200, cafune: 2800, batecinco: 1900, achou: 3400, danca: 4600, reverencia: 2400 }, OPP = { se: 'nw', nw: 'se', ne: 'sw', sw: 'ne', e: 'w', w: 'e', n: 's', s: 'n' };
+  const ACTS = { coracao: 2800, foguete: 2600, usa: 900, sim: 1300, nao: 1300, soco: 420, continencia: 1800, dash: 420, joia: 6000, toca: 1100, beijo: 2400, abraco: 2600, familia: 3600, adoleta: 4400, firme: 2400, beijinhos: 2400, cotovelo: 1900, soquinho: 1900, toque: 3000, timidos: 4200, cafune: 2800, batecinco: 1900, achou: 3400, danca: 4600, reverencia: 2400 }, OPP = { se: 'nw', nw: 'se', ne: 'sw', sw: 'ne', e: 'w', w: 'e', n: 's', s: 'n' };
   function act(p, k) { p.act = k; p.actT = performance.now() + (ACTS[k] || 0); p.mate = null; }
   const doing = p => p.act && performance.now() < p.actT ? p.act : null;
   function send(k, to = '') { myAct = [k, to, Date.now()]; share(); }
@@ -787,7 +796,7 @@
   // F salutes, P throws a punch with a boxing glove. Whoever is in front only blocks it
   // on the phone: taps in bursts, with a pause to read
   const digita = p => { const t = performance.now() + (p.seed || 0) * 4000; return !calm && t % 3200 < 2100 && Math.floor(t / 130) % 2 ? 'cel2' : 'cel'; };
-  const signOf = p => { const k = doing(p); if (k === 'sim' || k === 'nao') { const i = Math.floor((ACTS[k] - (p.actT - performance.now())) / 163); return k === 'sim' ? i % 3 === 0 ? 'baixo' : undefined : [, 'viraE', , 'viraD', , 'viraE', , 'viraD'][i]; } if (k !== 'soco') return { joia: 'joia', toca: 'highfive', continencia: 'continencia' }[k]; const t = ACTS.soco - (p.actT - performance.now()); return t > 70 && t < 280 ? 'soco' : 'guarda'; };
+  const signOf = p => { const k = doing(p); if (k === 'sim' || k === 'nao') { const i = Math.floor((ACTS[k] - (p.actT - performance.now())) / 163); return k === 'sim' ? i % 3 === 0 ? 'baixo' : undefined : [, 'viraE', , 'viraD', , 'viraE', , 'viraD'][i]; } if (k !== 'soco') return { joia: 'joia', coracao: 'coracao', toca: 'highfive', continencia: 'continencia' }[k]; const t = ACTS.soco - (p.actT - performance.now()); return t > 70 && t < 280 ? 'soco' : 'guarda'; };
   const free = () => me.name && !climbing && !CUDDLE[doing(me)] && doing(me) !== 'toca', pows = [];
   function pow(p) { const [a, b] = AHEAD[p.dir] || [0, 0]; pows.push({ x: p.x + a * 1.35, y: p.y + b * 1.35, t: performance.now() + 80, top: isle(p) }); if (pows.length > 12) pows.shift(); }
   function salute() { if (!free()) return; act(me, 'continencia'); send('continencia'); npcs.filter(p => isle(p) === isle(me) && gap2(p, me) < 3).slice(0, 1).forEach(p => { act(p, 'continencia'); talkTo(p, pick(['Sim, senhor!', 'Descansar!', 'À vontade!']), 2500); }); }
@@ -803,7 +812,7 @@
   }
   function hearAct(p, a) {
     if (!Array.isArray(a) || !Number.isFinite(a[2]) || (a[0] !== '' && !Object.hasOwn(ACTS, a[0]))) return; const first = p.actSeen === undefined; if (p.actSeen === a[2]) return; p.actSeen = a[2]; if (first) return;
-    if (a[0] === 'dash') { p.fast = true; act(p, 'dash'); } else if (['foguete', 'joia', 'continencia', 'sim', 'nao'].includes(a[0])) act(p, a[0]); else if (a[0] === 'soco') { act(p, 'soco'); pow(p); } else if (a[0] === '') p.actT = 0; else if (a[0] === 'usa') mao.ouve(p, a[1]);
+    if (a[0] === 'dash') { p.fast = true; act(p, 'dash'); } else if (['foguete', 'joia', 'coracao', 'continencia', 'sim', 'nao'].includes(a[0])) act(p, a[0]); else if (a[0] === 'soco') { act(p, 'soco'); pow(p); } else if (a[0] === '') p.actT = 0; else if (a[0] === 'usa') mao.ouve(p, a[1]);
     else if (CUDDLE[a[0]]) {
       const l = [p, ...String(a[1]).split(' ').slice(0, 2).map(i => i === myPeer ? me : folk.get(i) || npcs.find(q => q.id === i))]; if (l.some(o => !o || o.seat) || new Set(l).size < l.length || l.some(o => isle(o) !== isle(p) || gap2(o, p) > 4) || kindOf(l) !== a[0]) return;
       if (l.includes(me)) { held.clear(); tapUntil = 0; me.free = false; me.route = []; me.done = null; mark = null; if (climbing) return; } embrace(a[0], l);
@@ -844,10 +853,15 @@
   }
   Object.keys(GREET).forEach(k => { CUDDLE[k] = 1; });
   const kindOf = l => { if (l.length === 2 && namoro.casal(...l)) return namoro.adultos(...l) ? 'beijo' : 'abraco'; const k = l.map(kin); if (k.includes(null) || new Set(k).size < l.length) return l.length === 2 ? greet(...l) : null; return l.length === 3 ? 'familia' : k.includes('fam3') || l.some(p => p.look.age !== 'adulto') ? 'abraco' : 'beijo'; };
+  // nobody near: a finger heart, always facing the screen; the first one also tells about the greetings
+  function heart() {
+    if (!free()) return; if (/^n/.test(me.dir) && !me.seat) me.dir = 's'; act(me, 'coracao'); send('coracao');
+    if (!store.get('dicaCoracao', 0)) { store.set('dicaCoracao', 1); say('Perto de alguém, o mesmo ' + (TOUCH ? 'botão' : 'B') + ' vira abraço ou cumprimento.', 5000); }
+  }
   function cuddle() {
-    if (climbing || me.seat || CUDDLE[doing(me)]) return;
+    if (climbing || CUDDLE[doing(me)]) return; if (me.seat) return heart();
     const l = [...folk.values(), ...npcs].filter(p => !p.mine && !p.seat && !p.talk && !CUDDLE[doing(p)] && near2(me, p)).sort((p, q) => namoro.casal(me, q) - namoro.casal(me, p) || !!p.npc - !!q.npc || gap(p) - gap(q)), all = [me]; l.forEach(p => { if (all.length < 3 && kindOf([...all, p])) all.push(p); });
-    if (all.length < 2) return say('Chegue pertinho de alguém e ' + (TOUCH ? 'toque em Saudar.' : 'aperte B.'));
+    if (all.length < 2) return heart();
     const kind = kindOf(all); held.clear(); tapUntil = 0; me.free = false; me.route = []; me.done = null; mark = null; me.x = me.tx = Math.round(me.x); me.y = me.ty = Math.round(me.y); dest = tileOf(); embrace(kind, all); send(kind, all.slice(1).map(p => p.id).join(' '));
   }
   // everybody of the group stands in a row around the middle point, seen in profile, the smallest one in the middle of three
@@ -888,12 +902,12 @@
   $('bdados').onclick = () => { const el = dados.painel(); $('bdados').classList.remove('nova'); J.painel('Seus dados', el, { aoFechar: el.fecha }); };
   $('bplanta').onclick = () => panel('plan'); $('bmissoes').onclick = () => J.painel('Missões', missoes.painel());
   // what each person wants on the screen; arrows and gestures start on only where there is touch
-  const TELA = [['setas', 'Joystick para andar', 'Com ele ligado, tocar no chão não faz andar', TOUCH], ['gestos', 'Botões de gestos', 'Dash, item da mão, Soco, Joia, Salute, Sim, Não e Saudar', TOUCH], ['zoom', 'Aproximar e afastar', 'Os botões + e −', true], ['mapinha', 'Mini mapa', 'Você, as pessoas e as portas em volta', true], ['nomes', 'Nomes das pessoas', 'As plaquinhas em cima de cada um', true], ['filtro', 'Filtro da conversa', 'Esconde links, contatos e palavrões nas mensagens novas', true]], mostra = { ...Object.fromEntries(TELA.map(([k, , , v]) => [k, v])), ...store.get('tela', {}) };
+  const TELA = [['setas', 'Joystick para andar', 'Encoste em qualquer lugar e arraste: ele aparece ali. Desligado, você anda tocando no chão', TOUCH], ['gestos', 'Botões de gestos', 'Dash, item da mão, Soco, Joia, Salute, Sim, Não e Saudar', TOUCH], ['zoom', 'Aproximar e afastar', 'Os botões + e −', true], ['mapinha', 'Mini mapa', 'Você, as pessoas e as portas em volta', true], ['nomes', 'Nomes das pessoas', 'As plaquinhas em cima de cada um', true], ['filtro', 'Filtro da conversa', 'Esconde links, contatos e palavrões nas mensagens novas', true]], mostra = { ...Object.fromEntries(TELA.map(([k, , , v]) => [k, v])), ...store.get('tela', {}) };
   const arruma = () => TELA.forEach(([k]) => { document.body.classList.toggle('com-' + k, !!mostra[k]); document.body.classList.toggle('sem-' + k, !mostra[k]); document.body.classList.toggle('canhoto', mostra.lado === 'd'); document.body.style.setProperty('--seta', { p: .8, m: 1, g: 1.4 }[mostra.tam] || 1); talkLog.filtro = !!mostra.filtro; }); arruma();
   $('bopcoes').onclick = () => {
     const el = document.createElement('div'); el.append(...TELA.map(([k, t, d]) => { const l = document.createElement('label'), s = document.createElement('span'), m = document.createElement('small'), i = document.createElement('input'); l.className = 'liga'; i.type = 'checkbox'; i.setAttribute('role', 'switch'); i.checked = !!mostra[k]; m.textContent = d; s.append(t, m); i.onchange = () => { mostra[k] = i.checked; store.set('tela', mostra); arruma(); }; l.append(s, i); return l; }));
     const escolha = (titulo, k, padrao, ops) => { const c = document.createElement('div'), t = document.createElement('span'); c.className = 'tam'; c.setAttribute('role', 'group'); c.setAttribute('aria-label', titulo); t.textContent = titulo; c.append(t, ...ops.map(([v, r]) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = r; b.setAttribute('aria-pressed', (mostra[k] || padrao) === v); b.onclick = () => { mostra[k] = v; store.set('tela', mostra); arruma(); c.querySelectorAll('button').forEach(o => o.setAttribute('aria-pressed', o === b)); }; return b; })); return c; };
-    el.children[0].after(escolha('Lado do joystick', 'lado', 'e', [['e', 'Esquerda'], ['d', 'Direita']])); el.children[0].after(escolha('Tamanho do joystick', 'tam', 'm', [['p', 'Pequeno'], ['m', 'Médio'], ['g', 'Grande']])); el.prepend(escolha('Velocidade ao andar', 'vel', 'n', [['n', 'Normal'], ['r', 'Rápida'], ['m', 'Muito rápida']]));
+    el.children[0].after(escolha('Lado dos botões de gestos', 'lado', 'e', [['d', 'Esquerda'], ['e', 'Direita']])); el.children[0].after(escolha('Tamanho do joystick', 'tam', 'm', [['p', 'Pequeno'], ['m', 'Médio'], ['g', 'Grande']])); el.prepend(escolha('Velocidade ao andar', 'vel', 'n', [['n', 'Normal'], ['r', 'Rápida'], ['m', 'Muito rápida']]));
     const p = document.createElement('p'); p.textContent = 'Vale só neste aparelho.'; el.append(p); if (window.claude?.conta) { const b = document.createElement('button'); b.type = 'button'; b.style.marginTop = '10px'; b.textContent = window.claude.conta.nome ? 'Sua conta: ' + window.claude.conta.nome : 'Entrar ou criar conta'; b.onclick = () => window.claude.conta.abre(); el.append(b); } { const b = document.createElement('button'); b.type = 'button'; b.style.cssText = 'margin:10px 8px 0 0'; b.textContent = 'Versão ' + VERSAO + ': o que há de novo'; b.onclick = () => veNovidades(); el.append(b); } J.painel('Opções', el);
   };
   // null follows the clock of the device; a number stays until the person changes it
@@ -911,7 +925,7 @@
   $('p-eu').addEventListener('submit', async e => {
     e.preventDefault(); const n = text($('apelido').value, 16); $('erro').hidden = !!n; if (!n) return $('apelido').focus();
     const first = become(n, ed.look()); dlg.close(); $('palco').focus({ preventScroll: true });
-    if (first) say('Boas-vindas à cidade! ' + (mostra.setas ? 'Ande pelo joystick' : 'Ande pelas setas do teclado ou clicando no chão') + ' e toque nos objetos para usar.', 6000);
+    if (first) say('Boas-vindas à cidade! ' + (mostra.setas ? 'Encoste o dedo em qualquer lugar e arraste para andar' : 'Ande pelas setas do teclado ou clicando no chão') + ' e toque nos objetos para usar.', 6000);
     const kept = await conta.gravar(me.look); if (!first) say(kept ? 'Personagem salvo na sua conta.' : 'Personagem salvo só neste navegador.', 4000);
   });
   // The conversation is one window, with the history and the typing line, and it opens over everything: scene, games and panels.
@@ -1094,7 +1108,7 @@
     g.globalAlpha = 1;
     folk.forEach(p => { const q = p.mh && (p.mh === myPeer ? me : folk.get(p.mh)); if (q && q !== p && q.mh !== p.id | p.id < q.id && p.av && q.av && !p.seat && !q.seat && isle(p) === isle(q) | gap2(p, q) < 3 && !CUDDLE[doing(p)] && !CUDDLE[doing(q)] && namoro.casal(p, q) && Math.abs(p.av.ay - q.av.ay) < 18) Namoro.bracos(g, p, q, Math.round(p.av.ax - (p.av.cam || cam).x), Math.round(p.av.ay - (p.av.cam || cam).y), Math.round(q.av.ax - (q.av.cam || cam).x), Math.round(q.av.ay - (q.av.cam || cam).y)); });
     { const seen = new Set(), now = performance.now(); folk.forEach(p => { // hearts over a kiss or a hug
-      if (!CUDDLE[doing(p)] || GREET[doing(p)] || !p.hug || !p.av || seen.has(p.hug[2])) return; seen.add(p.hug[2]); const t = ACTS[p.act] - (p.actT - now), n = p.act === 'beijo' ? 5 : p.act === 'familia' ? 8 : 3, w = p.act === 'familia' ? 30 : 12, cx = p.hug[2].reduce((s, o) => s + (o.av?.ax || 0), 0) / p.hug[2].length - (p.av.cam || cam).x, top = Math.min(...p.hug[2].map(o => o.av?.ay || 1e9)) - (p.av.cam || cam).y - Math.max(...p.hug[2].map(o => Avatar.altura(o.look))) - 3;
+      const so = doing(p) === 'coracao', l = so ? [p] : p.hug?.[2]; if (!so && (!CUDDLE[doing(p)] || GREET[doing(p)]) || !l || !p.av || p.el.hidden && so || seen.has(l)) return; seen.add(l); const t = ACTS[p.act] - (p.actT - now), n = p.act === 'beijo' ? 5 : p.act === 'familia' ? 8 : 3, w = p.act === 'familia' ? 30 : 12, cx = l.reduce((s, o) => s + (o.av?.ax || 0), 0) / l.length - (p.av.cam || cam).x, top = Math.min(...l.map(o => o.av?.ay || 1e9)) - (p.av.cam || cam).y - Math.max(...l.map(o => Avatar.altura(o.look))) - 3;
       for (let i = 0; i < n; i++) { const e = (t - 260 - i * 150) / 1500; if (e < 0 || e > 1) continue; const x = Math.round(cx + (n > 1 ? (i * 7 % n) / (n - 1) - .5 : 0) * 2 * w + (calm ? 0 : Math.sin(e * 6 + i * 2) * 2)), y = Math.round(top - (calm ? 6 : e * 26)); g.globalAlpha = Math.min(1, (1 - e) * 2.5);
         [['#1d2130', [[-4, -1, 9, 3], [-3, -2, 7, 5], [-2, 3, 5, 1], [-1, 4, 3, 1]]], [i % 3 === 1 ? '#f08bb4' : '#e2453a', [[-3, -1, 3, 2], [1, -1, 3, 2], [-3, 0, 7, 2], [-2, 2, 5, 1], [-1, 3, 3, 1]]], ['#ffd9e2', [[-2, -1, 1, 1]]]].forEach(([c, l]) => { g.fillStyle = c; l.forEach(r => g.fillRect(x + r[0], y + r[1], r[2], r[3])); }); }
       g.globalAlpha = 1; }); }

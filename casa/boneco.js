@@ -40,7 +40,7 @@
 
   // Arms of every gesture: elbow and hand from the shoulder, [out, down, front], for a grown-up's arm. b: the other arm does it too
   const G1 = {
-    joia: [[2, 6.5, 2.5], [4, 3, 8.5]], highfive: [[3.4, .5, 5], [4, -8.5, 7.5]], soco: [[1, .5, 7], [-1, -.5, 15]], guarda: [[2.6, 6, 2.5], [.5, -1.5, 7]],
+    joia: [[2, 6.5, 2.5], [4, 3, 8.5]], coracao: [[2.6, 6.5, 2.5], [4.4, 2, 8.5]], highfive: [[3.4, .5, 5], [4, -8.5, 7.5]], soco: [[1, .5, 7], [-1, -.5, 15]], guarda: [[2.6, 6, 2.5], [.5, -1.5, 7]],
     maoA: [[.6, -2.5, 6.5], [.6, -9, 12]], maoF: [[.6, 4.5, 6], [.6, 2, 14]], maoB: [[.6, 6.5, 5], [.6, 8.5, 12.5]], cotovelo: [[1, 1, 9.5], [-1.5, 6, 5]],
     abraco: [[1.4, 3.5, 6], [-2.4, 5, 12.5]], beijo: [[1.4, 4.5, 6], [-1.6, 6, 13]], colhe: [[1.6, 6.5, 3], [-1, 9.5, 9]], segura: [[1.8, 7, 1.5], [2.2, 7.5, 9]]
   };
@@ -215,7 +215,7 @@
         const naBoca = (l, y, f) => rostoEm(l, y, f);
         if (dan) { const [e, h] = dan[(s * C > 0) ? 1 : 0]; E = O(e); Hh = O(h); }
         else if (o.colo) { E = O(G1.colhe[0]); Hh = pt(s * (dir[0] === 'n' ? 1 : -1.5), yo + 8.5, prof + 4.5, 0); }
-        else if (G1[S] && (meu || S === 'abraco' || S === 'beijo' || S === 'guarda')) { const [e, h] = G1[S]; E = O(e); Hh = O(h); if (S === 'joia' || S === 'highfive') dedo = S; if (S === 'joia' && abs(giro) < 100) Hh[0] += (Math.sign(Hh[0] - ombro[0]) || 1) * (fem ? 2.6 : kid ? 1.4 : .6); /* clear of the hair */ if (S === 'soco' || S === 'guarda') dedo = 'luva'; }
+        else if (G1[S] && (meu || S === 'abraco' || S === 'beijo' || S === 'guarda')) { const [e, h] = G1[S]; E = O(e); Hh = O(h); if (S === 'joia' || S === 'highfive' || S === 'coracao') dedo = S; if ((S === 'joia' || S === 'coracao') && abs(giro) < 100) Hh[0] += (Math.sign(Hh[0] - ombro[0]) || 1) * (fem ? 2.6 : kid ? 1.4 : .6); /* clear of the hair */ if (S === 'soco' || S === 'guarda') dedo = 'luva'; }
         else if (S === 'soco' && !meu) { const [e, h] = G1.guarda; E = O(e); Hh = O(h); dedo = 'luva'; }
         else if (BOCA.includes(S) && meu) { E = O([2.6, 7, 3]); Hh = naBoca(s * 1.2, boca + 1.5, ry + 1.6); if (S === 'canta') dedo = 'microfone'; }
         else if (S === 'duas') { E = O([2.2, 7, 3]); Hh = naBoca(s * 2.2, boca + 1.5, ry + 1.4); }
@@ -236,6 +236,11 @@
         else if (dedo === 'cobre') { for (let y = 0; y < 4; y++) for (let x = -2; x < 2; x++) px(floor(Hh[0]) + x, round(Hh[1]) - 2 + y, abs(giro) < 100 ? 30 : -9, pele, y > 2 || x === 1 && s * C > 0 ? 2 : 3, i); }
         else bola(hx, hy2, z + .3, r, pele, i);
         const X = round(hx - .5), Y = round(hy2 - .5);
+        if (dedo === 'coracao') { // thumb and index crossed at the tips, with a small heart coming out of them
+          const d = dxh < 0 ? -1 : 1, g = kid ? ['4..', '.43', '332'] : ['4...', '.44.', '4333', '3332'], y0c = Y + 2 - g.length, V = ramp('#e2453a');
+          g.forEach((l, b) => [...l].forEach((t, a) => { if (t === '.') return; const x = X + d * (a - 1), y = y0c + b; px(x, y, z + 6, pele, +t, i); if (id[y * W + x] === i) fixo(x, y, pele[+t]); }));
+          const cx = X + (kid ? 0 : d > 0 ? 0 : -1); ['44.33', '44333', '43332', '.332.', '..2..'].forEach((l, b) => [...l].forEach((t, a) => { if (t !== '.') { const x = cx + a - 2, y = y0c - 4 + b; px(x, y, z + 7, V, +t, 23); fixo(x, y, V[+t]); } }));
+        }
         if (dedo === 'joia') { // a closed fist with the thumb on the wrist's side, never in the middle
           const d = dxh < 0 ? -1 : 1, g = kid ? ['4..', '4..', '333', '332'] : fem ? ['4..', '4..', '4..', '433', '332'] : ['4...', '4...', '4...', '4333', '3322', '3332'], y0j = Y + 1 - g.length + (kid ? 0 : 1);
           g.forEach((l, b) => [...l].forEach((t, a) => { if (t !== '.') { px(X + d * (a - 1), y0j + b, z + 6, pele, +t, i); if (id[(y0j + b) * W + X + d * (a - 1)] === i) fixo(X + d * (a - 1), y0j + b, pele[+t]); } })); }
@@ -439,7 +444,7 @@
   const puro = look => { const k = JSON.stringify(look); let L = limpos.get(k); if (!L) { L = A.clean(look); L.name = ''; if (limpos.size > 400) limpos.clear(); limpos.set(k, L); } return L; };
   // from the names used outside to what pinta understands
   function pedido(L, dir, pose = 'stand', carry, gesto, breath) {
-    dir = DIRS.includes(dir) ? dir : 'se'; if (A.GESTURES.includes(pose)) { gesto = pose; pose = 'stand'; } if (!A.GESTURES.includes(gesto) && !['beijo', 'abraco', 'segura'].includes(gesto) || L.age === 'bebe' && !['dorme', 'bebe'].includes(gesto) || DANCA[gesto] && (!['s', 'n'].includes(dir) || pose === 'sit')) gesto = '';
+    dir = DIRS.includes(dir) ? dir : 'se'; if (A.GESTURES.includes(pose)) { gesto = pose; pose = 'stand'; } if (!A.GESTURES.includes(gesto) && !['beijo', 'abraco', 'segura', 'coracao'].includes(gesto) || L.age === 'bebe' && !['dorme', 'bebe'].includes(gesto) || DANCA[gesto] && (!['s', 'n'].includes(dir) || pose === 'sit')) gesto = '';
     pose = { walk1: 'w0', walk2: 'w4' }[pose] || pose; let ph = -1, dash = false; const [, t, n] = /^([wpd])([\d.]+)$/.exec(pose) || [];
     if (t) { dash = t === 'd'; ph = t === 'p' ? n / FR % 1 : t === 'w' ? n / 8 : n / 4; if (L.age === 'bebe') { ph = floor(ph * 8) / 8; dash = false; } if (L.cadeira !== 'nada') ph = floor(ph * 24) / 24; }
     const chao = pose === 'chao' && L.age !== 'bebe' && L.cadeira === 'nada', sit = pose === 'sit' || chao; if ((sit && L.age !== 'bebe' || gesto === 'dorme' && L.age === 'bebe' && dir !== 's') && DIAG[dir]) dir = DIAG[dir]; const colo = carry && A.canCarry(L) ? puro(carry) : null; return [dir, { ph, dash, sit, chao, gesto, breath: ph >= 0 ? 0 : breath === 1 || breath === 2 ? breath : 0, colo: colo && colo.age === 'bebe' ? colo : null }];
