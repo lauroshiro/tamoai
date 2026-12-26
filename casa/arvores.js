@@ -9,7 +9,7 @@ const Arvores = (() => {
   // seven tones each, from the shade to the light
   const R = {
     folha: cores('1c3a3e 24534a 307049 4c9149 76ae4a a8cb56 e0e683'), mata: cores('1d3843 255052 2f6c57 438a58 66a55f 98c06a cddb8e'), bordo: cores('3d1d34 6b2838 9c3636 c65035 e67c3f f6ad58 fcdc92'),
-    ambar: cores('482a34 7a4434 ab6233 cf8934 e8b045 f6d165 fdeea4'), ipe: cores('4a2a50 7c4169 ad5a80 d47d9b eba6b8 f7cbd0 ffebe7'), pinho: cores('1a333f 234c4e 316858 49865c 72a363 a5c073 d2d892'),
+    ambar: cores('482a34 7a4434 ab6233 cf8934 e8b045 f6d165 fdeea4'), cereja: cores('5b3350 8f5376 c67a9c e59db9 f4bfd0 fbdce4 fff4f4'), ipe: cores('4a2a50 7c4169 ad5a80 d47d9b eba6b8 f7cbd0 ffebe7'), pinho: cores('1a333f 234c4e 316858 49865c 72a363 a5c073 d2d892'),
     casca: cores('241827 3d2630 5e3a36 855640 a9774b cda05e ecca86'), clara: cores('2a2533 4a4350 736a70 a0968f c6bcab e2dac5 f7f2e0'), musgo: cores('1d3a35 2c5638 46753a 6f963f a0b84c cdd36a ebe79c'),
     relva: cores('2f5a45 3f7a4f 528f4f 6da159 83b468 a3cb82 cbdd97'), neve: cores('7d95b8 8ea6c6 b9cce0 dce8f1 f3f8fb ffffff ffffff'), ouro: cores('5b3331 8c5230 c07f35 e5ac48 f7d26a fdeb9d fffad6')
   };
@@ -94,7 +94,7 @@ const Arvores = (() => {
   }
   // the usual sizes: beside a person of about 60 pixels a grown tree has twice the height
   const TIPOS = {
-    sombra: [(s, k) => frondosa(s, .72 * k, s % 2 ? 'folha' : 'mata', [LARGA, CHEIA, ABERTA][s % 3]), 106], ipe: [(s, k) => frondosa(s, .7 * k, 'ipe', [LARGA, CHEIA][s % 2]), 103], bordo: [(s, k) => frondosa(s, .76 * k, s % 3 === 1 ? 'ambar' : 'bordo', [LARGA, CHEIA, ABERTA][s % 3]), 112], carvalho: [(s, k) => frondosa(s, .88 * k, s % 2 ? 'mata' : 'folha', [LARGA, CHEIA][s % 2]), 129], dourada: [(s, k) => frondosa(s, .9 * k, 'ambar', [ABERTA, LARGA][s % 2]), 132],
+    sombra: [(s, k) => frondosa(s, .72 * k, s % 2 ? 'folha' : 'mata', [LARGA, CHEIA, ABERTA][s % 3]), 106], ipe: [(s, k) => frondosa(s, .7 * k, 'ipe', [LARGA, CHEIA][s % 2]), 103], cerejeira: [(s, k) => frondosa(s, .76 * k, 'cereja', [LARGA, CHEIA, ABERTA][s % 3]), 112], bordo: [(s, k) => frondosa(s, .76 * k, s % 3 === 1 ? 'ambar' : 'bordo', [LARGA, CHEIA, ABERTA][s % 3]), 112], carvalho: [(s, k) => frondosa(s, .88 * k, s % 2 ? 'mata' : 'folha', [LARGA, CHEIA][s % 2]), 129], dourada: [(s, k) => frondosa(s, .9 * k, 'ambar', [ABERTA, LARGA][s % 2]), 132],
     betula: [(s, k) => betula(s, .85 * k, s % 2 ? 'ambar' : 'folha'), 122], pinheiro: [(s, k) => pinho(s, round(100 * k), 0), 100], nevado: [(s, k) => pinho(s, round(100 * k), 1), 100], degelo: [(s, k) => pinho(s, round(100 * k), .4), 100], palmeira: [(s, k) => coqueiro(s, round(84 * k), 1), 112], palmeiraE: [(s, k) => coqueiro(s, round(84 * k), -1), 112], moita: [(s, k) => moita(s, k, s % 2 ? 'folha' : 'mata'), 34], florida: [(s, k) => moita(s, k, s % 2 ? 'folha' : 'mata', s % 3 ? 'ipe' : 'ouro'), 34]
   }, prontas = {}, VARIA = 6;
   const uma = (tipo, seed, k) => { const v = abs(floor(seed)) % VARIA + 1, id = tipo + v + '|' + k; return prontas[id] ||= (([s, x, y]) => [s.canvas(), round(x), round(y)])(TIPOS[tipo][0](v, k)); };

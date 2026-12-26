@@ -1,6 +1,6 @@
 # Missões, jogos e medalhas
 
-As dez missões dos moradores rendem 920 moedas ao todo e 300 de experiência em todas as profissões. Vale fazer todas antes de escolher uma carreira.
+As dez missões dos moradores rendem 920 moedas ao todo e 300 de experiência na profissão em que você estiver. Se ainda não tiver emprego, a experiência fica para o primeiro.
 
 ## Missões dos moradores
 

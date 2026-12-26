@@ -1,4 +1,4 @@
-/* A casa original da Rua dos Bordos (ilhas 0 e 1), para quem é dono dela arrumar.
+/* A casa original do condomínio Hanami (ilhas 0 e 1), para quem é dono dela arrumar.
      Documento "lote-0" da coleção "lugares":
        { u: 'lar', r: revisão, p: piscina comprada (0 ou 1), m: [[peça, x, y, giro, andar]], t: [peças da casa que foram guardadas] }
      Em m, "@sofa" é a peça sofa da própria casa, em outro lugar ou virada; "@pisc", a piscina; o resto vem do catálogo de moveis.js.

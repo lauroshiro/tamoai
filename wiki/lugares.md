@@ -6,7 +6,7 @@ A cidade é uma ilha só, e dá para ir a pé a todo lugar. Com pressa, abra o M
 
 - **Norte:** Serra Gelada, Mirante da neve, Pinheiral nevado e Vila de Natal.
 - **Centro:** pracinha, ponto de ônibus, Avenida da Diversão e Rua das Delícias.
-- **Oeste:** Rua dos Bordos, com a casa pronta, os nove lotes e a Geep.
+- **Oeste:** condomínio Hanami, com a casa da família, quatro casas prontas, cinco terrenos e a Geep.
 - **Entre o centro e a praia:** Campina dos patos, Pomar, Campo da colina, Vale verde, lago, bosque e camping.
 - **Sul:** a Orla, de ponta a ponta, com a Praia no leste.
 
@@ -60,7 +60,7 @@ A cidade é uma ilha só, e dá para ir a pé a todo lugar. Com pressa, abra o M
 | Camping | Depois do Bosque | Assar marshmallow, tocar violão, achar constelações | Astronauta, fotógrafo, jardineiro |
 | Vila de Natal | Norte, entre as montanhas | Patinar, abrir presentes, jogar bola de neve, escrever ao Papai Noel | Salva-vidas, atendente, artesão, confeiteiro |
 | MenteDivertida | Campina, em frente ao laguinho dos patos | Montar blocos, quebra-cabeça, piano de chão, comprar brinquedos | Vendedor, atendente, gerente de loja |
-| Geep | Entrada da Rua dos Bordos | Ver e comprar carros | Vendedor, atendente, gerente de loja, mecânico |
+| Geep | Entrada do condomínio Hanami | Ver e comprar carros | Vendedor, atendente, gerente de loja, mecânico |
 
 ## Imagens dos lugares
 

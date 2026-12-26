@@ -17,6 +17,7 @@
    j/l {c: canal}, e {c, t, v: pacote}, bl {n, c: coleção}, bs {n, c, d, v}, ba {n, c, d}.
    zc {n, s: sessão da conta} liga esta aba a uma conta; z {n, f: lista | gente | cria | poe | abre | manda | lida | sai, ...} são as conversas privadas (WhatsUp).
    t {n, f: compra | grava | devolve, l: número do lote, v} são os terrenos: a Sala decide quem comprou primeiro, um por conta, e só o dono muda o seu.
+     Nas casas prontas (lotes 1 a 4): pronta (compra), aluga, paga, deve, efetiva (quem aluga compra) e sai. O lote alugado tem al: [último dia, dívida], e só a Sala mexe nele.
      O lote 0 é a casa original: só tem grava, e só para as contas com lar.
    x {n, f, ...} é o xadrez que vale rating, e xm o aviso de volta: ver xadrez-juiz.js.
    Conversa privada: a Sala só responde e só entrega a quem está no grupo, conferindo a sessão a cada pedido. Ela não é cifrada: quem cuida do servidor consegue ler.
@@ -57,9 +58,13 @@ const paraAnalise = texto => {
 const TRACO = /^[012]{356}[01]{28}$/, planta = a => a === undefined || Array.isArray(a) && a.length === 2 && a.every(p => p === null || Array.isArray(p) && p.length === 2 && typeof p[0] === 'string' && TRACO.test(p[0]) && Array.isArray(p[1]) && p[1].length <= 24 && p[1].every(q => Array.isArray(q) && q.length === 3 && Number.isInteger(q[0]) && q[0] >= 0 && q[0] < 16 && Number.isInteger(q[1]) && q[1] >= 0 && q[1] < 12 && typeof q[2] === 'string' && /^[a-z]{1,12}$/.test(q[2])));
 // a fachada (fachada.js): nove valores, ou null
 const LIMITES = [6, 3, 0, 3, 4, 4, 4, 1, 1], fachada = f => f === undefined || f === null || Array.isArray(f) && f.length === 9 && f.every((q, i) => i === 2 ? typeof q === 'string' && /^[01]{25}$/.test(q) : Number.isInteger(q) && q >= 0 && q <= LIMITES[i]);
-const LOTES = 9, TERRA = { compra: 1, grava: 1, devolve: 1 };
+const LOTES = 9, TERRA = { compra: 1, grava: 1, devolve: 1, pronta: 1, aluga: 1, paga: 1, deve: 1, efetiva: 1, sai: 1 };
+// casas prontas do Hanami, lotes 1 a 4: o aluguel por dia, igual ao de casa/hanami.js. Dia, juros e teto são os dos apartamentos
+const ALUGUEIS = { 1: 120, 2: 160, 3: 210, 4: 260 };
 // apartamentos: 40 por prédio. Dia, juros (10% por dia jogado) e teto (20 diárias) iguais aos de casa/aluguel.js; DIARIAS, o preço de cada planta de casa/apartamentos.js
-const APES = 40, hojeApe = () => Math.floor((Date.now() - 3 * 36e5) / 864e5), DIARIAS = [[30, 30, 40, 40, 40, 50, 50, 50], [70, 70, 70, 100, 100, 100]], somaApe = (v, d) => Math.min(20 * v, Math.ceil(d * 110 / 100) + v), APE = { aluga: 1, paga: 1, deve: 1, planta: 1, sai: 1, grava: 1 };
+// PADRAO, a planta de fábrica de cada apartamento, igual a padrao em casa/aluguel.js; NPCS, os apartamentos dos moradores do jogo (casa/vizinhos.js)
+const PADRAO = [[[0, 1], [2, 3, 4], [5, 6, 7], [3, 4, 2]], [[0, 1, 2], [1, 2, 0], [3, 4, 5], [4, 5, 3]]], plantaApe = (p, i) => { const k = Math.floor(i / 4), j = i % 4, l = p && k > 7 && j < 2 ? [[3, 4, 5], [5, 3, 4]][j] : PADRAO[p][j]; return l[k % l.length]; }, NPCS = [[0, 3, 7, 17, 26, 33], [1, 11, 12, 22, 29, 39]];
+const APES = 40, hojeApe = () => Math.floor((Date.now() - 3 * 36e5) / 864e5), DIARIAS = [[30, 30, 40, 40, 40, 50, 50, 50], [70, 70, 70, 100, 100, 100]], somaApe = (v, d) => Math.min(20 * v, Math.ceil(d * 110 / 100) + v), APE = { aluga: 1, compra: 1, paga: 1, deve: 1, planta: 1, sai: 1, grava: 1 };
 const GRUPO = 10, GRUPOS = 40, RECADOS = 300, ZAP = { lista: 1, gente: 1, cria: 1, poe: 1, abre: 1, manda: 1, lida: 1, sai: 1 }, LIMPA = /[\u0000-\u001f\u007f-\u009f\u061c\u200b\u200e\u200f\u2028-\u202e\u2060-\u206f\ufeff]/g;
 
 export default {
@@ -222,21 +227,30 @@ export class Sala extends DurableObject {
   lote(l) { const o = this.sql.exec("SELECT v FROM docs WHERE c = 'lugares' AND d = ?", 'lote-' + l).toArray()[0]; try { const v = JSON.parse(JSON.parse(o.v).v); return objeto(v) && v.u ? v : null; } catch { return null; } }
   async terra(w, conta, { f, l, v }) {
     if (!Object.hasOwn(TERRA, f) || !Number.isInteger(l) || l < 0 || l > LOTES) return { erro: 'pedido' }; if (!l) return this.lar(w, conta, f, v); const id = await this.idDono(conta), tem = this.lote(l); let novo; // daqui em diante não há espera: ninguém entra no meio
-    if (f === 'compra') { if (tem) return { erro: 'vendido' }; for (let i = 1; i <= LOTES; i++) if (this.lote(i)?.u === id) return { erro: 'ja-tem' }; novo = { u: id, n: String(v?.n ?? '').replace(LIMPA, ' ').trim().slice(0, 16) }; }
-    else { if (tem?.u !== id) return { erro: 'fora' }; if (f === 'devolve') novo = { u: '' }; else { if (!objeto(v) || !planta(v.a) || !fachada(v.f)) return { erro: 'pedido' }; novo = { ...v, u: id }; } }
+    const certa = () => objeto(v) && planta(v.a) && fachada(v.f), nome = String(v?.n ?? '').replace(LIMPA, ' ').trim().slice(0, 16), dia = hojeApe(), casa = ALUGUEIS[l];
+    if (['pronta', 'aluga', 'paga', 'deve', 'efetiva', 'sai'].includes(f)) {
+      if (!casa) return { erro: 'pedido' };
+      if (f === 'pronta' || f === 'aluga') { if (tem) return { erro: 'vendido' }; for (let i = 1; i <= LOTES; i++) if (this.lote(i)?.u === id) return { erro: 'ja-tem' }; if (!certa()) return { erro: 'pedido' }; const { al, ...resto } = v; novo = { ...resto, u: id, n: nome, ...(f === 'aluga' ? { al: [dia, 0] } : {}) }; }
+      else { if (tem?.u !== id || !Array.isArray(tem.al)) return { erro: 'fora' }; const [d, deve] = tem.al;
+        if (f === 'paga' || f === 'deve') { if (d >= dia && (f === 'deve' || !deve)) return { erro: 'pago' }; novo = { ...tem, al: [dia, f === 'deve' ? somaApe(casa, deve) : 0] }; }
+        else { if (deve || f === 'efetiva' && d < dia) return { erro: 'deve' }; if (f === 'sai') novo = { u: '' }; else { if (!certa()) return { erro: 'pedido' }; const { al, ...resto } = v; novo = { ...resto, u: id }; } } }
+    }
+    else if (f === 'compra') { if (casa) return { erro: 'pedido' }; if (tem) return { erro: 'vendido' }; for (let i = 1; i <= LOTES; i++) if (this.lote(i)?.u === id) return { erro: 'ja-tem' }; novo = { u: id, n: String(v?.n ?? '').replace(LIMPA, ' ').trim().slice(0, 16) }; }
+    else { if (tem?.u !== id) return { erro: 'fora' }; if (f === 'devolve') { if (tem.al) return { erro: 'deve' }; novo = { u: '' }; } else { if (!objeto(v) || !planta(v.a) || !fachada(v.f)) return { erro: 'pedido' }; novo = { ...v, u: id }; delete novo.al; if (tem.al) { for (const k of ['c', 's', 'p', 'r', 'a', 'f']) novo[k] = tem[k]; novo.al = tem.al; } } }
     const s = JSON.stringify(novo); if (s.length > 6000) return { erro: 'pedido' }; return this.poeLote(w, l, novo, s);
   }
-  /* ---------- apartamentos: contratos em predio-0 e predio-1 ({ a: { posição: [conta, nome, último dia contado, dívida, planta] } }), móveis em ape-<conta> ---------- */
+  /* ---------- apartamentos: contratos em predio-0 e predio-1 ({ a: { posição: [conta, nome, último dia contado, dívida, planta, dono (1 de quem comprou)] } }), móveis em ape-<conta> ---------- */
   // o dia é o do relógio daqui. As moedas ainda são conferidas só na página, como nos terrenos
   guardaDoc(w, d, novo) { const s = JSON.stringify(novo); if (s.length > 6000) return { erro: 'pedido' }; const t = Date.now(), doc = { v: s, t }; this.sql.exec("INSERT OR REPLACE INTO docs (c, d, t, v) VALUES ('lugares', ?, ?, ?)", d, t, JSON.stringify(doc)); this.todos({ k: 'bd', c: 'lugares', d, v: doc }, w); return { v: novo, d, doc }; }
   predio(p) { const o = this.sql.exec("SELECT v FROM docs WHERE c = 'lugares' AND d = ?", 'predio-' + p).toArray()[0]; try { const v = JSON.parse(JSON.parse(o.v).v); return objeto(v?.a) ? v.a : {}; } catch { return {}; } }
   async ape(w, conta, { f, p, i, v }) {
     if (!Object.hasOwn(APE, f) || p !== 0 && p !== 1 || !Number.isInteger(i) || i < 0 || i >= APES) return { erro: 'pedido' }; const id = await this.idDono(conta), hoje = hojeApe(); // daqui em diante não há espera: ninguém entra no meio
-    const a = this.predio(p), meu = a[i]?.[0] === id, nome = String(v?.n ?? '').replace(LIMPA, ' ').trim().slice(0, 16), l = v?.l ?? 0; if ((f === 'aluga' || f === 'planta') && (!Number.isInteger(l) || DIARIAS[p][l] === undefined)) return { erro: 'pedido' };
-    if (f === 'aluga') { if (a[i]) return { erro: 'ocupado' }; if ([a, this.predio(1 - p)].some(q => Object.values(q).some(e => e[0] === id))) return { erro: 'ja-tem' }; a[i] = [id, nome, hoje, 0, l]; }
+    const a = this.predio(p), meu = a[i]?.[0] === id, nome = String(v?.n ?? '').replace(LIMPA, ' ').trim().slice(0, 16), l = v?.l ?? 0; if (f === 'planta' && (!Number.isInteger(l) || DIARIAS[p][l] === undefined)) return { erro: 'pedido' };
+    if (f === 'aluga' || f === 'compra' && !meu) { if (a[i] || NPCS[p].includes(i)) return { erro: 'ocupado' }; if ([a, this.predio(1 - p)].some(q => Object.values(q).some(e => e[0] === id))) return { erro: 'ja-tem' }; a[i] = [id, nome, hoje, 0, plantaApe(p, i), f === 'compra' ? 1 : 0]; }
     else if (!meu) return { erro: 'fora' };
-    else if (f === 'paga' || f === 'deve') { const d = a[i][3] || 0; if (a[i][2] >= hoje && (f === 'deve' || !d)) return { erro: 'pago' }; a[i] = [id, nome || a[i][1], hoje, f === 'deve' ? somaApe(DIARIAS[p][a[i][4]], d) : 0, a[i][4]]; }
-    else if (f === 'planta') a[i] = [...a[i].slice(0, 4), l];
+    else if (f === 'compra') { if (a[i][5]) return { erro: 'ja-tem' }; if (a[i][3] || a[i][2] < hoje) return { erro: 'deve' }; a[i] = [...a[i].slice(0, 5), 1]; }
+    else if (f === 'paga' || f === 'deve') { if (a[i][5]) return { erro: 'pago' }; const d = a[i][3] || 0; if (a[i][2] >= hoje && (f === 'deve' || !d)) return { erro: 'pago' }; a[i] = [id, nome || a[i][1], hoje, f === 'deve' ? somaApe(DIARIAS[p][a[i][4]], d) : 0, a[i][4], 0]; }
+    else if (f === 'planta') { if (!a[i][5]) return { erro: 'aluguel' }; a[i] = [...a[i].slice(0, 4), l, 1]; }
     else if (f === 'sai') { if (a[i][3]) return { erro: 'deve' }; delete a[i]; }
     else { if (!objeto(v) || !Array.isArray(v.m) || v.m.length > 90) return { erro: 'pedido' }; return this.guardaDoc(w, 'ape-' + id, { m: v.m, i: String(v.i ?? '').slice(0, 9), f: String(v.f ?? '').slice(0, 9) }); }
     return this.guardaDoc(w, 'predio-' + p, { a });

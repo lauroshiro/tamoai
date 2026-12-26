@@ -57,7 +57,7 @@
       Casa.ITEMS.forEach(i => { if (Casa.isle(i.x) !== n) return; byId[i.id] = i; if (i.label === 'Vaso') i.seats.forEach(q => THRONES.add(q)); if (Moradia.portaDe[i.id]) { DOORS[i.id] = Moradia.portaDe[i.id]; } if (i.movel && (i.estados || Array.isArray(i.verb))) { SHARED[i.id] = i.estados || [true]; HOME[i.id] = n; } });
       const its = Casa.ITEMS.filter(i => Casa.isle(i.x) === n);
       if (n < 2) { delete porIlha[n]; delete darks[n]; delete sheets[1]; addNodes(wallSprites.filter(w => Casa.wallIsle(w.wall) === n), its); if (!n) sheets[0] = Casa.bakeFloor(true); } // the house of the game (lar.js); the upper floor shows the ground floor below it
-      else if (!MUNDO[n]) { adopted.add(n); const l = Math.floor(n / 10) % 10, d = n % 10; FROM[n] = n > 119 ? Aluguel.paiDe(n) : l ? 100 + d : Terras.LOTES[d - 1].n; delete porIlha[n]; delete sheets[n]; delete darks[n]; addNodes(Casa.buildWalls(Casa.WALLS.filter(w => Casa.wallIsle(w) === n)).map(Casa.place), its); }
+      else if (!MUNDO[n]) { adopted.add(n); const l = Math.floor(n / 10) % 10, d = n % 10; FROM[n] = n > 119 ? Aluguel.paiDe(n) : l ? 100 + d : Terras.LOTES[d - 1].n; delete porIlha[n]; delete sheets[n]; delete darks[n]; addNodes(Casa.buildWalls(Casa.WALLS.filter(w => Casa.wallIsle(w) === n)).map(Casa.place), its); despovoa(n); povoa(n); }
       else if (!feitas.has(n)) { obras.delete(n); delete sheets[n]; delete porIlha[n]; }
       else { const w = porIlha[n].filter(o => o.wall).map(o => o.get()); delete porIlha[n]; delete acesas[n]; addNodes(w, its); const f = Casa.bakeSteps(n); repinta.set(n, f); const vai = () => { if (repinta.get(n) !== f) return; const t = performance.now(); do { const r = f.next(); if (r.done) { if (feitas.has(n)) sheets[n] = r.value; repinta.delete(n); return; } } while (performance.now() - t < 5); setTimeout(vai, 16); }; vai(); }
       // whoever stood where a house has just gone up steps out to the closest open floor
@@ -136,7 +136,7 @@
   const same = (a, b) => !!a && a.x === b.x && a.y === b.y, taken = s => npcs.some(p => same(p.seat, s)) || [...folk.values()].some(p => !p.mine && (same(p.seat, s) || same(p.sitting, s))), crowded = (x, y) => [...folk.values()].some(p => !p.mine && p.goal && p.goal[0] === x && p.goal[1] === y);
   const swings = Casa.ITEMS.filter(i => i.swing), swingOf = s => { for (const i of swings) { const k = i.seats.indexOf(s); if (k >= 0) return [i, k]; } return null; };
   const THRONES = new Set(Casa.ITEMS.filter(i => i.label === 'Vaso').flatMap(i => i.seats));
-  const VERSAO = '3.2.5'; // goes up with every update of the game
+  const VERSAO = '3.2.7'; // goes up with every update of the game
   let mark = null, climbing = false, cover = false;
   // A new order in mid step finishes the step first, so nobody slides back to the last tile
   const heading = p => p.route.length && !p.seat ? [Math.sign(p.route[0][0] - p.x), Math.sign(p.route[0][1] - p.y)] : [0, 0];
@@ -549,6 +549,12 @@
   let spinT = 0; function spin() { clearTimeout(spinT); me.pose = 'giro'; ice = [0, 0]; share(); spinT = setTimeout(() => { if (me.pose === 'giro') { me.pose = ''; share(); } }, 1500); }
   // Walks `left` pixels in the direction of the keys, sliding along whatever is in the way. False when nobody is steering
   let degrau = false, solto = 0;
+  // the way out for whoever is inside something solid: the middle of the tile when it is open, or the side of the seat closest to where the keys point, or the nearest open floor
+  function saida(x, y, dx, dy) {
+    if (Casa.free(x, y)) return [x, y]; const l = Casa.beside(x, y).filter(q => Casa.free(...q)), rumo = ([a, b]) => ((a - x) * dx + (b - y) * dy) / Math.hypot(a - x, b - y); if (l.length) return l.sort((a, b) => rumo(b) - rumo(a))[0];
+    for (let r = 1; r < 12; r++) { const v = []; for (let a = -r; a <= r; a++) for (let b = -r; b <= r; b++) if (Math.max(Math.abs(a), Math.abs(b)) === r && Casa.free(x + a, y + b)) v.push([x + a, y + b]); if (v.length) return v.sort((a, b) => Math.hypot(a[0] - x, a[1] - y) - Math.hypot(b[0] - x, b[1] - y))[0]; }
+    return [me.x, me.y];
+  }
   function steer(left) {
     const now = performance.now();
     // two fingers never lift at the same instant, so the last heading stays for a moment; a quick tap still moves a little
@@ -557,6 +563,8 @@
     if (icy(me) && !me.seat && !climbing && (v || ice[0] || ice[1])) return glide(v, left); ice = [0, 0];
     if (!v || me.seat || climbing) { if (me.free) { me.free = false; share(tileOf()); } return false; }
     want = v; const [dx, dy] = v, k = left / cost(dx, dy), [x, y] = tileOf(), was = me.dir;
+    // turning before the first step out of a bench is over leaves the body inside it, where no direction works: step out first
+    if (!Casa.fits(me.x, me.y)) { const s = saida(x, y, dx, dy); if (s[0] !== me.x || s[1] !== me.y) { me.route = [s]; share(s); return true; } }
     const move = (a, b) => { const X = me.x + a, Y = me.y + b, tx = Math.round(X), ty = Math.round(Y); if ((!a && !b) || !Casa.fits(X, Y) || ((tx !== x || ty !== y) && crowded(tx, ty))) return false; me.x = X; me.y = Y; me.walked += tread(a, b); face(me, a, b); return true; };
     let ok = move(dx * k, dy * k);
     if (!ok && emenda(x, y, dx, dy)) return true;
@@ -1056,7 +1064,7 @@
     const [lx0, ly0] = isle(me) > 3 && cam && lugar()?.olha?.(J) || [0, 0], [cx, cy] = Casa.toScreen(me.x + .5, me.y + .5, 25), gx = cx - view.w / 2 + lx0, gy = cy - view.h / 2 + ly0 - (isle(me) === 91 && me.x < Terras.PORTAO[0] + 3 ? Math.min(60, view.h * .2) : 0) + Tela.sobe() / zoom; // looks up a little in front of the house, which is tall
    
     if (!cam) cam = { fx: gx, fy: gy }; const k = calm ? 1 : 1 - Math.exp(-dt * 7), snap = v => Math.round(v * zoom) / zoom; cam.fx += (gx - cam.fx) * k; cam.fy += (gy - cam.fy) * k; const [ax, ay] = Casa.toScreen(me.x + .5, me.y + .5); cam.x = snap(ax) - snap(ax - cam.fx); cam.y = snap(ay) - snap(ay - cam.fy); /* same rounding as the character, so it does not shiver */ g.setTransform(zoom, 0, 0, zoom, 0, 0); g.imageSmoothingEnabled = false;
-    g.globalCompositeOperation = 'source-over'; if (MUNDO[isle(me)]) mar(now); else if (luz().ceu) g.drawImage(skyOf(), 0, 0); else { g.fillStyle = luz().fundo; g.fillRect(0, 0, view.w, view.h); } const place = isle(me), chao = cam, partes = vizinhas(place).map(n => { const [a, b] = salto(n), [u, v] = OFF(n), S = Casa.sizeOf(n), q = { n, s: [a, b], cam: { ...chao, x: chao.x + a, y: chao.y + b }, x: u - chao.x - a, y: v - chao.y - b, w: S.w, h: S.h }; return q; }).filter(q => q.n === place || q.x < view.w && q.y < view.h && q.x + q.w > 0 && q.y + q.h > 0 && feitas.has(q.n) && sheets[q.n]);
+    g.globalCompositeOperation = 'source-over'; if (MUNDO[isle(me)]) mar(now); else if (luz().ceu) g.drawImage(skyOf(), 0, 0); else { g.fillStyle = luz().fundo; g.fillRect(0, 0, view.w, view.h); } if (lugar()?.paisagem) Vista.pinta(g, cam, view, isle(me), lugar(), Math.max(0, HORAS.indexOf(luz()))); const place = isle(me), chao = cam, partes = vizinhas(place).map(n => { const [a, b] = salto(n), [u, v] = OFF(n), S = Casa.sizeOf(n), q = { n, s: [a, b], cam: { ...chao, x: chao.x + a, y: chao.y + b }, x: u - chao.x - a, y: v - chao.y - b, w: S.w, h: S.h }; return q; }).filter(q => q.n === place || q.x < view.w && q.y < view.h && q.x + q.w > 0 && q.y + q.h > 0 && feitas.has(q.n) && sheets[q.n]);
     garante(place); if (MUNDO[place]) rascunho(chao, partes); partes.forEach(q => g.drawImage(sheet(q.n), q.x, q.y)); if (MUNDO[place]) { const [a, b] = salto(2), [u, v] = Casa.toScreen(2 * UP, 0); Mar.ondas(g, cam.x + a - u, cam.y + b - v, view.w, view.h, calm ? null : now); Mar.corrente(g, cam.x + a - u, cam.y + b - v, view.w, view.h, calm ? 0 : now); }
     const tile = (x, y, col) => { [x, y] = daqui(x, y); const [a, b] = Casa.toScreen(x + .5, y); g.fillStyle = col; const X = a - 8 - cam.x, Y = b - 4 - cam.y; for (let i = 0; i < 16; i++) { const h = Math.floor(i / 2); [[X - 1 - i, Y + h], [X + i, Y + h], [X - 1 - i, Y + 15 - h], [X + i, Y + 15 - h]].forEach(q => g.fillRect(q[0], q[1], 1, 1)); } };
     if (hover && !hover.it) tile(hover.x, hover.y, '#ffffff'); if (mark) tile(mark.x, mark.y, '#e8623a');
@@ -1118,7 +1126,7 @@
     if (luz().luz && MUNDO[place]) { // several streets in sight: the lamps of all of them on one sheet, brightest wins, then over the scene
       const c = noite.c, q = c.getContext('2d'); if (c.width !== view.w || c.height !== view.h) { c.width = view.w; c.height = view.h; } q.globalCompositeOperation = 'source-over'; q.fillStyle = luz().luz; q.fillRect(0, 0, view.w, view.h); q.globalCompositeOperation = 'lighten'; partes.forEach(p => q.drawImage(darkOf(p.n), Math.round(p.x), Math.round(p.y))); g.globalCompositeOperation = 'multiply'; g.drawImage(c, 0, 0); g.globalCompositeOperation = 'source-over';
     } else if (luz().luz) { const { x, y } = partes.find(q => q.n === place), S = Casa.sizeOf(place); g.globalCompositeOperation = 'multiply'; g.fillStyle = luz().luz; g.fillRect(0, 0, view.w, y); g.fillRect(0, y + S.h, view.w, view.h); g.fillRect(0, Math.max(0, y), x, S.h + Math.min(0, y)); g.fillRect(x + S.w, Math.max(0, y), view.w, S.h + Math.min(0, y)); g.drawImage(darkOf(place), x, y); g.globalCompositeOperation = 'source-over'; }
-    if (luz().luz) { g.globalCompositeOperation = 'lighter'; partes.forEach(q => { const o = q.n * UP; (porIlha[q.n] || []).forEach(({ item: i }) => { if (!i?.luz || tapada(i)) return; const u = i.x - o + .5, v = i.y + .5, X = Math.round(q.x + S.ox + (u - v) * 16), Y = Math.round(q.y + S.oy + (u + v) * 8 - i.luz); if (X > -48 && Y > -48 && X < view.w + 48 && Y < view.h + 48) g.drawImage(Mato.brilho(), X - 48, Y - 48); }); if (MUNDO[place] && luz().aneis?.length) Luzes.pinta(g, acesas[q.n], q.x, q.y, view); }); g.globalCompositeOperation = 'source-over'; }
+    if (luz().luz) { if (lugar()?.paisagem) Vista.fora(g, cam, isle(me), lugar()); g.globalCompositeOperation = 'lighter'; partes.forEach(q => { const o = q.n * UP; (porIlha[q.n] || []).forEach(({ item: i }) => { if (!i?.luz || tapada(i)) return; const u = i.x - o + .5, v = i.y + .5, X = Math.round(q.x + S.ox + (u - v) * 16), Y = Math.round(q.y + S.oy + (u + v) * 8 - i.luz); if (X > -48 && Y > -48 && X < view.w + 48 && Y < view.h + 48) g.drawImage(Mato.brilho(), X - 48, Y - 48); }); if (MUNDO[place] && luz().aneis?.length) Luzes.pinta(g, acesas[q.n], q.x, q.y, view); }); g.globalCompositeOperation = 'source-over'; }
     if (place > 3 && lugar()?.sobre) { g.save(); lugar().sobre(g, J); g.restore(); g.imageSmoothingEnabled = false; } if (Moradia.arrumando) { g.save(); Moradia.sobre(g); g.restore(); }
     if (veil) { const e = (performance.now() - veil.t) / 240; g.globalAlpha = Math.max(0, Math.min(1, e < 1 ? e : 2.2 - e)); g.fillStyle = '#1d2130'; g.fillRect(0, 0, view.w, view.h); g.globalAlpha = 1; if (e > 2.2 && !veil.fn) veil = null; }
     [...folk.values(), ...npcs].forEach(p => { if (!p.av) { p.el.hidden = true; return; } const c = p.av.cam || cam, X = (p.av.ax - c.x) * zoom, Y = (p.av.ay - c.y - (p.av.lying ? 24 : Avatar.altura(p.look, p.seat || p.afk ? 'sit' : 'stand') + 6)) * zoom, w = p.st.offsetWidth / 2 + 8, off = X < -40 || X > innerWidth + 40 || Y < -40 || Y > innerHeight + 160; p.el.hidden = off; if (off) return; p.nm.style.visibility = CUDDLE[doing(p)] ? 'hidden' : ''; p.el.style.transform = `translate(${Math.round(X)}px,${Math.round(Y)}px)`; p.st.style.marginLeft = Math.max(w - X, Math.min(0, innerWidth - w - X)) + 'px'; });
@@ -1132,7 +1140,8 @@
   }
 
   /* ---------- places of lugares/: what a file there may use is J, explained in lugares/LEIA.md ---------- */
-  const povoa = n => (Casa.PLACES[n].gente || []).forEach((m, k) => { const p = npcOf(Moradores.prepara(m, k + n * 7, n * UP)); npcTag(p); npcs.push(p); npcItems.push(npcCard(p)); });
+  const despovoa = n => { for (let i = npcs.length; i--;) if (npcs[i].npc.casa === n) { npcs[i].el.remove(); npcs.splice(i, 1); npcItems.splice(i, 1); } }; // whoever lived there moved out (aluguel.js)
+  const povoa = n => (typeof Casa.PLACES[n].gente === 'function' ? Casa.PLACES[n].gente() : Casa.PLACES[n].gente || []).forEach((m, k) => { const p = npcOf(Moradores.prepara(m, k + n * 7, n * UP)); m.casa = n; npcTag(p); npcs.push(p); npcItems.push(npcCard(p)); });
   Object.keys(Casa.PLACES).filter(n => Casa.PLACES[n].rua && Casa.PLACES[n].gente).forEach(n => povoa(+n));
   let loose = null, closing = null, mineNow = null, shared = '';
   function adopt(n) {

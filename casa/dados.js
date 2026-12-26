@@ -56,7 +56,7 @@ const Dados = (() => {
       ['peixe', 'Pescarias', D => D.peixes()[0], br, (v, D) => [`O maior tinha ${br(D.peixes()[1])} cm. Ou assim você conta.`, `${um(D.peixes()[2], 'tipo diferente', 'tipos diferentes')} na coleção.`], 'O lago fica ao lado do bosque.'],
       ['moeda', 'Moedas ganhas', D => D.n('ganhou'), br, (v, D) => [`Você gastou ${br(D.n('gastou'))}. ${D.n('gastou') > v ? 'Haja economia!' : 'Que controle!'}`, `Empilhadas, dariam ${v * .2 < 100 ? br(v * .2, 1) + ' cm' : br(v * .002, 1) + ' m'}.`], 'Jogos e missões pagam em moedas.'],
       ['mapa', 'Compras para a casa', D => D.n('compras'), br, (v, D) => [`${um(D.n('moveis'), 'coisa já está no lugar', 'coisas já estão no lugar')}.`, 'O caminhão da entrega já sabe o caminho.'], 'A Topstop e a MeloyRerlin ficam atrás da avenida.'],
-      ['maleta', 'Turnos de trabalho', D => D.n('turnos'), br, (v, D) => [`São ${tempo(v * 45)} de expediente.`, `${um(v / 2, 'café', 'cafés')} da firma depois…`], 'Aperte T em uma loja, no coworking ou no notebook de casa.'],
+      ['maleta', 'Turnos de trabalho', D => D.n('turnos'), br, (v, D) => [`São ${tempo(v * 45)} de expediente.`, `${um(v / 2, 'café', 'cafés')} da firma depois…`], 'Aperte T no lugar em que você trabalha.'],
       ['diploma', 'Semestres na faculdade', D => D.n('semestres'), br, v => [v < 8 ? 'O diploma está a caminho.' : `Dá para enrolar ${um(Math.floor(v / 8), 'diploma', 'diplomas')}.`, `Foram ${br(v * 5)} perguntas de prova. No mínimo.`], 'A faculdade fica no beco atrás da Avenida.'],
       ['presente', 'Fliperamas jogados', D => D.n('fliper'), br, () => ['Os botões ainda estão quentes.', 'Só mais uma ficha. Só mais uma!'], 'A sala de jogos tem quatro máquinas.']
     ]]

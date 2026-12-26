@@ -1,4 +1,4 @@
-/* A Avenida dos Ipês (ilhas 87 a 89, entre a cidade e a Rua dos Bordos) e os dois prédios de apartamentos para alugar.
+/* A Avenida dos Ipês (ilhas 87 a 89, entre a cidade e o condomínio Hanami) e os dois prédios de apartamentos para alugar.
      Condominios.PREDIOS  [{ id, n: ilha do saguão, nome, rua: ilha da frente, x: canto da frente, cor... }], na ordem de Aluguel.PRECO
      Condominios.SAIDA(p) -> [ilha, casa, direção] na calçada do prédio p
    O terreno e o asfalto são de terras.js; os contratos, os preços e os apartamentos por dentro, de aluguel.js.
@@ -43,7 +43,7 @@ const Condominios = (() => {
     Casa.PLACES[o.rua].lamps.push(...(o.atras === 53 ? [] : [[o.x - 1, 1, 90], [o.x + W, 1, 90]]), [x + 1, 1, 85]);
   });
 
-  /* ---------- the avenue: ipês in the middle, hedges on both sides, the gate of the Rua dos Bordos at the end ---------- */
+  /* ---------- the avenue: ipês in the middle, hedges on both sides, the gate of Hanami at the end ---------- */
   const olha = (x, y) => [[x, y + 1, 'ny'], [x + 1, y, 'nx'], [x - 1, y, 'px'], [x, y - 1, 'py']];
   // a clipped hedge with an iron fence on top; along y when dy is given
   const sebe = (id, x, y, n, dy) => I(id, x, y, dy ? 1 : n, dy ? n : 1, () => [P(dy ? [.2, 0, 0, .6, n, 34] : [0, .2, 0, n, .6, 34], p => { const q = seeded(x * 7 + y * 3 + n), B = (a, b, z, l, e, h, c, t) => dy ? p.box(b, a, z, e, l, h, c, t) : p.box(a, b, z, l, e, h, c, t);
@@ -54,7 +54,7 @@ const Condominios = (() => {
   // the beam over the street, with the name turned to who comes from the town
   const viga = (id, x, y, n, t) => I(id, x, y, 1, n, () => [P([.3, 0, 58, .4, n, 20], p => { p.box(.3, 0, 58, .4, n, 18, '#e4dccb', '#fffaf0'); p.decal([.7, 0, 76], 'x', art(n * 16, 18, (r, w, h) => { r(0, 0, w, h, '#2f6b4f'); r(0, 0, w, 1, '#5f9a72'); r(0, h - 1, w, 1, '#1f4a36'); escreve(r, t, Math.round((w - (t.length * 4 - 1) * 2) / 2), 4, 2, '#ffe9c0'); })); })], { noSolid: true, noShadow: true, vazado: true });
   const guarita = (id, x, y) => I(id, x, y, 2, 1, () => [P([0, 0, 0, 2, 1, 52], p => { p.box(.1, .08, 0, 1.8, .84, 38, '#efe4d0'); p.quad([[.3, .92, 16], [1.7, .92, 16], [1.7, .92, 32], [.3, .92, 32]], INK); p.quad([[.36, .92, 17], [1.64, .92, 17], [1.64, .92, 31], [.36, .92, 31]], '#9fd0e2'); p.quad([[.9, .92, 17], [.98, .92, 17], [.98, .92, 31], [.9, .92, 31]], INK); p.quad([[1.9, .2, 16], [1.9, .8, 16], [1.9, .8, 32], [1.9, .2, 32]], '#8cbccf'); p.box(-.08, -.06, 38, 2.16, 1.12, 5, '#b5654a', '#c97b5c'); p.box(.1, .08, 0, 1.8, .84, 3, '#8d8373'); })],
-    { noShadow: true, label: 'Guarita', verb: 'Dar bom-dia', brinca: ['“Bom dia! Pode entrar, a cancela fica aberta.”', '“Visita? Fique à vontade. A Rua dos Bordos é logo ali.”', 'O rádio da guarita está tocando baixinho.'], use: [[x, y + 1, 'ny'], [x + 1, y + 1, 'ny'], [x, y - 1, 'py'], [x + 1, y - 1, 'py']] });
+    { noShadow: true, label: 'Guarita', verb: 'Dar bom-dia', brinca: ['“Bom dia! Pode entrar, a cancela fica aberta.”', '“Visita? Fique à vontade. Bem-vindo ao Hanami.”', 'O rádio da guarita está tocando baixinho.'], use: [[x, y + 1, 'ny'], [x + 1, y + 1, 'ny'], [x, y - 1, 'py'], [x + 1, y - 1, 'py']] });
   // the barrier stays up, leaning on its post
   const cancela = (id, x, y) => I(id, x, y, 1, 1, () => [P([.3, .3, 0, .4, .4, 66], p => { p.box(.34, .34, 0, .32, .32, 18, '#e8b53a', '#ffd35c'); for (let i = 0; i < 8; i++) { const [a, b] = p.pt(.5, .5, 16 + i * 6); p.px(a - 1 + (i >> 1), b - 6, 3, 6, i % 2 ? '#fffaf0' : '#c4362f'); } })], { noShadow: true });
   const portao = (id, x, y) => I(id, x, y, 4, 1, () => [P([0, .3, 0, 4, .4, 60], p => { [0, 3.5].forEach(a => { p.box(a, .3, 0, .5, .4, 48, '#b5654a', '#e4dccb'); p.box(a - .04, .26, 48, .58, .48, 3, '#e4dccb', '#fffaf0'); }); for (let i = 0; i < 12; i++) p.box(.6 + i * .24, .47, 2, .07, .06, 38, '#3a4048'); p.box(.5, .46, 8, 3, .08, 2, '#4a515b'); p.box(.5, .46, 34, 3, .08, 2, '#4a515b'); Casa.kit.tabuleta(p, 2, .56, 17, 36, 12, (r, w, h) => { r(0, 0, w, h, '#fffaf0'); escreve(r, 'EM BREVE', 3, 4, 1, '#2f6b4f'); }, { poste: 0, cor: '#2f6b4f', b: 1, e: .1 }); })],
@@ -63,8 +63,8 @@ const Condominios = (() => {
   const pos = [3, 23, 33, 43], ipes = [6, 9, 12, 15, 23, 26, 29, 32, 40, 42];
   Casa.juntar({ n: 0, zones: {}, walls: [], items: [
     ...por(87, [...[0, 5, 10, 15].map((y, i) => sebe('cdSn' + i, 0, y, 5, 1)), ...[1, 5, 9].map((x, i) => sebe('cdN' + i, x, 19, 4)), sebe('cdN3', 27, 19, 4)]),
-    ...por(88, [pilar('cdPa', 0, 0), pilar('cdPb', 0, 13), viga('cdViga', 0, 1, 12, 'RUA DOS BORDOS'), guarita('cdGuarita', 0, 6), cancela('cdCa', 0, 3), cancela('cdCb', 0, 9), sebe('cdSm0', 0, 14, 3, 1), sebe('cdSm1', 0, 17, 3, 1), ...ipes.map((x, i) => arvore('cdI' + i, x, 6, 1)),
-      ...[[1, 4], [5, 4], [9, 1], [14, 4], [18, 4], [22, 4], [26, 4], [34, 5], [39, 5]].map(([x, n], i) => sebe('cdS' + i, x, 13, n)), portao('cdPortao', 10, 13), ...pos.map((x, i) => poste('cdPo' + i, x, 12)), poste('cdPo4', 5, 1), banco('cdB0', 8, 1, 'py'), banco('cdB1', 28, 1, 'py'), placa('cdPlaca', 43, 2, 'AV DOS IPES', '“Avenida dos Ipês. El Meridiano, Geep e, no fim, a Rua dos Bordos.”')]),
+    ...por(88, [pilar('cdPa', 0, 0), pilar('cdPb', 0, 13), viga('cdViga', 0, 1, 12, 'HANAMI'), guarita('cdGuarita', 0, 6), cancela('cdCa', 0, 3), cancela('cdCb', 0, 9), sebe('cdSm0', 0, 14, 3, 1), sebe('cdSm1', 0, 17, 3, 1), ...ipes.map((x, i) => arvore('cdI' + i, x, 6, 1)),
+      ...[[1, 4], [5, 4], [9, 1], [14, 4], [18, 4], [22, 4], [26, 4], [34, 5], [39, 5]].map(([x, n], i) => sebe('cdS' + i, x, 13, n)), portao('cdPortao', 10, 13), ...pos.map((x, i) => poste('cdPo' + i, x, 12)), poste('cdPo4', 5, 1), banco('cdB0', 8, 1, 'py'), banco('cdB1', 28, 1, 'py'), placa('cdPlaca', 43, 2, 'AV DOS IPES', '“Avenida dos Ipês. El Meridiano, Geep e, no fim, o condomínio Hanami.”')]),
     ...por(89, [0, 5, 10, 15].map((y, i) => sebe('cdSs' + i, 0, y, 5, 1)))
   ] });
   Casa.PLACES[88].lamps.push(...pos.map(x => [x, 12, 90]), [5, 1, 90], [1, 6, 70]);

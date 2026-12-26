@@ -1,6 +1,6 @@
 # Wiki do tamoAI
 
-O tamoAI é uma cidade em pixels onde você trabalha, estuda, monta a sua casa e joga com outras pessoas. Este wiki descreve a versão 3.2.5.
+O tamoAI é uma cidade em pixels onde você trabalha, estuda, monta a sua casa e joga com outras pessoas. Este wiki descreve a versão 3.2.7.
 
 ![Pracinha](imagens/lugares/pracinha.webp)
 
@@ -10,7 +10,7 @@ O tamoAI é uma cidade em pixels onde você trabalha, estuda, monta a sua casa e
 2. Na pracinha, procure quem tem sinal amarelo no nome e faça as primeiras missões.
 3. Vá a qualquer loja, fale com quem atende e jogue o seu primeiro turno.
 4. Junte moedas para um curso da Faculdade. O mais barato custa 50 por semestre.
-5. Com o salário maior, compre um terreno na Rua dos Bordos e construa a sua casa.
+5. Com o salário maior, vá ao condomínio Hanami: compre um terreno para construir, ou alugue ou compre uma casa pronta.
 
 ## Como ganhar moedas
 
@@ -29,6 +29,7 @@ Os preços imitam o dólar: um lanche custa o preço americano, e casa, carro e 
 | [Carreira](carreira.md) | As 24 profissões, os salários, os 128 minigames e como subir rápido |
 | [Faculdade](faculdade.md) | Cursos, preços, provas e descontos |
 | [Casa](casa.md) | Terreno, obra, móveis, carros e marcos de decoração |
+| [Apartamentos](apartamentos.md) | Visita, aluguel, compra e reforma nos dois prédios |
 | [Lugares](lugares.md) | Cada lugar da ilha e quem contrata lá |
 | [Missões e jogos](missoes-e-jogos.md) | Missões, prêmios dos jogos, coleções e medalhas |
 | [Controles](controles.md) | Teclas, botões, conversa, namoro e conta |

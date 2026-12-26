@@ -1,8 +1,9 @@
 /* Carreira: profissões, escadinha de cargos, salários, faculdade e o turno de trabalho.
      Um turno dura TURNO segundos e paga o salário do cargo. Pela tecla T a pessoa trabalha sozinha; pelo minigame (lugares/turnos.js) o salário
-     é o mesmo e a experiência é o triplo. Cada missão feita vale EXP.missao em todas as profissões.
+     é o mesmo e a experiência é o triplo. Cada missão feita vale EXP.missao na profissão atual; sem emprego, espera o primeiro.
+     Cada pessoa tem um emprego por vez e só trabalha onde contratam essa profissão. Em outro lugar, o jogo pergunta se ela quer trocar (contrato).
      Fica em lugar.carreira, no navegador ou na conta do site:
-       { p: profissão atual, x: { profissão: experiência }, f: { curso: semestres feitos }, g: { curso: semestre já pago }, b: { curso: 1 com meia bolsa }, t: turnos, r: { profissão: 1 na trilha técnica }, d: 1 se já recebeu a carreira da casa, m: { marco: 1 já pago } }
+       { p: profissão atual, x: { profissão: experiência }, f: { curso: semestres feitos }, g: { curso: semestre já pago }, b: { curso: 1 com meia bolsa }, t: turnos, r: { profissão: 1 na trilha técnica }, d: 1 se já recebeu a carreira da casa, m: { marco: 1 já pago }, k: missões que já viraram experiência }
      Para mudar os números: PROFS (salário de JR), ESCADA (multiplicador e experiência de cada cargo), CURSOS (preço do semestre), POSTOS (quem contrata em cada ilha).
      Os salários imitam um milésimo do salário anual americano, em valores aproximados. */
 const Carreira = (() => {
@@ -89,9 +90,13 @@ const Carreira = (() => {
 
   /* ---------- what is saved, checked field by field ---------- */
   const int = (v, m) => Number.isFinite(v) && v > 0 ? Math.min(m, Math.floor(v)) : 0;
-  function le() { const q = J.lembra('carreira', null) || {}, o = { p: Object.hasOwn(PROFS, q.p) ? q.p : '', x: {}, r: {}, f: {}, g: {}, b: {}, m: {}, t: int(q.t, 1e7), d: q.d ? 1 : 0 }; Object.keys(PROFS).forEach(k => { const v = int(q.x?.[k], 1e6); if (v) o.x[k] = v; if (PROFS[k].tec && q.r?.[k]) o.r[k] = 1; }); Object.keys(CURSOS).forEach(k => { const v = int(q.f?.[k], SEMESTRES); if (v) o.f[k] = v; if (int(q.g?.[k], SEMESTRES) > v) o.g[k] = v + 1; if (q.b?.[k]) o.b[k] = 1; }); Object.values(MARCOS).flat().forEach(([k]) => { if (q.m?.[k]) o.m[k] = 1; }); return o; }
+  function le() { const q = J.lembra('carreira', null) || {}, o = { p: Object.hasOwn(PROFS, q.p) ? q.p : '', x: {}, r: {}, f: {}, g: {}, b: {}, m: {}, t: int(q.t, 1e7), d: q.d ? 1 : 0 }; Object.keys(PROFS).forEach(k => { const v = int(q.x?.[k], 1e6); if (v) o.x[k] = v; if (PROFS[k].tec && q.r?.[k]) o.r[k] = 1; }); Object.keys(CURSOS).forEach(k => { const v = int(q.f?.[k], SEMESTRES); if (v) o.f[k] = v; if (int(q.g?.[k], SEMESTRES) > v) o.g[k] = v + 1; if (q.b?.[k]) o.b[k] = 1; }); Object.values(MARCOS).flat().forEach(([k]) => { if (q.m?.[k]) o.m[k] = 1; });
+    // missions pay experience to the job of the moment. Saves from before 3.2.7 have no k: there the missions counted for every job, so the jobs already worked keep them
+    const feitas = A.missoes(), velho = !Number.isFinite(q.k) && (o.p || Object.keys(o.x).length); o.k = Math.min(feitas, int(q.k, 1e4));
+    if (velho && feitas) { new Set([...Object.keys(o.x), ...(o.p ? [o.p] : [])]).forEach(p => { o.x[p] = (o.x[p] || 0) + feitas * EXP.missao; }); o.k = feitas; } else if (o.p && feitas > o.k) { o.x[o.p] = (o.x[o.p] || 0) + (feitas - o.k) * EXP.missao; o.k = feitas; }
+    return o; }
   const grava = o => J.guarda('carreira', o);
-  const xp = (p, o = le()) => (o.x[p] || 0) + A.missoes() * EXP.missao, teto = p => PROFS[p].teto ?? ESCADA.length - 1, nivel = (p, o) => { const v = xp(p, o); return Math.min(teto(p), ESCADA.reduce((a, e, i) => v >= e[3] ? i : a, 0)); }, proximo = (p, n) => n < teto(p) ? ESCADA[n + 1] : null, salario = (p, n = nivel(p)) => n === ESCADA.length - 1 && PROFS[p].topo || Math.round(PROFS[p].base * ESCADA[n][2]);
+  const xp = (p, o = le()) => o.x[p] || 0, teto = p => PROFS[p].teto ?? ESCADA.length - 1, nivel = (p, o) => { const v = xp(p, o); return Math.min(teto(p), ESCADA.reduce((a, e, i) => v >= e[3] ? i : a, 0)); }, proximo = (p, n) => n < teto(p) ? ESCADA[n + 1] : null, salario = (p, n = nivel(p)) => n === ESCADA.length - 1 && PROFS[p].topo || Math.round(PROFS[p].base * ESCADA[n][2]);
   const fase = (p, n, tec) => tec && n > 2 && TECS[p]?.[n - 3] || FASES[p][n];
   // what to say at the last step of a job
   const fimDe = p => PROFS.gerente.ou.includes(p) ? 'Topo desta profissão. O próximo passo é ser gerente de loja!' : PROFS[p].teto ? 'Topo desta profissão. Para ir além, uma faculdade abre carreiras que chegam a CEO.' : 'Você chegou ao topo!';
@@ -104,28 +109,55 @@ const Carreira = (() => {
 
   /* ---------- where I am: which jobs there are here ---------- */
   function aqui() { const n = A.ilha(); if (A.mesa()) return { nome: 'Home office', l: REMOTO, n: -1 }; return POSTOS[n] ? { nome: A.lugar(), l: POSTOS[n], n } : null; }
-  function escolhe(l) { const o = le(), pode = l.filter(p => !falta(p, o)); return pode.includes(o.p) ? o.p : pode.sort((a, b) => salario(b) - salario(a))[0] || ''; }
+  const daqui = (o = le()) => !!o.p && !!aqui()?.l.includes(o.p), lista = l => l.length < 2 ? l.join('') : l.slice(0, -1).join(', ') + ' e ' + l.at(-1), minusc = t => /^[A-Z]{2}/.test(t) ? t : t[0].toLowerCase() + t.slice(1);
+  // the places that hire for a job, already loaded; the desk at home comes with the remote ones
+  const lugaresDe = p => Object.keys(POSTOS).filter(k => POSTOS[k].includes(p) && A.existe(+k)).map(Number);
 
   /* ---------- one shift ---------- */
   function paga(p, exp) {
-    const o = le(), antes = nivel(p, o), v = salario(p, antes); o.x[p] = (o.x[p] || 0) + exp; o.p = p; o.t++; grava(o); J.conta('turnos'); J.ganha(v); const agora = nivel(p, o); A.mudou();
+    const o = le(), antes = nivel(p, o), v = salario(p, antes); o.x[p] = (o.x[p] || 0) + exp; o.p ||= p; o.t++; grava(o); J.conta('turnos'); J.ganha(v); const agora = nivel(p, o); A.mudou();
     if (agora > antes) { J.anuncia('Promoção! Agora sou ' + titulo(p, agora) + '!'); [523, 659, 784, 1047].forEach((f, i) => J.bip(f, .16, 'square', .05, i * .11)); } else J.bip(880, .12, 'triangle', .06);
     return { v, exp, subiu: agora > antes, nivel: agora };
   }
   const barra = () => document.getElementById('turno'), onde = () => [Math.round(A.eu.x), Math.round(A.eu.y)].join();
   function para(motivo) { if (!turno) return; clearInterval(turno.t); turno = null; barra().hidden = true; if (motivo) J.diz(motivo); A.mudou(); }
+  // nobody works out of the job: this holds for every way in
+  const fora = p => { const o = le(); if (o.p === p && daqui(o)) return false; contrato(p); return true; };
   function sozinho(p) {
-    if (turno) return; const b = barra(), i = el('i'), s = el('span'), x = el('button', '', 'Parar'), f = performance.now() + TURNO * 1000; b.replaceChildren(el('b', '', titulo(p)), s, el('div', 'trilho'), x); b.children[2].append(i); b.hidden = false; x.onclick = () => para('Turno interrompido. Sem salário desta vez.'); s.setAttribute('aria-hidden', 'true');
+    if (turno || fora(p)) return; const b = barra(), i = el('i'), s = el('span'), x = el('button', '', 'Parar'), f = performance.now() + TURNO * 1000; b.replaceChildren(el('b', '', titulo(p)), s, el('div', 'trilho'), x); b.children[2].append(i); b.hidden = false; x.onclick = () => para('Turno interrompido. Sem salário desta vez.'); s.setAttribute('aria-hidden', 'true');
     turno = { p, de: onde(), t: setInterval(() => { const r = f - performance.now(); if (onde() !== turno.de) return para('Você saiu do posto: o turno parou.'); s.textContent = 'faltam ' + Math.max(0, Math.ceil(r / 1000)) + ' s'; i.style.width = Math.min(100, 100 - r / TURNO / 10) + '%'; if (r > 0) return; para(); const q = paga(p, EXP.sozinho); if (!q.subiu) J.diz(`Turno feito: ${q.v} moedas e ${q.exp} de experiência. T para mais um!`, 5000); }, 200) };
     J.diz(J.sorteia(['Mãos à obra!', 'Bora trabalhar!', 'Mais um turno!']), 2500); A.mudou();
   }
   const crianca = () => J.diz('Criança não trabalha: estuda e brinca! As missões e os jogos também dão moedas.', 6000);
   // T, or the button on the screen
   function aperta() {
-    if (turno) return J.diz('Você já está trabalhando. Fique no posto até o fim!'); const a = aqui(); if (!a) return painel(); if (menor()) return crianca(); const p = escolhe(a.l); if (!p) return painel(); sozinho(p);
+    if (turno) return J.diz('Você já está trabalhando. Fique no posto até o fim!'); const a = aqui(); if (!a) return painel(); if (menor()) return crianca(); const o = le(); if (daqui(o)) return sozinho(o.p); ofertas(a);
+  }
+  const novo = (t, f, c = '') => { const b = el('button', c, t); b.onclick = f; return b; };
+  // the bag in a place where the person does not work: which jobs there are here, and does one want to change?
+  const volta = (p, o) => o.x[p] ? `Você volta de onde parou, com ${br(o.x[p])} de experiência.` : o.p ? 'Profissão nova: você começa do zero.' : '';
+  function ofertas(a = aqui()) {
+    const o = le(), pode = a.l.filter(p => !falta(p, o)).sort((x, y) => salario(y) - salario(x)); if (!pode.length) return painel();
+    const box = el('div', 'carreira'), u = el('ul'); let fecha = () => {};
+    box.append(el('p', '', o.p ? `Seu emprego é de ${minusc(titulo(o.p))}, e aqui não há vaga para isso. Quer trocar de emprego?` : 'Você ainda não tem emprego. Escolha um para começar: depois, você só trabalha onde contratam a sua profissão, e pode trocar quando quiser.'));
+    u.append(...pode.map(p => { const c = el('li'), q = el('div', 'linha'); c.append(el('b', '', titulo(p)), el('small', '', `${salario(p)} moedas por turno. ${volta(p, o)}`)); q.append(novo(o.p ? 'Trocar para este' : 'Quero este emprego', () => { fecha(); assina(p); }, 'vai')); c.append(q); return c; })); box.append(u);
+    if (o.p) { const q = el('div', 'linha'); q.append(novo('Ficar no meu emprego', () => fecha()), ...lugaresDe(o.p).slice(0, 2).map(k => novo('Ir: ' + A.nomeDe(k), () => { fecha(); J.viaja(k); }))); box.append(el('p', '', 'Cada profissão tem a sua experiência. A de agora fica guardada: se um dia voltar, continua do mesmo cargo.'), q); }
+    fecha = J.painel(o.p ? 'Trocar de emprego?' : 'Seu primeiro emprego', box);
+  }
+  // the same question for one job only
+  function contrato(p) {
+    const a = aqui(), o = le(); if (menor()) return crianca(); if (!a?.l.includes(p) || falta(p, o)) return painel(); if (o.p === p) return;
+    const box = el('div', 'carreira'), q = el('div', 'linha'); let fecha = () => {};
+    box.append(el('p', '', o.p ? `Hoje você trabalha como ${minusc(titulo(o.p))} e ganha ${salario(o.p)} moedas por turno. O emprego novo é de ${minusc(titulo(p))}, por ${salario(p)} moedas. ${volta(p, o)}` : `O emprego é de ${minusc(titulo(p))}, por ${salario(p)} moedas o turno.`), el('p', '', o.p ? 'A sua experiência de agora fica guardada: se um dia voltar, continua do mesmo cargo.' : 'Você só trabalha onde contratam a sua profissão, e pode trocar quando quiser.'));
+    q.append(novo(o.p ? 'Trocar de emprego' : 'Quero este emprego', () => { fecha(); assina(p); }, 'vai'), novo(o.p ? 'Ficar no meu emprego' : 'Agora não', () => fecha())); box.append(q); fecha = J.painel(o.p ? 'Trocar de emprego?' : 'Seu primeiro emprego', box);
+  }
+  // signed: the new job, and how to start the first shift
+  function assina(p) {
+    para(); const o = le(); o.p = p; grava(o); A.mudou(); J.bip(660, .1, 'triangle', .06); J.bip(880, .14, 'triangle', .06, .1);
+    const box = el('div', 'carreira'), q = el('div', 'linha'); let fecha = () => {}; box.append(el('p', '', `Agora você trabalha como ${minusc(titulo(p))}. O minigame paga o mesmo que o turno sozinho e dá o triplo de experiência.`)); q.append(novo('Minigame, 3x experiência', () => { fecha(); minigame(p); }, 'vai'), novo('Trabalhar (T)', () => { fecha(); sozinho(p); }), novo('Depois', () => fecha())); box.append(q); fecha = J.painel('Emprego novo!', box);
   }
   async function minigame(p) {
-    if (menor()) return crianca(); if (turno) para(); const n0 = nivel(p); if (!(await Promise.all(['turnos', ...(n0 ? ['fases'] : [])].map(Lugares.junto))).every(Boolean)) return J.diz('O trabalho não abriu. Tente de novo daqui a pouco.'); const raiz = el('div', 'turno-jogo'); let jogo = null, acabou = false;
+    if (menor()) return crianca(); if (fora(p)) return; if (turno) para(); const n0 = nivel(p); if (!(await Promise.all(['turnos', ...(n0 ? ['fases'] : [])].map(Lugares.junto))).every(Boolean)) return J.diz('O trabalho não abriu. Tente de novo daqui a pouco.'); const raiz = el('div', 'turno-jogo'); let jogo = null, acabou = false;
     const fecha = J.quadro(titulo(p), raiz, { aoFechar: () => { jogo?.fecha(); if (!acabou) J.diz('Turno interrompido. Sem salário desta vez.'); }, aoTeclar: (e, desceu) => desceu ? jogo?.tecla(e) : false });
     const n = nivel(p), f = n ? Fases.de(p, n, tecnica(p)) : null; jogo = Turnos.abre({ id: p, nivel: n, fase: f, ilha: A.ilha(), segundos: TURNO, nome: fase(p, n, tecnica(p)), instrucao: f ? f[0] : PROFS[p].faz, raiz, J, fim: certos => {
       acabou = true; const q = paga(p, certos > 0 ? EXP.jogo : EXP.sozinho), v = xp(p), prox = proximo(p, q.nivel), box = el('div', 'fim'); box.append(el('h3', '', q.subiu ? 'Promoção: ' + titulo(p, q.nivel) + '!' : 'Turno feito!'), ...(q.subiu ? [el('p', '', 'Minigame novo: ' + fase(p, q.nivel, tecnica(p)) + '.')] : []), el('p', '', certos === 1 ? '1 acerto.' : certos + ' acertos.'), el('p', 'ganho', `+${q.v} moedas, +${q.exp} de experiência`), el('p', '', certos > 0 ? 'O triplo de experiência, por jogar o turno.' : 'Sem nenhum acerto, a experiência é a mesma da tecla T.'), el('p', '', prox ? `Faltam ${br(prox[3] - v)} de experiência para ${cargo(q.nivel + 1, A.eu.look, tecnica(p))}.` : fimDe(p)));
@@ -159,19 +191,21 @@ const Carreira = (() => {
     const raiz = el('div', 'carreira'), abas = el('div', 'abas'), corpo = el('div', 'carreira'), pinta = k => { aba = k; [...abas.children].forEach(b => b.setAttribute('aria-pressed', b.dataset.k === k)); corpo.replaceChildren(...(k === 'trabalho' ? trabalho() : k === 'marcos' ? conquistas() : estudos())); }; let fecha = () => {};
     [['trabalho', 'Trabalho'], ['estudos', 'Faculdade'], ['marcos', 'Marcos']].forEach(([k, t]) => { const b = el('button', '', t); b.dataset.k = k; b.onclick = () => pinta(k); abas.append(b); });
     const bt = (t, f, c = '') => { const b = el('button', c, t); b.onclick = () => { fecha(); f(); }; return b; };
-    function resumo(p, o) { const v = xp(p, o), n = nivel(p, o), prox = proximo(p, n), c = el('div', 'atual'), t = el('div', 'trilho'), i = el('i'); i.style.width = (prox ? (v - ESCADA[n][3]) / (prox[3] - ESCADA[n][3]) * 100 : 100) + '%'; t.append(i); c.append(el('b', '', titulo(p, n)), el('span', '', `${salario(p, n)} moedas por turno`), t, el('span', '', prox ? `${br(v)} de ${br(prox[3])} de experiência para ${cargo(n + 1, A.eu.look, tecnica(p, o))}` : fimDe(p))); return c; }
+    function resumo(p, o) { const v = xp(p, o), n = nivel(p, o), prox = proximo(p, n), c = el('div', 'atual'), t = el('div', 'trilho'), i = el('i'); i.style.width = (prox ? (v - ESCADA[n][3]) / (prox[3] - ESCADA[n][3]) * 100 : 100) + '%'; t.append(i); c.append(el('b', '', titulo(p, n)), el('span', '', `${salario(p, n)} moedas por turno. Minigame: ${fase(p, n, tecnica(p, o))}`), t, el('span', '', prox ? `${br(v)} de ${br(prox[3])} de experiência para ${cargo(n + 1, A.eu.look, tecnica(p, o))}` : fimDe(p))); return c; }
     // management or technical: may change at any time, nothing is lost
     function trilhas(p, o) {
       const g = el('div', 'abas'); g.setAttribute('role', 'group'); g.setAttribute('aria-label', 'Trilha depois de sênior'); ['Gestão', 'Técnica'].forEach((x, i) => { const b = el('button', '', x); b.setAttribute('aria-pressed', i === +tecnica(p, o)); b.onclick = () => { const z = le(); if (i) z.r[p] = 1; else delete z.r[p]; grava(z); A.mudou(); pinta('trabalho'); }; g.append(b); });
       return [el('h3', '', 'Trilha depois de sênior'), g, el('p', '', (tecnica(p, o) ? 'Especialista, tech lead, principal e CTO.' : 'Gerente, coordenador, diretor e CEO.') + ' As duas pagam igual, e dá para trocar quando quiser.')];
     }
     function trabalho() {
-      const o = le(), a = aqui(), l = []; if (o.p) { l.push(resumo(o.p, o)); if (PROFS[o.p].tec) l.push(...trilhas(o.p, o)); } else l.push(el('p', '', 'Você ainda não tem experiência de trabalho. Comece como atendente em quase qualquer loja, ou como assistente virtual, de casa.'));
-      if (A.casa()) { const c = el('li'), u = el('ul'), b = el('button', 'vai', 'Assumir esta carreira'); c.append(el('b', '', 'Carreira da casa'), el('small', '', 'Você é dono da casa da Rua dos Bordos: pode começar como analista de dados sênior, com formação em engenharia.'), b); b.onclick = () => { assume(); pinta('trabalho'); }; u.append(c); l.push(u); }
+      const o = le(), a = aqui(), l = []; if (o.p) { l.push(resumo(o.p, o)); if (!menor()) { const q = el('div', 'linha'); if (daqui(o)) q.append(bt('Minigame, 3x experiência', () => minigame(o.p), 'vai'), bt('Trabalhar (T)', () => sozinho(o.p))); else q.append(...lugaresDe(o.p).map(k => bt('Ir: ' + A.nomeDe(k), () => J.viaja(k)))); l.push(el('p', '', daqui(o) ? 'Você trabalha aqui.' : 'Este é o seu emprego. Você só trabalha onde contratam a sua profissão' + (PROFS[o.p].remoto ? ', ou no notebook de casa:' : ':')), q); }
+        if (PROFS[o.p].tec) l.push(...trilhas(o.p, o)); } else l.push(el('p', '', 'Você ainda não tem emprego. Comece como atendente em quase qualquer loja, ou como assistente virtual, de casa.'));
+      if (A.casa()) { const c = el('li'), u = el('ul'), b = el('button', 'vai', 'Assumir esta carreira'); c.append(el('b', '', 'Carreira da casa'), el('small', '', 'Você é dono da casa original do Hanami: pode começar como analista de dados sênior, com formação em engenharia.'), b); b.onclick = () => { assume(); pinta('trabalho'); }; u.append(c); l.push(u); }
       if (menor()) l.push(el('p', '', 'Criança não trabalha: estuda e brinca! Mude a idade do personagem quando quiser trabalhar.'));
-      const cartao = p => { const n = nivel(p, o), f = falta(p, o), c = el('li', f ? 'fora' : ''), perto = a?.l.includes(p); c.append(el('b', '', f ? nome(p) : titulo(p, n)), el('small', '', `Minigame: ${fase(p, f ? 0 : n, tecnica(p, o))}. ${salario(p, f ? 0 : n)} moedas por turno.`)); if (f) c.append(el('small', '', f)); else if (!menor()) { const q = el('div', 'linha'); if (perto) q.append(bt('Minigame, 3x experiência', () => minigame(p), 'vai'), bt('Trabalhar (T)', () => sozinho(p))); else q.append(...Object.keys(POSTOS).filter(k => POSTOS[k].includes(p) && A.existe(+k)).slice(0, 3).map(k => bt('Ir: ' + A.nomeDe(+k), () => J.viaja(+k)))); c.append(q); } return c; };
-      if (a) { const u = el('ul'); u.append(...a.l.map(cartao)); l.push(el('h3', '', 'Vagas aqui: ' + a.nome), u); } const outras = Object.keys(PROFS).filter(p => !a?.l.includes(p)).sort((x, y) => !!falta(x, o) - !!falta(y, o)), u = el('ul'); u.append(...outras.map(cartao)); l.push(el('h3', '', a ? 'Em outros lugares' : 'Profissões'), u);
-      l.push(el('p', '', `Um turno dura ${TURNO} segundos. Com T você trabalha sozinho e ganha ${EXP.sozinho} de experiência. Com o minigame, o salário é o mesmo e a experiência é ${EXP.jogo}. Cada missão feita vale ${EXP.missao} em todas as profissões; você já fez ${A.missoes()}.`));
+      const cartao = p => { const n = nivel(p, o), f = falta(p, o), c = el('li', f ? 'fora' : ''), perto = a?.l.includes(p); c.append(el('b', '', f ? nome(p) : titulo(p, n)), el('small', '', `Minigame: ${fase(p, f ? 0 : n, tecnica(p, o))}. ${salario(p, f ? 0 : n)} moedas por turno.`)); if (f) c.append(el('small', '', f)); else if (!menor()) { const q = el('div', 'linha'); if (perto) q.append(bt(o.p ? 'Trocar para este emprego' : 'Quero este emprego', () => contrato(p), 'vai')); else q.append(...lugaresDe(p).slice(0, 3).map(k => bt('Ir: ' + A.nomeDe(k), () => J.viaja(k)))); c.append(q); } return c; };
+      const vagas = a?.l.filter(p => p !== o.p) || []; if (vagas.length) { const u = el('ul'); u.append(...vagas.map(cartao)); l.push(el('h3', '', (o.p ? 'Outras vagas aqui: ' : 'Vagas aqui: ') + a.nome), u); } const outras = Object.keys(PROFS).filter(p => p !== o.p && !a?.l.includes(p)).sort((x, y) => !!falta(x, o) - !!falta(y, o)), u = el('ul'); u.append(...outras.map(cartao)); l.push(el('h3', '', a ? 'Em outros lugares' : o.p ? 'Outras profissões' : 'Profissões'), u);
+      l.push(el('p', '', 'Para trocar de emprego, vá a um lugar que contrata a profissão que você quer e abra a maleta lá. A experiência da antiga fica guardada.'));
+      l.push(el('p', '', `Um turno dura ${TURNO} segundos. Com T você trabalha sozinho e ganha ${EXP.sozinho} de experiência. Com o minigame, o salário é o mesmo e a experiência é ${EXP.jogo}. Cada missão feita vale ${EXP.missao} na profissão em que você está; você já fez ${A.missoes()}.`));
       const p = o.p || 'atendente', t = el('table'), tr = (q, c, tag = 'td') => { const r = el('tr', c); q.forEach(x => r.append(el(tag, '', x))); return r; }; t.append(tr(['Cargo e minigame', 'Experiência', 'Salário'], '', 'th'), ...ESCADA.slice(0, teto(p) + 1).map((e, i) => { const r = tr([titulo(p, i), br(e[3]), br(salario(p, i))], o.p && i === nivel(p, o) ? 'eu' : ''); r.firstChild.append(el('small', '', fase(p, i, tecnica(p, o)))); return r; })); l.push(el('h3', '', 'A escadinha'), t); if (PROFS[p].teto) l.push(el('p', '', PROFS.gerente.ou.includes(p) ? 'Daqui se sobe para gerente de loja, que chega a CEO da rede.' : 'As profissões com faculdade chegam a CEO.')); return l;
     }
     function conquistas() {
@@ -194,9 +228,12 @@ const Carreira = (() => {
   const desconto = loja => { const o = le(); return LOJAS[loja]?.some(c => formado(c, o)) ? DESCONTO : 0; }, preco = (v, loja) => Math.round(v * (1 - desconto(loja)));
 
   // once per visit: how to work here
-  function chegou() { const a = aqui(); if (!a || turno || menor() || avisou.has(a.n) || !A.eu.name) return; const p = escolhe(a.l); if (!p) return; avisou.add(a.n); J.diz(`Dá para trabalhar aqui: ${J.toque ? 'toque na maleta' : 'aperte T'}, ou abra Carreira para jogar o turno.`, 6000); }
+  function chegou() { const a = aqui(); if (!a || turno || menor() || avisou.has(a.n) || !A.eu.name) return; const o = le(), pode = a.l.filter(p => !falta(p, o)); if (!pode.length) return; avisou.add(a.n); const como = J.toque ? 'toque na maleta' : 'aperte T'; J.diz(daqui(o) ? `Você trabalha aqui: ${como} para fazer um turno, ou abra Carreira para jogar o minigame.` : `Aqui contratam ${lista(pode.slice(0, 3).map(p => minusc(nome(p))))}. ${o.p ? `Para trocar de emprego, ${como}` : `Quer o emprego? ${como[0].toUpperCase() + como.slice(1)}`}.`, 6000); }
   function liga(j, a) { J = j; A = a; const s = el('style', '', CSS), b = el('div'); b.id = 'turno'; b.hidden = true; b.setAttribute('role', 'status'); document.head.append(s); document.body.append(b); }
-  return { marcos, desconto, preco, MARCOS, liga, aperta, painel, estuda, minigame, assume, chegou, aqui, le, titulo, nivel, formado, ehChefe: id => CHEFES.has(id), get trabalhando() { return !!turno; }, get mostra() { return !turno && !!A.eu.name && !menor() && !!aqui(); },
+  // for the guide of the square (guia.js): every job, what it pays, what it asks for and where it hires; and the job of who plays
+  const vagas = () => { const o = le(); return Object.keys(PROFS).map(p => ({ p, nomes: PROFS[p].nome.slice(0, 2), nome: nome(p), base: PROFS[p].base, curso: PROFS[p].curso?.length === Object.keys(CURSOS).length ? ['qualquer curso'] : PROFS[p].curso?.map(c => CURSOS[c][0]), falta: falta(p, o), remoto: !!PROFS[p].remoto, topo: PROFS[p].teto ? 'sênior' : 'CEO', lugares: lugaresDe(p).map(k => A.nomeDe(k)) })); };
+  const emprego = () => { const o = le(); return o.p ? { p: o.p, titulo: titulo(o.p), salario: salario(o.p), aqui: daqui(o) } : null; };
+  return { vagas, emprego, marcos, desconto, preco, MARCOS, liga, aperta, painel, estuda, minigame, assume, chegou, aqui, le, titulo, nivel, formado, ehChefe: id => CHEFES.has(id), get trabalhando() { return !!turno; }, get mostra() { return !turno && !!A.eu.name && !menor() && !!aqui(); },
     // what travels in the presence: [profession, step, 1 on the technical path]; and how the others read it
     get cracha() { const o = le(); return o.p && !menor() ? [Object.keys(PROFS).indexOf(o.p), nivel(o.p, o), o.r[o.p] || 0] : undefined; }, fase, deQuem(c, look) { const p = Array.isArray(c) && Object.keys(PROFS)[c[0]]; return p && Number.isInteger(c[1]) && c[1] >= 0 && c[1] <= teto(p) && !CRIANCA.has(look?.age) ? titulo(p, c[1], look, c[2] === 1 && !!PROFS[p].tec) : ''; }, PROFS, ESCADA, CURSOS, POSTOS, _: { paga, falta, salario } };
 })();

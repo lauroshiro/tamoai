@@ -1,4 +1,4 @@
-/* O lado de fora das casas da Rua dos Bordos: porta, janelas, acabamento, entrada, flores e chaminé.
+/* O lado de fora das casas do condomínio Hanami: porta, janelas, acabamento, entrada, flores e chaminé.
      Uma fachada guardada (campo f do lote) é
        [lugar da porta 0 a 6, modelo da porta, janelas, modelo da janela, acabamento do térreo, acabamento de cima, entrada, flores, chaminé]
      janelas são 25 algarismos (0 ou 1), um por vão de meio metro: 8 da frente, 6 do lado, 5 da frente de cima e 6 do lado de cima.

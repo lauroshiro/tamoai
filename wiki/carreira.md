@@ -6,21 +6,31 @@ Você sobe de cargo com experiência, e o jeito mais rápido de ganhar experiên
 
 ## Como subir rápido
 
-1. Faça as dez missões dos moradores. Cada uma soma 30 de experiência em todas as profissões, então as dez já deixam você pleno em qualquer uma (300 pontos).
+1. Escolha a profissão que você quer seguir e só então faça as dez missões dos moradores. Cada uma soma 30 de experiência na profissão do momento, então as dez já deixam você pleno nela (300 pontos).
 2. Trabalhe pelo minigame, e não pela tecla T. O salário é o mesmo e a experiência é o triplo.
 3. Sem diploma, comece como mecânico, que paga mais: 42 moedas por turno, na loja de carros, no Kartódromo ou no Parque.
 4. Para chegar a CEO sem faculdade, trabalhe como atendente, vendedor, cozinheiro ou confeiteiro até sênior e passe a gerente de loja.
 5. Para ganhar mais, guarde moedas para a faculdade. Medicina abre as duas profissões mais bem pagas: médico e astronauta.
 
+## Um emprego por vez
+
+Você tem um emprego e só trabalha onde contratam a sua profissão. As tabelas mais abaixo mostram onde fica cada vaga.
+
+- **Primeiro emprego:** vá a um lugar que contrata e aperte T, ou toque na maleta. O jogo mostra as vagas e você escolhe uma.
+- **Trocar de emprego:** faça o mesmo em um lugar que contrata a profissão nova. O jogo pergunta antes de trocar.
+- **Voltar:** a experiência da profissão antiga fica guardada, e você continua do mesmo cargo.
+
+Na dúvida, pergunte ao Haiku, na pracinha: “Onde eu posso trabalhar?”.
+
 ## Como funciona um turno
 
-Um turno dura 45 segundos. Para começar, vá a um lugar que contrata a sua profissão ou use o notebook de casa.
+Um turno dura 45 segundos. Para começar, vá a um lugar que contrata a sua profissão ou, nas profissões remotas, use o notebook de casa.
 
 | Jeito de trabalhar | Como | Salário | Experiência |
 | --- | --- | --- | --- |
 | Sozinho | Tecla T, ou o botão da maleta no celular | Normal | 10 |
-| Minigame | Fale com quem atende, ou toque na maleta e escolha a vaga | Normal | 30, com pelo menos um acerto |
-| Missão completa | Ajude um morador | Só o prêmio da missão | 30 em todas as profissões |
+| Minigame | No seu trabalho, abra a maleta do alto da tela e toque em Minigame | Normal | 30, com pelo menos um acerto |
+| Missão completa | Ajude um morador | Só o prêmio da missão | 30 na profissão do momento |
 
 Se você andar durante o turno da tecla T, ele para e não paga. Personagem criança não trabalha: estuda, faz missões e joga.
 
@@ -40,7 +50,7 @@ Cada promoção traz um minigame novo e mais difícil. Os nomes de todos estão 
 
 A trilha técnica existe para analista de dados, engenheiro de software e engenheiro. Ela paga igual à gestão, e dá para trocar na maleta quando quiser, sem perder nada. De JR a CEO são cerca de duas horas de turnos.
 
-Cada profissão tem a sua própria experiência. Ao trocar de profissão, você começa nela só com os pontos das missões, e a antiga fica guardada.
+Cada profissão tem a sua própria experiência. Ao trocar de profissão, você começa a nova do zero, em JR, e a antiga fica guardada. Um analista sênior que vira confeiteiro começa como confeiteiro JR e, se voltar, é analista sênior de novo.
 
 ## Profissões que não pedem faculdade
 

@@ -6,11 +6,25 @@ Ter uma casa térrea pronta custa 9.000 moedas: 2.500 do terreno e 6.500 da obra
 
 ## Como construir a sua casa
 
-1. Vá à Rua dos Bordos, no oeste da ilha, depois do museu.
-2. Toque na placa “A venda” de um dos nove lotes. Cada pessoa pode ter um.
+1. Vá ao condomínio Hanami, no oeste da ilha, depois do museu.
+2. Toque na placa “A venda” de um dos cinco terrenos, os lotes 5 a 9. Cada pessoa pode ter um lote.
 3. Abra “Minha casa” e pague as etapas, na ordem da tabela.
 4. Se quiser, construa o andar de cima e a piscina.
 5. Compre móveis e posicione tudo em “Minha casa”, no botão “Arrumar os móveis”.
+
+## Casas prontas para alugar ou comprar
+
+O Hanami tem quatro casas prontas, nos lotes 1 a 4. Toque na placa “Vende, aluga” para ver a planta e os preços, ou para visitar por dentro.
+
+| Casa | Como é | Aluguel por dia | Compra |
+| --- | --- | --- | --- |
+| Casa Ume | Térrea, 3 suítes | 120 | 18.800 |
+| Casa Momiji | Térrea, 3 suítes e piscina | 160 | 21.500 |
+| Casa Sakura | Sobrado, 4 quartos e piscina | 210 | 33.100 |
+| Casa Kaede | Sobrado, 4 quartos e escritório | 260 | 33.300 |
+
+- **Alugar:** a casa vem com cozinha, banheiros e jardim, e os outros móveis são os seus. Você paga só nos dias em que joga. Se faltar moeda, o dia vira dívida com 10% de juros, e a casa continua sua.
+- **Comprar:** a casa vem mobiliada, e você pode reformar a planta e a fachada.
 
 ## Preço da obra
 
@@ -72,7 +86,7 @@ O que você compra fica guardado até ser colocado. Para virar uma peça, toque 
 
 ## Carros da Geep
 
-A Geep fica na entrada da Rua dos Bordos. Você escolhe a cor, e o carro fica na frente da sua casa.
+A Geep fica na entrada do condomínio Hanami. Você escolhe a cor, e o carro fica na frente da sua casa.
 
 | Modelo | Preço (moedas) |
 | --- | --- |
@@ -100,7 +114,7 @@ Cada marco paga uma vez só.
 | Do meu jeito | Mudar a fachada | 100 |
 | Todo mundo na água | Terminar a piscina | 300 |
 
-## A casa pronta da Rua dos Bordos
+## A casa da família no Hanami
 
 A casa da família tem dois andares: cozinha, sala com TV e toca-discos, escritório, garagem, fogueira no deck e quartos em cima. Qualquer pessoa pode visitar e usar os móveis. Só os donos mudam os móveis de lugar e constroem a piscina, que ali também custa 6.600.
 

@@ -1,4 +1,4 @@
-/* A planta livre das casas da Rua dos Bordos: onde ficam as paredes de dentro, as portas, as janelas e o nome de cada cômodo.
+/* A planta livre das casas do condomínio Hanami: onde ficam as paredes de dentro, as portas, as janelas e o nome de cada cômodo.
      Uma planta guardada é [traço, cômodos]:
        traço    384 algarismos, um por borda da grade de 16 x 12: 180 entre colunas, 176 entre linhas (0 nada, 1 parede, 2 porta),
                 16 da parede do fundo e 12 da parede da esquerda (0 parede inteira, 1 janela)
