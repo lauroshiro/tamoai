@@ -39,8 +39,8 @@ const Condominios = (() => {
   const PORTAS = {}; PREDIOS.forEach(o => {
     const x = o.x + 5, id = 'porta_' + o.id; PORTAS[id] = o.n; Cidade.PORTAS[id] = [o.n, [o.n * UP + 7, 8], 'ne']; Cidade.PAI[o.n] = o.rua;
     Casa.juntar({ n: 0, zones: {}, walls: parede(o.rua, [{ id: 'fr_' + o.id, ax: 'Y', c: 0, a: o.x, b: o.x + W, h: H, tall: () => true, face: fachada(o) }]), items: [...por(o.atras, [corpo(o)]), ...por(o.rua, [porta(id, x, 0, 'y', 2, folha(o.faixa, '#fff3d0'), { label: o.nome, use: [[x, 0, 'ny'], [x + 1, 0, 'ny']] }), relevo(o),
-      canteiro('cdF1' + o.id, o.x, 0, 4, 1, [['#d9478a', '#f08bb4', '#fff1c4'], ['#8c79b8', '#c7b3e6', '#f7ecd0']][o.n % 2]), canteiro('cdF2' + o.id, o.x + 8, 0, 4, 1, ['#e8b53a', '#f28c38', '#fff1c4']), poste('cdP1' + o.id, o.x - 1, 1), poste('cdP2' + o.id, o.x + W, 1)])] });
-    Casa.PLACES[o.rua].lamps.push([o.x - 1, 1, 90], [o.x + W, 1, 90], [x + 1, 1, 85]);
+      canteiro('cdF1' + o.id, o.x, 0, 4, 1, [['#d9478a', '#f08bb4', '#fff1c4'], ['#8c79b8', '#c7b3e6', '#f7ecd0']][o.n % 2]), canteiro('cdF2' + o.id, o.x + 8, 0, 4, 1, ['#e8b53a', '#f28c38', '#fff1c4']), ...(o.atras === 53 ? [] : [poste('cdP1' + o.id, o.x - 1, 1), poste('cdP2' + o.id, o.x + W, 1)])])] });
+    Casa.PLACES[o.rua].lamps.push(...(o.atras === 53 ? [] : [[o.x - 1, 1, 90], [o.x + W, 1, 90]]), [x + 1, 1, 85]);
   });
 
   /* ---------- the avenue: ipês in the middle, hedges on both sides, the gate of the Rua dos Bordos at the end ---------- */
@@ -88,8 +88,8 @@ const Condominios = (() => {
   });
   /* ---------- the common floors of Royal Parc, up the same lift: lugares/cobertura.js, academia.js and kids.js ---------- */
   const LAZER = [[94, 'cbElev', 'Cobertura com piscina', 5, 5, 'Olha essa vista!'], [84, 'acElev', 'Academia', 8, 2, 'Bora treinar!'], [95, 'kdElev', 'Área kids', 8, 2, 'Hora de brincar!']]; // island, its way out, name on the lift, where one arrives, what is said
-  // the little road from the lane to the door of Royal Parc (terras.js paints it): lamps and flowers on both sides
-  Casa.juntar({ n: 0, zones: {}, walls: [], items: por(57, [poste('rpP0', 75, 5), poste('rpP1', 80, 5), ...[3, 7].flatMap(y => [canteiro('rpFa' + y, 75, y, 1, 1, ['#d9478a', '#f08bb4', '#fff1c4']), canteiro('rpFb' + y, 80, y, 1, 1, ['#e8b53a', '#f28c38', '#fff1c4'])])]) }); Casa.PLACES[57].lamps.push([75, 5, 90], [80, 5, 90]);
+  // the little road from the lane to the door of Royal Parc (terras.js paints it): one lamp and one bed of flowers on each side, and nothing else: the entrance stays open
+  Casa.juntar({ n: 0, zones: {}, walls: [], items: por(57, [poste('rpP0', 75, 5), poste('rpP1', 80, 5), ...[3].flatMap(y => [canteiro('rpFa' + y, 75, y, 1, 1, ['#d9478a', '#f08bb4', '#fff1c4']), canteiro('rpFb' + y, 80, y, 1, 1, ['#e8b53a', '#f28c38', '#fff1c4'])])]) }); Casa.PLACES[57].lamps.push([75, 5, 90], [80, 5, 90]);
   LAZER.forEach(([i, id]) => { Cidade.PAI[i] = 86; Cidade.PORTAS[id] = [86, [86 * UP + 6, 1], 'sw', true]; });
   const elevador = (id, x, y) => I(id, x, y, 2, 1, () => [P([0, 0, 0, 2, .1, 62], q => q.decal([0, .1, 60], 'y', art(32, 60, (r, w, h) => { r(0, 0, w, h, '#6a6f77'); r(3, 10, 26, h - 10, '#c9d0d8'); r(3, 10, 12, h - 10, '#dfe4e9'); r(15, 10, 2, h - 10, INK); r(5, 14, 2, h - 20, '#ffffff'); r(20, 14, 2, h - 20, '#e6eaee'); r(9, 2, 14, 6, INK); r(12, 3, 2, 4, '#ffb347'); r(15, 3, 5, 4, '#ffb347'); })))], { label: 'Elevador', verb: 'Descer para o saguão', portal: true, noSolid: true, noShadow: true, use: [[x, y, 'ny'], [x + 1, y, 'ny']] });
   // half in the water (or in the balls): the picture goes down and what is under the surface is cut
