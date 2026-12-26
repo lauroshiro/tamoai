@@ -8,21 +8,39 @@
      Planta.problema(planta, andar) -> null ou { texto, comodo }; Planta.custo(antes, depois) -> { total, paredes, portas, janelas }
      Planta.editor(o) -> elemento com a prancheta. Os preços ficam em PRECOS. */
 const Planta = (() => {
-  const L = 16, F = 12, NX = (L - 1) * F, DENTRO = NX + (F - 1) * L, TOTAL = DENTRO + L + F;
+  const L = 16, F = 12;
   const PRECOS = { parede: 15, porta: 40, janela: 70 };
   // [name, colour on the board, tiled floor and walls]
   const TIPOS = {
     sala: ['Sala', '#f3e2ab'], cozinha: ['Cozinha', '#f2c9a0', 1], jantar: ['Sala de jantar', '#f0d3b8'], quarto: ['Quarto', '#cfd9f0'], banheiro: ['Banheiro', '#bfe0dc', 1], lavanderia: ['Lavanderia', '#d3e6ea', 1],
-    escritorio: ['Escritório', '#d8d0c0'], atelie: ['Ateliê', '#f2d0d6'], jogos: ['Sala de jogos', '#dcd3ea'], closet: ['Closet', '#e8d8e8'], corredor: ['Corredor', '#e9e4d8'], comodo: ['Cômodo', '#fffaf0']
+    escritorio: ['Escritório', '#d8d0c0'], atelie: ['Ateliê', '#f2d0d6'], jogos: ['Sala de jogos', '#dcd3ea'], closet: ['Closet', '#e8d8e8'], corredor: ['Corredor', '#e9e4d8'], varanda: ['Varanda', '#d5e3c4'], comodo: ['Cômodo', '#fffaf0']
   };
 
   /* ---------- the edges of the grid ---------- */
-  // X: the line x = c beside row t; Y: the line y = c above column t. Line 0 is the outer wall, which only takes windows
-  const borda = (ax, c, t) => ax === 'X' ? c === 0 ? DENTRO + L + t : (c - 1) * F + t : c === 0 ? DENTRO + t : NX + (c - 1) * L + t;
-  const deBorda = i => i < NX ? ['X', Math.floor(i / F) + 1, i % F] : i < DENTRO ? ['Y', Math.floor((i - NX) / L) + 1, (i - NX) % L] : i < DENTRO + L ? ['Y', 0, i - DENTRO] : ['X', 0, i - DENTRO - L];
-  const existe = (ax, c, t) => ax === 'X' ? c >= 0 && c < L && t >= 0 && t < F : c >= 0 && c < F && t >= 0 && t < L;
-  // what stands between two neighbouring tiles
-  const entre = (p, x, y, X, Y) => x !== X ? p.e[borda('X', Math.max(x, X), y)] : p.e[borda('Y', Math.max(y, Y), x)];
+  // the houses use 16 x 12; the apartments (aluguel.js) bring their own size
+  const grade = (L, F) => {
+    const NX = (L - 1) * F, DENTRO = NX + (F - 1) * L, TOTAL = DENTRO + L + F;
+    // X: the line x = c beside row t; Y: the line y = c above column t. Line 0 is the outer wall, which only takes windows
+    const borda = (ax, c, t) => ax === 'X' ? c === 0 ? DENTRO + L + t : (c - 1) * F + t : c === 0 ? DENTRO + t : NX + (c - 1) * L + t;
+    const deBorda = i => i < NX ? ['X', Math.floor(i / F) + 1, i % F] : i < DENTRO ? ['Y', Math.floor((i - NX) / L) + 1, (i - NX) % L] : i < DENTRO + L ? ['Y', 0, i - DENTRO] : ['X', 0, i - DENTRO - L];
+    const existe = (ax, c, t) => ax === 'X' ? c >= 0 && c < L && t >= 0 && t < F : c >= 0 && c < F && t >= 0 && t < L;
+    // what stands between two neighbouring tiles
+    const entre = (p, x, y, X, Y) => x !== X ? p.e[borda('X', Math.max(x, X), y)] : p.e[borda('Y', Math.max(y, Y), x)];
+    // rooms: what walls and doors close off. de[y * L + x] is the room of each tile
+    function comodos(p) {
+      const de = new Int16Array(L * F).fill(-1), lista = [], nomes = {};
+      for (let s = 0; s < L * F; s++) {
+        if (de[s] >= 0) continue; const n = lista.length, casas = [], f = [s]; de[s] = n;
+        while (f.length) { const q = f.pop(), x = q % L, y = q / L | 0; casas.push([x, y]); [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(([a, b]) => { const X = x + a, Y = y + b; if (X < 0 || Y < 0 || X >= L || Y >= F || de[Y * L + X] >= 0 || entre(p, x, y, X, Y)) return; de[Y * L + X] = n; f.push(Y * L + X); }); }
+        const z = p.z.find(q => de[q[1] * L + q[0]] === n), mx = casas.reduce((a, q) => a + q[0], 0) / casas.length, my = casas.reduce((a, q) => a + q[1], 0) / casas.length, meio = casas.reduce((m, q) => Math.hypot(q[0] - mx, q[1] - my) < Math.hypot(m[0] - mx, m[1] - my) ? q : m);
+        lista.push({ casas, meio, tipo: z ? z[2] : 'comodo', ponto: z ? [z[0], z[1]] : meio });
+      }
+      lista.forEach(c => { const k = nomes[c.tipo] = (nomes[c.tipo] || 0) + 1; c.nome = TIPOS[c.tipo][0] + (k > 1 ? ' ' + k : ''); c.frio = !!TIPOS[c.tipo][2]; });
+      return { de, lista };
+    }
+    return { L, F, DENTRO, TOTAL, borda, deBorda, existe, entre, comodos };
+  };
+  const { DENTRO, TOTAL, borda, deBorda, existe, entre, comodos } = grade(16, 12);
   // why an edge must stay free, or ''
   const presa = (i, andar, v = 1) => {
     const [ax, c, t] = deBorda(i); if (!c || !v) return '';
@@ -39,18 +57,6 @@ const Planta = (() => {
   const escreve = p => [p.e.join(''), comodos(p).lista.filter(c => c.tipo !== 'comodo').slice(0, MAXZ).map(c => [...c.ponto, c.tipo])];
   const copia = p => ({ e: [...p.e], z: p.z.map(q => [...q]) });
 
-  // rooms: what walls and doors close off. de[y * L + x] is the room of each tile
-  function comodos(p) {
-    const de = new Int16Array(L * F).fill(-1), lista = [], nomes = {};
-    for (let s = 0; s < L * F; s++) {
-      if (de[s] >= 0) continue; const n = lista.length, casas = [], f = [s]; de[s] = n;
-      while (f.length) { const q = f.pop(), x = q % L, y = q / L | 0; casas.push([x, y]); [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(([a, b]) => { const X = x + a, Y = y + b; if (X < 0 || Y < 0 || X >= L || Y >= F || de[Y * L + X] >= 0 || entre(p, x, y, X, Y)) return; de[Y * L + X] = n; f.push(Y * L + X); }); }
-      const z = p.z.find(q => de[q[1] * L + q[0]] === n), mx = casas.reduce((a, q) => a + q[0], 0) / casas.length, my = casas.reduce((a, q) => a + q[1], 0) / casas.length, meio = casas.reduce((m, q) => Math.hypot(q[0] - mx, q[1] - my) < Math.hypot(m[0] - mx, m[1] - my) ? q : m);
-      lista.push({ casas, meio, tipo: z ? z[2] : 'comodo', ponto: z ? [z[0], z[1]] : meio });
-    }
-    lista.forEach(c => { const k = nomes[c.tipo] = (nomes[c.tipo] || 0) + 1; c.nome = TIPOS[c.tipo][0] + (k > 1 ? ' ' + k : ''); c.frio = !!TIPOS[c.tipo][2]; });
-    return { de, lista };
-  }
   // the first thing that keeps the plan from being built
   function problema(p, andar) {
     for (let i = 0; i < DENTRO; i++) { const t = p.e[i] && presa(i, andar, p.e[i]); if (t) return { texto: t, comodo: -1 }; }
@@ -132,7 +138,7 @@ const Planta = (() => {
       const e = pinta(), c = custo(o.atual, p), mudou = !igual(p, o.atual), falta = c.total - o.moedas(), perde = mudou && !e ? o.perde(p) : 0; o.guarda(mudou ? copia(p) : null);
       barra.replaceChildren(...Object.keys(NOMES).map(k => { const b = bt(NOMES[k], () => { usa = k; tudo(); }, usa === k ? FORTE : ''); b.setAttribute('aria-pressed', usa === k); return b; }));
       const d = bt('Desfazer', () => { p = volta.pop(); tudo(); }); d.disabled = !volta.length; barra.append(d); tipos.style.display = usa === 'comodo' ? 'flex' : 'none';
-      tipos.replaceChildren(...Object.entries(TIPOS).map(([k, t]) => { const b = bt(t[0], () => { tipo = k; tudo(); }, `background:${t[1]};color:#1d2130;` + (tipo === k ? 'box-shadow:inset 0 0 0 3px #1d2130;font-weight:700' : '')); b.setAttribute('aria-pressed', tipo === k); return b; }));
+      tipos.replaceChildren(...Object.entries(TIPOS).filter(([k]) => k !== 'varanda').map(([k, t]) => { const b = bt(t[0], () => { tipo = k; tudo(); }, `background:${t[1]};color:#1d2130;` + (tipo === k ? 'box-shadow:inset 0 0 0 3px #1d2130;font-weight:700' : '')); b.setAttribute('aria-pressed', tipo === k); return b; }));
       aviso.textContent = recado || (e ? e.texto : AJUDA[usa]); aviso.style.fontWeight = recado || e ? 700 : 400; tela.setAttribute('aria-label', 'Planta: ' + comodos(p).lista.map(q => q.nome).join(', ') + '. Setas movem o ponto, Enter usa a ferramenta.');
       const n = (q, a, b) => q ? [q + ' ' + (q === 1 ? a : b)] : [], partes = [...n(c.paredes, 'pedaço de parede', 'pedaços de parede'), ...n(c.portas, 'porta', 'portas'), ...n(c.janelas, 'janela', 'janelas')];
       conta.replaceChildren(el('p', mudou ? 'Esta reforma: ' + o.din(c.total) : 'A planta de hoje', 'margin:0;font-size:20px;font-weight:700'), el('p', [partes.length ? partes.join(', ') + '.' : '', c.tira ? 'Derrubar é de graça, mas o material não volta.' : '', perde ? (perde === 1 ? 'Um móvel não cabe mais e volta' : perde + ' móveis não cabem mais e voltam') + ' para a sua lista.' : ''].filter(Boolean).join(' ') || `Parede: ${PRECOS.parede} por pedaço. Porta: ${PRECOS.porta}. Janela: ${PRECOS.janela}.`, 'margin:0'), el('p', 'Você tem ' + o.din(o.moedas()) + '.' + (mudou && falta > 0 ? ' Faltam ' + o.din(falta) + '. O desenho fica guardado.' : ''), 'margin:0'));
@@ -147,5 +153,5 @@ const Planta = (() => {
     tela.onkeydown = e => { const d = { ArrowLeft: [-.5, 0], ArrowRight: [.5, 0], ArrowUp: [0, -.5], ArrowDown: [0, .5] }[e.key]; if (!d && e.key !== 'Enter' && e.key !== ' ') return; e.preventDefault(); e.stopPropagation(); if (ocupado) return; cursor ||= [8, 6]; if (d) { cursor = [Math.max(0, Math.min(L, cursor[0] + d[0])), Math.max(0, Math.min(F, cursor[1] + d[1]))]; pinta(); return; } ini = fim = [cursor[0] - .01, cursor[1] - .02]; const t = usar(); ini = fim = null; tudo(t); };
     tudo(o.rascunho ? 'Seu desenho estava guardado. Continue de onde parou.' : ''); return raiz;
   }
-  return { L, F, PRECOS, TIPOS, MODELOS, PADRAO, DENTRO, borda, deBorda, entre, le, escreve, comodos, problema, custo, editor, duasPartes };
+  return { L, F, grade, PRECOS, TIPOS, MODELOS, PADRAO, DENTRO, borda, deBorda, entre, le, escreve, comodos, problema, custo, editor, duasPartes };
 })();

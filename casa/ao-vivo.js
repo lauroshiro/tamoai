@@ -24,6 +24,8 @@
   const zapOuve = new Set(); let zapLigada = '';
   // terrenos: o servidor decide quem comprou; quem grava é só o dono
   let idConta = '', donoLar = false; async function lote(f, l, v) { try { const r = await pede({ k: 't', f, l, v }); colecoes.get('lugares')?.muda('lote-' + l, r.doc); return { v: r.v }; } catch (e) { return { erro: e.code || 'unavailable' }; } }
+  // apartamentos: contratos (predio-0 e predio-1) e móveis (ape-<conta>), sempre pelo servidor
+  async function ape(f, p, i, v) { try { const r = await pede({ k: 'ap', f, p, i, v }); colecoes.get('lugares')?.muda(r.d, r.doc); return { v: r.v }; } catch (e) { return { erro: e.code || 'unavailable' }; } }
   async function zapLiga() { zapLigada = ''; if (!sessao || parou || !ligado) return; const s = sessao; try { const r = await pede({ k: 'zc', s }); zapLigada = r.v || ''; idConta = r.id || ''; donoLar = !!r.lar; } catch { return; } dispatchEvent(new Event('tamo-conta')); zapOuve.forEach(f => f('liga')); xadrezOuve.forEach(f => f('liga')); }
   // xadrez: os pedidos ao juiz do servidor (site/xadrez-juiz.js), que confere a partida e calcula o rating
   const xadrezOuve = new Set(), xadrez = { conta: () => zapLigada, ouve(f) { xadrezOuve.add(f); if (zapLigada) queueMicrotask(() => f('liga')); }, async pede(f, o = {}) { try { return await pede({ k: 'x', f, o }); } catch (e) { return { erro: e.code || 'unavailable' }; } } };
@@ -185,5 +187,5 @@
   }
   versaoNova(); setInterval(versaoNova, 3e5); document.addEventListener('visibilitychange', versaoNova);
 
-  window.claude = { site: true, conta: { get nome() { return sessao ? nomeConta : ''; }, get parou() { return parou; }, get alfa() { return alfa; }, get id() { return idConta; }, get lar() { return !!sessao && donoLar; }, lote, zap, xadrez, abre: () => folhaConta(sessao ? 'menu' : 'escolha') }, async use(q) { if (q !== 'room' && q !== 'db' || !await site) return null; await primeira; return q === 'room' ? room : { collection: colecao }; } };
+  window.claude = { site: true, conta: { get nome() { return sessao ? nomeConta : ''; }, get parou() { return parou; }, get alfa() { return alfa; }, get id() { return idConta; }, get lar() { return !!sessao && donoLar; }, lote, ape, zap, xadrez, abre: () => folhaConta(sessao ? 'menu' : 'escolha') }, async use(q) { if (q !== 'room' && q !== 'db' || !await site) return null; await primeira; return q === 'room' ? room : { collection: colecao }; } };
 })();

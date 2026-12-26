@@ -18,6 +18,9 @@
       : [mix(c, '#1b1730', .74), mix(c, sol ? '#a5552f' : claro ? '#6d6f9c' : '#262050', .5), mix(c, sol ? '#c9743a' : claro ? '#8d92b8' : '#352c66', .28), c, mix(c, l < .25 ? '#8f8cc0' : B > R + 20 ? '#dff0ff' : l > .93 ? '#ffffff' : '#fff0c4', l < .25 ? .2 : .26), mix(c, l < .25 ? '#b9b8dc' : '#fff7df', l < .25 ? .34 : .5)];
     ramps.set(key, r); return r;
   }
+  // drawings that share the rules of another: the same hair in a different length
+  const FEITIO = { franjam: 'franjareta', cachem: 'cacheado', blackc: 'black', blackg: 'black', moicanom: 'moicano', moicanol: 'moicano', mulletc: 'mullet', mulletl: 'mullet', trancasm: 'trancas', dreadsc: 'dreads', dreadsl: 'dreads', raboc: 'rabo', rabol: 'rabo', trancac: 'tranca', trancal: 'tranca', chiquinhasc: 'chiquinhas', chiquinhasl: 'chiquinhas' };
+  const SOLTOS = ['ondam', 'chanel', 'chanelfranja', 'ondulado', 'longo', 'franjareta', 'cacheado', 'trancas', 'dreads'], RASPADOS = ['ondam', 'careca', 'raspado', 'moicano', 'samurai', 'nago', 'boxeadora', 'topete'];
   const curva = (pts, a) => { a = max(pts[0][0], min(pts[pts.length - 1][0], a)); for (let k = 0; k + 1 < pts.length; k++) if (a <= pts[k + 1][0]) { const [p, q] = pts[k], [r, s] = pts[k + 1]; return q + (s - q) * (a - p) / (r - p || 1); } return pts[pts.length - 1][1]; };
 
   // Sizes. By age: legs, torso, head
@@ -30,7 +33,7 @@
     const kid = A.YOUNG.includes(L.age), bebe = L.age === 'bebe', [ka, kt, kc] = IDADE[L.age], [hl, ht] = ALT[L.height], peso = PESO[L.weight] * (kid ? .5 : 1), ela = L.genero === 'ela' && !kid, ele = L.genero === 'ele' && !kid;
     const fem = ela ? { adolescente: .7, velho: .7 }[L.age] || 1 : 0, solta = FOLGA.includes(L.top) ? .8 : 1, kw = kid ? .62 + .38 * kt : 1, forte = L.build === 'forte' && !kid;
     const m = { kid, bebe, ela, fem, peso, kw, forte, perna: max(4, round(14 * ka + hl * (kid ? .5 : 1))), tronco: max(6, round(13 * kt + ht * .7 - (ela ? .6 : 0))), prof: 4 * (kid ? .85 : 1) + peso * .8, rb: 1.3 * (kid ? .84 : 1) + peso * .18 - 0.15 * fem + (forte ? .25 : 0), rp: 3 * (kid ? .84 : 1) + peso * .2 };
-    m.omb = 7.6 * kw + peso * .7 - 1.3 * fem + (forte ? 1 : 0); m.cint = 6 * kw + peso - 2.2 * fem * solta; m.quad = 6.3 * kw + peso * .8 + .7 * fem; m.cab = [6.4 * kc, 6.7 * kc, 7.3 * kc]; m.pesc = 2; m.mao = 1.75 * (kid ? .72 : 1 - .2 * fem); m.rb -= kid ? .2 : .1 * fem; m.bl = m.tronco * (kid ? .74 : .88 - .12 * fem); m.kb = m.bl / 16.7;
+    m.omb = 7.6 * kw + peso * .7 - 1.3 * fem + (forte ? 1 : 0); m.cint = 6 * kw + peso - 2.2 * fem * solta; m.quad = 6.3 * kw + peso * .8 + .7 * fem; if (!ela) m.cint = max(m.cint, m.quad); m.rp = max(m.rp, 3 * (kid ? .84 : 1)); m.cab = [6.4 * kc, 6.7 * kc, 7.3 * kc]; m.pesc = 2; m.mao = 1.75 * (kid ? .72 : 1 - .2 * fem); m.rb -= kid ? .2 : .1 * fem; m.bl = m.tronco * (kid ? .74 : .88 - .12 * fem); m.kb = m.bl / 16.7;
     if (bebe) { m.tronco = 9; m.omb = 4.6; m.cint = 4.9; m.quad = 5.2; m.prof = 4; m.cab = [6.6, 6.6, 6.5]; m.pesc = .6; m.rb = 1.6; m.rp = 2; m.perna = 5; m.bl = 8; m.kb = .5; }
     return m;
   }
@@ -270,46 +273,231 @@
       cabeca(0, 0, (a, v) => barba === 'rala' && v < -.28 && abs(a) < 95 ? ramp(mix(L.skin, corB, .34), 1) : [pele, v < -.55 ? -.28 : -.14], 11, 0);
       if (['barba', 'longa'].includes(barba)) cabeca(.75, 0, (a, v) => { const f = abs(a), t = curva([[0, -.36], [26, -.3], [58, -.22], [80, .1], [96, .1]], f); return f < 98 && v < t && !(f < 13 && v > -.56 && v < -.42) ? [BR, (hash(round(a / 9), 3) - .5) * .3] : null; }, 13, .6);
       if (barba === 'longa') membro([em(0, ry * .8, rz - .5, rx * .5), em(0, ry * .8, rz + 4, rx * .26)].map(p => [p[0], p[1], p[2] + 1, p[3]]), () => BR, 13);
-      const cobreOrelha = ['longo', 'ondulado', 'mechas', 'chanel', 'medio'].includes(L.hair) || tapa;
-      if (!cobreOrelha) for (const s of [1, -1]) { const p = em(s * rx * 1.02, -.3, rz * .14, 1.35), ez = p[2] - cz - nz; if (ez > -rx * .8) bola(p[0], p[1], p[2] + (ez > rx * .5 ? 1.2 : -1), 1.35, pele, 12, { t: -.2 }); }
+      const cobreOrelha = [...SOLTOS.filter(h => h !== 'mullet'), 'black', 'cachos'].includes(FEITIO[L.hair] || L.hair) || (FEITIO[L.hair] || L.hair) === 'mullet' && abs(Sn) < .3 || tapa;
+      for (const s of [1, -1]) { if (cobreOrelha && (tapa || L.hairBase !== 'undercut' || (FEITIO[L.hair] || L.hair) !== 'dreads' && s !== (L.hairVira === 'espelhado' ? -1 : 1))) continue; const p = em(s * rx * 1.02, -.3, rz * .14, 1.35), ez = p[2] - cz - nz; if (ez > -rx * .8) bola(p[0], p[1], p[2] + (ez > rx * .5 ? 1.2 : -1), 1.35, pele, 12, { t: -.2 }); if (ez > rx * .5) { const X = floor(p[0]), Y = floor(p[1]); px(X, Y, p[2] + 4, pele, 1, 12); px(X, Y + 1, p[2] + 4, pele, 2, 12); px(X - Math.sign(giro || 1), Y, p[2] + 4, pele, 2, 12); } }
       if (!nua && !tapa) cabelo(); if (hat !== 'nada' && !o.lie) chapeu(); if (abs(giro) < 100) rosto(); else oculosAtras();
       C = C0; Sn = S0; giro = g0; th = giro * rad;
 
+      // The hair can be mirrored (hairVira) and have its sides shaved under any style (hairBase)
       function cabelo() {
-        const h = mechas ? 'ondulado' : L.hair, g = 1.15, nuca = -.62, chapeu = ['bone', 'gorro', 'natal', 'palha', 'cartola', 'chef', 'marinheiro'].includes(hat) && !o.lie;
-        const fio = (a, v) => (hash(round((a + v * 14) / 7), 1) - .5) * .28 + (abs(v - .52 - .05 * sin(a * .1)) < .1 && hash(round(a / 7), 9) > .3 ? .34 : 0);
-        const cap = (g, up, borda, z = 1) => cabeca(g, up, (a, v) => v > borda(a) ? [mechas && v < .1 - hash(round(a / 9), 2) * .75 ? ME : HR, fio(a, v) - (v - borda(a) < .12 ? .3 : 0)] : null, 14, z);
+        const tinta = L.hairLuzes === 'sim' ? ramp(mix(cor, '#f0c46c', .72)) : HR;
+        if (L.hairVira !== 'espelhado') return penteia(em, mundo, cabeca, fatias, tinta);
+        penteia((l, f, y, r) => em(-l, f, y, r), (l, f) => mundo(-l, f), (g, up, fm, i, z) => cabeca(g, up, (a, v) => fm(-a, v), i, z), (x, z, y0, y1, p, fm, i, o) => fatias(x, z, y0, y1, p, (a, t, y) => fm(-norm(a), t, y), i, o), tinta);
+      }
+      function penteia(em, mundo, cabeca, fatias, HR) {
+        const tufo = (l, f, y, r, m = HR, i = 14, t = .06) => bola(...em(l, f, y, r), m, i, { t });
+        const COMLUZ = L.hairLuzes === 'sim', h = FEITIO[L.hair] || L.hair, k = rx / 6.4, chapeu = ['bone', 'gorro', 'natal', 'palha', 'cartola', 'chef', 'marinheiro'].includes(hat) && !o.lie, frente = abs(giro) < 100, ruido = (n, s = 0) => hash(round(n), s) - .5;
+        const rala = t => ramp(mix(L.skin, cor, t), 1), curvaDe = p => a => curva(p, a), LIGA = ramp(L.ligaColor !== 'igual' ? L.ligaColor : ['#2b2230', '#3a2a24', '#5a3524'].includes(cor) ? '#e58bab' : '#7c58ab');
+        // where the hair ends, as [angle, height], 0 = front, 90 = ear, 180 = nape. The ear is always left free by the short ones
+        const FIM = {
+          curto: [[-180, -.6], [-124, -.44], [-112, -.1], [-98, .2], [-82, .2], [-72, .0], [-62, .22], [-48, .5], [0, .54], [48, .5], [62, .22], [72, .0], [82, .2], [98, .2], [112, -.1], [124, -.44], [180, -.6]],
+          preso: [[-180, -.6], [-124, -.4], [-104, .1], [-80, .14], [-62, .34], [-46, .54], [0, .6], [46, .54], [62, .34], [80, .14], [104, .1], [124, -.4], [180, -.6]],
+          longo: [[-180, -1], [-96, -1], [-74, -.6], [-60, .1], [-40, .42], [0, .64], [40, .42], [60, .1], [74, -.6], [96, -1], [180, -1]],
+          risca: [[-180, -1], [-96, -1], [-74, -.6], [-60, .02], [-34, .3], [-8, .5], [20, .68], [34, .5], [52, .16], [70, -.5], [96, -1], [180, -1]],
+          franja: [[-180, -1], [-96, -1], [-76, -.4], [-64, .16], [-40, .28], [0, .32], [40, .28], [64, .16], [76, -.4], [96, -1], [180, -1]]
+        };
+        const LONGO = SOLTOS.includes(h), RASPA = (L.hairBase === 'undercut') !== (h === 'textura') && !RASPADOS.includes(h), MEIO = ramp(mix(cor, '#f0c46c', .34));
+        // Hair never grows out of shaved skin: where a style hangs or is tied low at the back, the back stays and only the rest is shaved
+        const NUCA = { mullet: [[50, -.2], [60, .36], [106, .34], [120, .04], [130, -.5], [138, -1], [180, -1]], tranca: [[50, -.2], [62, .46], [104, .44], [124, -1], [180, -1]], preso: [[50, -.2], [62, .46], [108, .42], [136, -.2], [180, -.34]], chiquinhas: [[50, -1], [100, -1], [122, -.1], [180, .04]], rabo: [[50, -.2], [62, .46], [112, .4], [150, .16], [180, .1]] };
+        // height under which the head is shaved: both sides and the nape, or, when the hair is long, only the side of the parting
+        const lamina = !RASPA ? () => -9 : LONGO ? q => { const a = h === 'dreads' ? abs(q) : q; return a > 36 && a < 132 ? curva([[36, .2], [50, .5], [110, .46], [132, -.2]], a) : -9; } : a => abs(a) < 50 ? -9 : curva(NUCA[h] || [[50, -.2], [62, .46], [112, .44], [180, .3]], abs(a)), corta = q => { const a = h === 'dreads' ? abs(norm(q)) : norm(q); return RASPA && LONGO && a > 36 && a < 132; };
+        // the way the strands run: number of the strand at a spot of the head
+        const VAI = { tras: (l, f, y) => Math.atan2(l, y) / rad / 15, lado: (l, f, y) => (f + y * .35) * 3.4, baixo: (l, f, y, a) => a / 13, giro: (l, f, y, a) => a / 17 + y * 2.2, frente: (l, f, y) => l * 3.6 };
+        /* The mass of hair: a skin over the head whose thickness changes from place to place, so the outline and the light come from the volume itself.
+           alto(a, v) = thickness in pixels; fim = where it ends; vai = direction of the strands; dente = how ragged the end is; mat(a, v) = another color */
+        function massa({ alto, fim, vai = 'baixo', dente = 0, sulco = .22, m, z = 1, i = 14, t0 = 0 }) {
+          const F0 = typeof fim === 'function' ? fim : curvaDe(fim), F = a => max(F0(a), lamina(a)), V = VAI[vai], pas = 3.2, H = (a, v) => { const e = alto(a, v) * k; return chapeu && v > .1 ? min(e, 1.05) : e; };
+          for (let p = -88; p <= 90; p += pas) {
+            const v = sin(p * rad), qu = v < 0 ? 2.05 : 2.35, w = (1 - abs(v) ** qu) ** (1 / qu) * (1 - .12 * max(0, -v)) || 0, passo = max(pas, pas / max(.12, w));
+            for (let a = -180; a < 180; a += passo) {
+              const sa = sin(a * rad), ca = cos(a * rad), n = V(sa * w, ca * w, v, a), fio = floor(n), fr = n - fio; if (v < F(a) + ruido(fio, 5) * dente) continue;
+              const e = H(a, v) - (p > 74 ? .5 * k : 0), dA = (H(norm(a + 7), v) - H(norm(a - 7), v)) / (14 * rad * max(2, w * rx)), dV = (H(a, min(1, v + .1)) - H(a, max(-1, v - .1))) / (.2 * rz);
+              let nl = sa * w - dA * ca, nf = ca * w + dA * sa, ny = v - dV; const nn = hypot(nl, nf, ny) || 1; nl /= nn; nf /= nn; ny /= nn; const [sx, sz] = mundo(nl, nf);
+              const dt = (fr < .3 ? -sulco : 0) + ruido(fio, 3) * .16 + (abs(ny - .68 - ruido(fio, 7) * .1) < .09 ? .34 : 0) + t0, c = sx * LX + ny * LY + sz * LZ + dt, mm = m ? m(a, v, fio) : COMLUZ ? luzes(a, v, fio) : HR;
+              for (let q = max(0, e - 2.4); ; q = min(e, q + .8)) { const pt = em(sa * w * (rx + q), ca * w * (ry + q), -v * (rz + q)); px(floor(pt[0]), floor(pt[1]), pt[2] + z, mm, q < e - .5 ? 2 : nivel(c), i); if (q >= e) break; }
+            }
+          }
+        }
+        // one lock: points [angle, latitude, distance from the head], thick to thin
+        const onde = ([a, p, h]) => { const v = sin(p * rad), qu = v < 0 ? 2.05 : 2.35, w = Math.sign(cos(p * rad)) * ((1 - min(1, abs(v)) ** qu) ** (1 / qu) || 0); return [sin(a * rad) * w * (rx + h * k), cos(a * rad) * w * (ry + h * k), -v * (rz + h * k)]; };
+        const mecha = (P, r0, r1, t = 0, m = HR, i = 14) => { if (P.some(([a, p]) => sin(p * rad) < lamina(norm(a)) - .1)) return; membro(P.map((p, n) => { const q = em(...onde(p), max(.55, (r0 + (r1 - r0) * n / (P.length - 1)) * k)); q[2] += 1; return q; }), () => [m, t], i); };
+        const solto = (P, m = HR, t = 0, i = 15, z = 1.6) => membro(P.map(([l, f, y, r]) => { const q = em(l, f, y, r); q[2] += z; return q; }), typeof m === 'function' ? m : () => [m, t], i);
+        // shaved sides: darker near the top, fading into the skin
+        const maquina = (linha, forte = .86, fim = FIM.curto) => { const F = curvaDe(fim), G = typeof linha === 'function' ? linha : () => linha; cabeca(.4, 0, (a, v) => { if (v < F(a)) return null; const d = G(a) - v; return [rala(forte - (d < .14 ? 0 : d < .34 ? .22 : .44) - (v - F(a) < .1 ? .12 : 0)), 0]; }, 14, .5); };
+        // long hair: falls behind the shoulders, with strands, a ragged end and, if onda, waves
+        function queda(ate, { abre = 74, onda = 0, sino = .8, m, dente = 2.4, cheio = 0 } = {}) {
+          fatias(hx, cz - .9 + nz, hy - rz * .15, hy + ate + dente, t => [rx + 1.2 + cheio + t * sino + onda * sin(t * 10), ry + 1 + cheio * .6 + t * .3 + onda * .5 * sin(t * 10), -.04 - t * .2], (a, t, y) => {
+            const n = a / 13 + (onda ? sin(t * 10) * .5 : 0), fio = floor(n), fr = n - fio, fimY = 1 - (ruido(fio, 5) + .5) * dente / (ate + dente + rz * .15); if (abs(a) < abre - t * 8 || t > fimY || corta(a)) return null;
+            return [m ? m(a, t, fio) : COMLUZ ? luzes(a, 0, fio, t) : HR, (fr < .26 ? -.28 : 0) + ruido(fio, 3) * .2 + (abs(t - .3 - ruido(fio, 7) * .2) < .07 ? .3 : 0) - (t > fimY - .1 ? .3 : 0)];
+          }, 14, { z: 1.05 });
+        }
+        const lados = (fim, { r = 1.8, onda = 0, m = HR, ini = -.2, abre = .95 } = {}) => { if (frente && !o.lie) for (const s of RASPA ? [-1] : [1, -1]) solto([[s * rx * .9, ry * .34, rz * ini, 1.2 * k], [s * (rx * (abre + .08) + onda), ry * .34, rz * .45, r * k], [s * (rx * abre - onda * .4), ry * .36, (rz + fim) / 2, (r + .1) * k], [s * (rx * abre * .96 + onda), ry * .4, fim, .9 * k]], (t) => [typeof m === 'function' ? m(t) : m, 0]); };
+        // curls: little balls of hair spread evenly; each has its own light and shade
+        const bolinhas = (n, alto, r, corte, z = 0) => { for (let j = 0; j < n; j++) { const v = 1 - 1.9 * (j + .5) / n, a = norm(j * 137.5), w = sqrt(1 - v * v); if (v < max(corte(a), lamina(a)) || chapeu && v > .3) continue; const e = alto(a, v) * k, q = em(sin(a * rad) * w * (rx + e), cos(a * rad) * w * (ry + e), -v * (rz + e), r * k); q[2] += 1 + z; const [sx, sz] = mundo(sin(a * rad) * w, cos(a * rad) * w); bola(...q, COMLUZ && hash(j, 9) < .16 ? MEIO : HR, 14, { t: (sx * LX + v * LY + sz * LZ - .5) * .7 }); } };
+        const TOPO = (lat, tras = lat - .06, testa = .58) => a => curva([[0, testa], [44, testa], [64, lat], [110, lat], [180, tras]], abs(a)), liso = c => () => c;
+        // thickness that is born thin at the line where the top begins and grows from there: [front, middle, back]
+        const cresce = (F, [f, c, t], base = .5) => (a, v) => { const q = max(0, min(1, (v - F(a)) / .3)), u = cos(a * rad) * sqrt(max(0, 1 - v * v)); return base + sqrt(q) * (u > 0 ? c + (f - c) * min(1, u * 1.6) : c + (t - c) * min(1, -u * 1.4)); };
+        const topo = (F, h, vai, mais = {}) => { if (!RASPA) maquina(F, .86, mais.testa ? FIM.curto.map(([a, v]) => [a, abs(a) < 60 ? 9 : v]) : FIM.curto); massa({ alto: cresce(F, h), fim: F, vai, ...mais }); };
+
         const BORDA = {
-          curto: [[-180, nuca], [-118, -.5], [-92, .02], [-66, .3], [-40, .4], [-14, .36], [6, .44], [40, .36], [66, .24], [92, .02], [118, -.5], [180, nuca]],
-          franja: [[-180, nuca], [-114, -.45], [-92, .0], [-72, .1], [-52, .16], [-30, .3], [-8, .46], [14, .52], [40, .38], [64, .26], [90, .06], [112, -.4], [180, nuca]],
-          delado: [[-180, nuca], [-116, -.5], [-92, 0], [-68, .22], [-46, .2], [-20, .3], [6, .42], [26, .56], [44, .5], [66, .28], [92, .02], [118, -.5], [180, nuca]],
-          topo: [[-180, nuca], [-110, -.4], [-90, -.06], [-70, .16], [-52, .42], [-14, .54], [14, .54], [52, .42], [70, .16], [90, -.06], [110, -.4], [180, nuca]],
+          curto: [[-180, -.62], [-118, -.5], [-92, .02], [-66, .3], [-40, .4], [-14, .36], [6, .44], [40, .36], [66, .24], [92, .02], [118, -.5], [180, -.62]],
+          franja: [[-180, -.62], [-114, -.45], [-92, .0], [-72, .1], [-52, .16], [-30, .3], [-8, .46], [14, .52], [40, .38], [64, .26], [90, .06], [112, -.4], [180, -.62]],
+          delado: [[-180, -.62], [-116, -.5], [-92, 0], [-68, .22], [-46, .2], [-20, .3], [6, .42], [26, .56], [44, .5], [66, .28], [92, .02], [118, -.5], [180, -.62]],
+          social: [[-180, -.6], [-134, -.46], [-116, -.04], [-96, .14], [-74, .24], [-54, .46], [-30, .6], [10, .68], [36, .7], [48, .56], [62, .36], [74, .24], [96, .14], [116, -.04], [134, -.46], [180, -.6]],
+          alto: [[-180, -.62], [-124, -.4], [-104, .06], [-84, .14], [-66, .3], [-48, .5], [-14, .6], [14, .6], [48, .5], [66, .3], [84, .14], [104, .06], [124, -.4], [180, -.62]],
+          rente: [[-180, -.6], [-136, -.5], [-118, -.1], [-98, .14], [-80, .16], [-66, .34], [-44, .52], [0, .6], [44, .52], [66, .34], [80, .16], [98, .14], [118, -.1], [136, -.5], [180, -.6]],
+          topo: [[-180, -.62], [-110, -.4], [-90, -.06], [-70, .16], [-52, .42], [-14, .54], [14, .54], [52, .42], [70, .16], [90, -.06], [110, -.4], [180, -.62]],
           partido: [[-180, -1], [-100, -1], [-74, -.7], [-56, .05], [-30, .34], [-6, .6], [14, .5], [40, .28], [58, .02], [74, -.7], [100, -1], [180, -1]],
+          fios: [[-180, -1], [-96, -1], [-76, -.5], [-64, .04], [-52, .24], [0, .32], [52, .24], [64, .04], [76, -.5], [96, -1], [180, -1]],
           reta: [[-180, -1], [-105, -1], [-76, -.1], [-66, .26], [0, .3], [66, .26], [76, -.1], [105, -1], [180, -1]]
-        }, b = n => a => curva(BORDA[n], a);
-        const cortina = (ate, abre, onda = 0) => fatias(hx, cz - .8 + nz, hy - rz * .1, hy + ate, t => [rx + g + .3 + onda * sin(t * 11) + t * .9, ry + g - .1 + onda * sin(t * 11) * .6, -.05 - t * .2], (a, t) => abs(a) > abre - t * 8 ? [mechas && -t < .1 - hash(round(a / 9), 2) * .75 ? ME : HR, fio(a, -t) - (t > .86 ? .25 : 0)] : null, 14, { z: 1.05 });
-        if (h === 'raspado') return cabeca(.35, 0, (a, v) => v > curva(BORDA.curto, a) ? ramp(mix(L.skin, cor, .7)) : null, 14, .6);
-        if (h === 'moicano') { cabeca(.3, 0, (a, v) => v > curva(BORDA.curto, a) ? ramp(mix(L.skin, cor, .32), 1) : null, 14, .6); if (!chapeu) for (let k = 0; k <= 16; k++) { const a = (-40 + k * 10) * rad; tufo(0, cos(a) * ry * -.95 + 0, -sin(a) * rz * 1.02 - .6, 2.1 + sin(max(0, a)) * .7); if (k > 5) tufo(0, cos(a) * ry * -1, -sin(a) * rz * 1.02 - 2.6, 1.6); } return; }
-        if (h === 'black' || h === 'cachos') { const B = h === 'black', R = rx * (B ? 1.16 : 1.08), n = B ? 60 : 54; cabeca(1, .45, (a, v) => v > curva(BORDA.topo, a) ? HR : null, 14, 1); for (let k = 0; k < n; k++) { const v = B ? -.42 + 1.42 * (k + .5) / n : -.72 + 1.66 * (k + .5) / n, a = k * 137.5, q = sqrt(max(0, 1 - v * v)); if (abs(norm(a)) < 82 && v < .6 || chapeu && v > .35) continue; tufo(sin(a * rad) * R * q, cos(a * rad) * R * q, -v * rz * (B ? 1.2 : 1.08) - (B ? 1.8 : .6), B ? 2.3 : 2); } return; }
-        if (['longo', 'ondulado', 'chanel', 'medio'].includes(h)) {
-          cap(g, .5, b(h === 'chanel' ? 'reta' : 'partido')); if (o.lie) return cortina(rz * .8, 72); cortina({ longo: rz + tronco * .55, ondulado: rz + tronco * .42, chanel: rz * .95, medio: rz * .8 }[h] - (chao ? 4 : 0), h === 'chanel' ? 72 : 76, h === 'ondulado' ? .5 : 0);
-          if (h !== 'chanel' && abs(giro) < 100) for (const s of [1, -1]) { const fim = { longo: rz + tronco * .5, ondulado: rz + tronco * .36, medio: rz * .9 }[h], p = (l, f, y, r) => { const q = em(s * l, f, y, r); q[2] += 2.2; return q; }, on = h === 'ondulado' ? .7 : 0; membro([p(rx * .93, ry * .3, -rz * .15, 1.3), p(rx * 1.02 + on, ry * .3, rz * .45, 1.7), p(rx * .95, ry * .35, (rz + fim) / 2, 1.9), p(rx * .9 + on, ry * .4, fim, 1.1)], t => mechas && t > .35 ? ME : HR, 15, { t: .05 }); }
-          return;
+        };
+        // smooth cap and straight curtain of hair, thin at the sides
+        const capa = (g, up, borda, z = 1) => cabeca(g, up, (a, v) => { const B = max(typeof borda === 'function' ? borda(a) : curva(borda, a), lamina(a)); return v > B ? [COMLUZ ? luzes(a, v) : HR, (hash(round((a + v * 14) / 7), 1) - .5) * .28 + (abs(v - .52 - .05 * sin(a * .1)) < .1 && hash(round(a / 7), 9) > .3 ? .34 : 0) - (v - B < .12 ? .3 : 0)] : null; }, 14, z);
+        const pano = (ate, abre) => fatias(hx, cz - .8 + nz, hy - rz * .1, hy + ate, t => [rx + 1.45 + t * .9, ry + 1.05, -.05 - t * .2], (a, t) => abs(a) > abre - t * 8 && !corta(a) ? [COMLUZ ? luzes(a, 0, 0, t) : HR, (hash(round((a - t * 14) / 7), 1) - .5) * .28 - (t > .86 ? .25 : 0)] : null, 14, { z: 1.05 });
+        // two locks framing the face, close to it
+        const moldura = (fim, { r = 1.7, onda = 0, ini = -.15, m = HR } = {}) => { if (!frente || o.lie) return; const p = (l, f, y, q) => { const e = em(l, f, y, q * k); e[2] += 2.2; return e; }; for (const s of RASPA ? [-1] : [1, -1]) membro([p(s * rx * .93, ry * .3, rz * ini, 1.2), p(s * (rx * 1.02 + onda), ry * .3, rz * .45, r), p(s * (rx * .97 - onda * .6), ry * .35, (rz + fim) / 2, r + .1), p(s * (rx * .92 + onda), ry * .4, fim, 1)], t => [typeof m === 'function' ? m(t) : m, .05], 15); };
+
+        const luzes = (a, v, f, t = v) => { const n = round(a / 9.5), q = hash(n, 11); return q < .24 && sin(t * 6 + n * 2.3) > -.6 ? MEIO : HR; };
+
+        // how far down each length goes
+        const OMBRO = rz + 1.4 * k, PEITO = rz + tronco * .5 - (chao ? 4 : 0);
+        const reta = f => { massa({ alto: (a, v) => .9 + max(0, v) * .6, fim: BORDA.fios, vai: 'baixo', dente: .12 }); if (!chapeu) for (let a = -40; a <= 40; a += 13) mecha([[a * .7, 66, .6], [a, 40, 1], [a, 17 + (abs(a) > 30 ? -6 : 0), .5]], 1.1, .5, a % 26 ? .16 : -.14); if (o.lie) return queda(rz * .8); queda(f, { dente: 1 }); moldura(f - tronco * .1); };
+        const cachosde = f => { massa({ alto: (a, v) => .9 + max(0, v) * .8, fim: BORDA.partido, vai: 'giro' }); if (o.lie) return queda(rz * .8, { onda: .5 }); fatias(hx, cz - .8 + nz, hy, hy + f - 2, () => [rx + .4, ry + .4, -.2], a => abs(a) > 78 && !corta(a) ? [HR, -.5] : null, 13, { z: .6 });
+          // curls spread in a spiral, each with its own light: the grain runs in diagonals, with no rows
+          bolinhas(84, (a, v) => 1.2 + max(0, v) * .3, 1.75, a => abs(a) < 66 ? .74 : corta(a) ? .5 : -1);
+          const y0 = rz * -.1, n = round(72 * (f - y0) / (rz * 1.1 + tronco * .36)); for (let j = 0; j < n; j++) { const a = 76 + 208 * ((j * .618) % 1), y = y0 + (f - y0) * (j + .5) / n, u = cos(a * rad); if (corta(a) || !frente && u > .3) continue; const e = em(sin(a * rad) * (rx + 1 + (j % 3) * .4), u * (ry + 1 + (j % 3) * .3) + (u > .2 ? .4 : 0), y, 1.7 * k), [sx, sz] = mundo(sin(a * rad), u); bola(e[0], e[1], e[2] + 1.2, e[3], COMLUZ && hash(j, 9) < .16 ? MEIO : HR, 15, { t: (sx * LX + sz * LZ - .3) * .35 + [-.95, .05, .5][j * 2 % 3] }); } };
+        const afro = (g, n) => { if (RASPA) { massa({ alto: (a, v) => g * .45 + max(0, v) * g, fim: TOPO(.3, .2), vai: 'giro', sulco: .1 }); if (!chapeu) bolinhas(round(n * .76), (a, v) => g * .45 + max(0, v) * g * 1.06, 1.6, TOPO(.34, .24)); return; } const c = a => abs(a) < 58 ? .5 : curva([[58, .3], [74, -.4], [180, -.62]], abs(a)); massa({ alto: (a, v) => g + max(0, v) * g * .24, fim: c, vai: 'giro', sulco: .1, dente: .1 }); bolinhas(n, (a, v) => g + .1 + max(0, v) * g * .26, 1.7, c); };
+        // brushed up and back from the forehead
+        const paraTras = (g, base) => { const alta = g < 1 ? 8 : 0; topo(a => curva([[0, g < 1 ? .88 : .74], [30, g < 1 ? .84 : .74], [46, g < 1 ? .68 : .74], [64, .46], [110, .46], [180, .16]], abs(a)), [4 * g, 2.5 * base, 1.1], 'tras', g < 1 ? { testa: 1 } : {}); if (chapeu) return; for (const [a, t] of [[-33, -.08], [-11, .3], [12, -.08], [34, .24]]) mecha([[a, 45 + alta + alta * .6, .3], [a * 1.05, 48 + alta * 1.6, 3.4 * g], [a, 58 + alta, 5.4 * g], [a * .9, 74, 4.8 * g], [a, 92, 2.6 * g]], 1.8, 1, t); };
+        // spikes that point away from the head, apart from each other; "g" is how long they are
+        const espetos = g => { topo(a => curva([[0, .8], [30, .76], [48, .62], [62, .4], [92, .3], [130, .06], [180, -.12]], abs(a)), [.5, .8, .6], 'baixo', { testa: 1 }); if (chapeu) return;
+          for (const [p, L0] of [[88, [0]], [60, [0, 52, 104, 156, -156, -104, -52]], [33, [78, 118, 160, -160, -118, -78]]]) for (const a of L0) { const u = onde([a, p, .3]), q = p < 50 ? .72 : a && abs(a) < 60 ? .9 : 1, e = g * q, w = [sin(a * rad) * cos(p * rad), cos(a * rad) * cos(p * rad) * .8, -sin(p * rad) - .45], n = hypot(...w); solto([[...u, 2 * k], [u[0] + w[0] / n * e * .5 * k, u[1] + w[1] / n * e * .5 * k, u[2] + w[2] / n * e * .5 * k, 1.35 * k], [u[0] + w[0] / n * e * k, u[1] + w[1] / n * e * k, u[2] + w[2] / n * e * k, .5]], HR, hash(a, p) * .3 - .1, 14, .6); } };
+        // the strip of the mohawk: from "ini" degrees behind (0 = crown, negative = nape) to the forehead, "g" times as high
+        const crista = (ini, g) => { cabeca(.3, 0, (a, v) => v > curva(BORDA.curto, a) ? ramp(mix(L.skin, cor, .32), 1) : null, 14, .6); if (!chapeu) for (let a = ini; a <= 122; a += 8) { const u = a * rad, w = min(1, (a - ini + 10) / 40) * (a < 40 ? .45 + .55 * max(0, (a + 40) / 80) : 1), C = cos(u), Z = sin(u); tufo(0, -C * ry * .95, -Z * rz * 1.02 - .6 * max(0, Z), 1.2 + w * 1.3); if (a > ini + 16) for (let q = g; q > .2; q -= .7) tufo(0, -C * (ry + (g > 1 ? 1.5 * q * w : 0)), -Z * (rz * 1.02 + 2.6 * w * q), 1 + .6 * w, HR, 14, q % 2 ? .06 : .2); } };
+        // messy and full on top with a choppy fringe, faded over the ear, and layers that hug the nape and flick out at the end
+        const mulletde = (f, cachos) => { const curto = L.hair === 'mulletc', onda = curto && !RASPA;
+          const F = a => abs(a) < 48 ? .74 : curva(RASPA ? [[48, .72], [60, .46], [106, .42], [120, .12], [132, -.4], [142, -.72], [180, -.78]] : [[48, .72], [60, cachos ? .66 : .58], [104, cachos ? .6 : .52], [118, .2], [128, -.35], [140, -.7], [180, -.78]], abs(a));
+          if (!RASPA) { const PE = [[0, 9], [48, .72], [57, .5], [63, .14], [68, -.3], [79, -.26], [84, .2], [102, .16], [110, -.25], [124, -.5], [130, 9], [180, 9]]; cabeca(.45, 0, (a, v) => { const b = abs(a), B = curva(PE, b); return v < B || v > F(b) + .2 ? null : v < -.1 ? [rala(.66), 0] : v < .12 ? [rala(.84), -.2] : [HR, -.35]; }, 14, .6); }
+          else maquina(.74, .84, [[-180, 9], [-68, 9], [-62, .3], [-50, .44], [-40, .7], [-36, 9], [36, 9], [40, .7], [50, .44], [62, .3], [68, 9], [180, 9]]);
+          massa({ alto: (a, v) => abs(a) > 48 && abs(a) < 116 ? .3 + max(0, v - .4) * 1.2 : .6 + max(0, v + .3) * .7, fim: F, vai: 'giro', dente: .16, sulco: .3 });
+          // fringe, crown and the layers of the back: [angle, latitude, distance from the head]
+          if (cachos || onda) bolinhas(onda ? 60 : 76, (a, v) => .5 + max(0, v) * 1 + (v < .86 && hash(round(a), round(v * 40)) > .55 ? 1.2 : 0), 1.75, a => abs(a) < 48 ? .42 + .2 * hash(round(a / 9), 4) : F(a) + (onda && abs(a) > 110 ? 9 : .08));
+          else if (!chapeu) {
+            for (const [a, p, t] of [[-47, 34, .15], [-30, 24, -.3], [-12, 36, .3], [6, 26, -.1], [24, 37, .3], [38, 27, -.35]]) mecha([[a * .5 - 14, 74, 1], [a * .8 - 8, 56, 1.7], [a - 2, p + 9, 1.1], [a + 5, p, .5]], 1.15, .4, t);
+            for (const [a, p, h, t] of [[-100, 62, 2.6, .35], [-60, 74, 2.9, -.3], [-10, 80, 3.2, .3], [50, 76, 2.7, -.35], [95, 63, 2.4, .1], [140, 70, 2.9, .35], [-150, 66, 2.8, -.3]]) mecha([[a - 26, p - 16, .6], [a - 10, p - 6, 1.6], [a + 4, p, h]], 1.3, .45, t);
+          }
+          if (!cachos) for (const [a, p, t] of [[128, 6, -.3], [146, -8, .3], [165, 4, -.35], [186, -8, .3], [206, 4, -.3], [222, -8, .3], [234, 6, -.1]]) mecha([[a, p + 44, .8], [a + 2, p + 22, 1.3], [a + 4, p + 6, 1.2], [a + 6, p - 8, abs(a - 181) > 40 ? .9 : 2.4]], 1.3, .4, t);
+          // the ear shows whole, with the shaved side around it
+          if (!o.lie) for (const s of [1, -1]) { const e = em(s * rx * 1.02, -.3, rz * .14, 1), q = e[2] - cz - nz; if (q > rx * .9) for (const [x, y, n] of [[0, -1, 2], [-1, -1, 2], [-1, 0, 1], [0, 0, 4], [1, 0, 3], [0, 1, 3], [-1, 1, 1], [0, 2, 2]]) px(floor(e[0]) + x * Math.sign(Sn || 1), floor(e[1]) + y, e[2] + 4.5, pele, n, 12); }
+          if (o.lie) return;
+          const w = RASPA ? .9 : 1, pe = abs(giro) < 60 ? -9 : abs(giro) < 100 ? -1 : 1.4, y0 = rz * .3, d = f - y0;
+          // long: thin straight strands, sparse and frayed at the end, each one with its own length
+          if (cachos) for (const [l, c, t] of [[-3.9, .62, -.2], [3.9, .66, .05], [-3, .86, .3], [3, .8, -.3], [-2, .74, -.15], [2.1, 1, .25], [-1.1, 1, .1], [1, .78, -.3], [0, .92, .3]]) { const x = l * w * k, b = y0 + d * c; solto([[x, -ry * .82, y0, 1.3 * k], [x * .92, -ry * .68, y0 + d * c * .4, 1.1 * k], [x * .96, -ry * .72, y0 + d * c * .7, .8 * k], [x * 1.02, -ry * .86, y0 + d * c * .88, .7], [x * 1.06, -ry * 1.04, b + .6 * k, .5]], HR, t, 15, pe); }
+          // short and medium: the end turns out and, on the short one, up
+          else for (const [l, c, t] of [[-3.7, .74, -.25], [3.7, .78, .1], [-2.5, .92, .3], [2.5, .88, -.3], [-1.2, 1, -.1], [1.3, .97, .3], [0, .84, -.3]]) { const x = l * w * k, b = y0 + d * (curto ? .8 + c * .2 : c); solto([[x, -ry * .8, y0, 1.4 * k], [x * .9, -ry * .66, y0 + d * c * .5, 1.35 * k], [x * .96, -ry * (curto ? .76 : .84), b - .8 * k, .95 * k], ...(curto ? [[x * 1.1, -ry * 1.12, b - .9 * k, .6 * k], [x * 1.16, -ry * 1.36, b - 1.8 * k, .5], [x * 1.2, -ry * 1.52, b - 2.9 * k, .4]] : [[x * 1.1, -ry * 1.04, b - .1 * k, .7 * k], [x * 1.2, -ry * 1.28, b - .1 * k, .45]])], HR, t, 14, pe); }
+        };
+        // ropes and braids start at the crown and run over the head, with dark hair underneath so that each one stands out
+        const fundo = f => { cabeca(.3, .1, (a, v) => v > max(abs(a) < 62 ? curva(BORDA.topo, a) + .08 : max(-.8, 1.6 * k / rz - f / rz), lamina(a)) ? [HR, -1.5] : null, 13, .2); if (!o.lie && f > rz * .7) fatias(hx, cz - .8 + nz, hy, hy + f - 2.6 * k, () => [rx + .2, ry + .2, -.2], a => abs(a) > 76 && !corta(a) ? [HR, -1.5] : null, 13, { z: .3 }); };
+        const fios = (g, passo, r, faz) => { const N = round(212 / passo), testa = [-56, -28, 0, 28, 56]; if (!chapeu) testa.forEach((a, n) => faz([onde([a * 1.5, 80, .5]), onde([a * 1.1, 62, 1]), onde([a, 42, .8])], n, 0)); else testa.length = 0;
+          for (let i = 0; i <= N; i++) { const a = 74 + 212 * i / N; if (corta(norm(a))) continue; const s = sin(a * rad), c = cos(a * rad), f = o.lie ? rz * .8 : g + (hash(i, 2) - .5) * 4 * k, P = chapeu ? [] : [onde([a, 76, .4]), onde([a, 44, .9])]; if (!frente && c > .3) continue; P.push([s * (rx + .7), c * (ry + .5), -rz * .15], [s * (rx + 1.1), c * (ry + .8), min(rz * .55, f - 1)]); if (f > rz * .8) P.push([s * (rx + 1.1), c * (ry + .9) + (c > 0 ? .6 : 0), f]); faz(P, i + 5, 1); } };
+        const andaPor = (P, passo, faz) => { let j = 0; for (let s = 0; s + 1 < P.length; s++) { const [p, q] = [P[s], P[s + 1]], d = hypot(q[0] - p[0], q[1] - p[1], q[2] - p[2]), N = max(1, round(d / passo)); for (let i = 0; i < N; i++) { const t = i / N; faz([p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t, p[2] + (q[2] - p[2]) * t], j++, s + 1 === P.length - 1 && i === N - 1); } } };
+        // ropes: a lit edge, a dark edge and a knot here and there, so that each one is seen on any color
+        const cordas = g => { fundo(g); fios(g, 38, 1.2, (P, n) => { let ant = null; const m = COMLUZ && n % 4 === 1 ? MEIO : HR, w = kid ? 2 : 3; andaPor(P, .4, (p, j, fim) => { const c = em(...p, 1.2 * k), y = round(c[1]), x = round(c[0] + sin(y * .22 + n * 2.1) * .55) - 1; if (y === ant && !fim) return; ant = y; const no = (y + n * 3) % 6 === 0; if (no) px(x - (n % 2 ? 1 : -w), y, c[2] + 2.4, m, n % 2 ? 3 : 1, 14); for (let i = 0; i < w; i++) px(x + i, y, c[2] + 2.8, m, i === 0 ? 4 : i === w - 1 ? 1 : no ? 2 : 3, 14); if (fim) px(x + 1, y + 1, c[2] + 2.8, m, 2, 14); }); }); };
+        // a braid seen from afar: rows of a V, three by three, narrow where the strands cross; a ring at the tip
+        const V4 = [[4, 2, 1, 3], [3, 4, 4, 2], [0, 3, 3, 0]];
+        const trama = (P, r, anel, n = 0, z = 1.8) => { let ant = '', u = null, deita = false; andaPor(P, .4, p => { const c = em(...p, r * k), x = round(c[0]), y = round(c[1]), q0 = u && hypot(c[0] - u[0], c[1] - u[1]) > 1.6; if (q0) { deita = abs(c[0] - u[0]) > abs(c[1] - u[1]) * 1.4; u = c; } else if (!u) u = c; const q = deita ? 'x' + x : 'y' + y; if (q === ant) return; ant = q; const j = 60 + n + (deita ? x : y), l = V4[j % 3], a = kid ? 1 : 2; for (let i = 0; i < 4; i++) { if (!l[i] || kid && i === 3) continue; const m = COMLUZ && j % 7 === 2 ? MEIO : HR; deita ? px(x, y + i - a, c[2] + z + 1, m, l[i], 14) : px(x + i - a, y, c[2] + z + 1, m, l[i], 14); } }); if (anel) { const c = em(...P[P.length - 1], r * k); for (let i = -1; i < (kid ? 1 : 1); i++) for (const b of [0, 1]) px(round(c[0]) + i, round(c[1]) + b, c[2] + z + 2, LIGA, b ? 2 : 4, 16); } };
+        const caixa = f => { fundo(f); massa({ alto: (a, v) => .6 + max(0, v) * .5, fim: a => abs(a) < 62 ? .56 : .36, vai: 'baixo', sulco: .7 }); fios(f, 36, 1.5, (P, n, solta) => { if (solta) trama(P.slice(chapeu ? 0 : 1), 1.4, true, n); }); };
+        // two thick braids stuck to the head from the forehead to the nape, then loose
+        const boxe = f => { massa({ alto: (a, v) => .3 + max(0, v) * .3, fim: FIM.preso, vai: 'tras', sulco: .4 }); if (!chapeu) for (let p = 48; p < 134; p += 5) { const q = em(...onde(p <= 90 ? [0, p, .7] : [180, 180 - p, .7])); px(floor(q[0]), floor(q[1]), q[2] + 1.4, rala(.4), 2, 14); }
+          for (const s of [1, -1]) { const P = [[22, 40], [40, 50], [74, 56], [112, 52], [140, 36], [155, 10], [158, -14]].map(([a, p]) => onde([s * a, p, 1])); if (chapeu) P.splice(0, 5); if (!o.lie) P.push([s * 2.6 * k, -ry * .9, rz * .95], [s * 3 * k, -ry - .6 * k, f]); trama(P, 1.55, !o.lie, s > 0 ? 1 : 0); } };
+        const rabode = f => { massa({ alto: (a, v) => .9 + max(0, v) * .4, fim: FIM.preso, vai: 'tras' }); if (o.lie) return; for (const [l, y, t] of [[-1.2, .4, -.12], [1.4, 0, .1], [.2, -.8, .2]]) solto([[l * .5 * k, -ry - 1.2, -rz * .42, 1.7 * k], [(l + 1.4) * k, -ry - 3.4 + y, -rz * .1, 2.1 * k], [(l * 1.3 + 2) * k, -ry - 3 + y, max(rz * .2, f - rz * .55), 2 * k], [(l * 1.4 + 2.2) * k, -ry - 2.2 + y, f + l, .7]], HR, t); if (abs(giro) > 60) { const q = em(0, -ry - 1.2, -rz * .4, 1.7 * k); bola(q[0], q[1], q[2] + 3, q[3], LIGA, 16); } fiapos(); };
+        const delado = f => { massa({ alto: (a, v) => 1.1 + max(0, v) * .6, fim: a => abs(a) < 64 ? curva([[-64, .1], [-30, .34], [22, .62], [64, .2]], a) : curva([[64, .06], [90, .02], [120, -.5], [180, -.7]], abs(a)), vai: 'lado' }); if (!chapeu) for (const [p, t] of [[62, .12], [50, -.06]]) mecha([[26, p + 6, 1], [-6, p + 2, 2.2], [-40, p - 18, 1.8], [-66, p - 40, .8]], 1.5, .8, t); if (o.lie) return; const P = [[-rx * .7, -ry * .5, rz * .6], [-rx * 1.05, ry * .2, rz * .95]]; if (f > rz * 1.4) P.push([-rx * .95, ry * .55, (rz * .95 + f) / 2]); P.push([-rx * .92, ry * .7, f]); tranca(P, 1.8, true, 2.4); };
+        const maria = f => { massa({ alto: (a, v) => 1.2 + max(0, v) * .5, fim: a => abs(a) < 60 ? .32 + (abs(a) > 40 ? -.1 : 0) : curva([[60, .08], [96, .1], [122, -.4], [180, -.64]], abs(a)), vai: 'baixo', dente: .1 }); if (!chapeu) for (let a = -40; a <= 40; a += 16) mecha([[a * .6, 74, 1.2], [a, 46, 1.9], [a, 25, .8]], 1.4, .7, a % 32 ? .1 : -.08); if (o.lie) return; for (const s of [1, -1]) { for (const [d, t] of [[-.9, -.12], [.9, .14]]) solto([[s * (rx + 1.2), -1 + d, -rz * .2, 1.4 * k], [s * (rx + 3.2), -1 + d, min(rz * .3, f * .4), 2 * k], [s * (rx + 3), -1 + d, f - rz * .5, 1.8 * k], [s * (rx + 1.8), -1 + d, f, .7]], HR, t); const q = em(s * (rx + 1.2), -1, -rz * .24, 1.5 * k); bola(q[0], q[1], q[2] + 3, q[3], LIGA, 16); } };
+
+        const E = {
+          /* ----- short ----- */
+          raspado() { const F = curvaDe(FIM.curto); cabeca(.45, 0, (a, v) => v > F(a) ? [rala(v - F(a) < .14 ? .5 : .74), hash(round(a / 8), round(v * 7)) > .7 ? .2 : 0] : null, 14, .6); },
+          curto() { topo(TOPO(.3, -.2, .62), [1.1, 1.2, .8], 'frente', { dente: .08, alto: (a, v) => cresce(TOPO(.3, -.2, .62), [1.1, 1.2, .8], .5)(a, v) * (abs(a) > 60 && abs(a) < 120 ? .72 : 1) }); if (!chapeu) for (const [a, t] of [[-36, .24], [-12, -.16], [12, .24], [36, -.1]]) mecha([[a * .6, 78, 1.2], [a * .85, 58, 1.4], [a, 43, .6]], 1.4, .7, t); },
+          textura() { topo(TOPO(.42, .1, .6), [1.3, 1.4, 1], 'giro', { dente: .06 }); if (chapeu) return; for (const [a, p, g, t] of [[-40, 54, 14, .24], [-12, 52, 16, -.18], [16, 54, 14, .3], [42, 52, 10, -.1], [-60, 68, 30, -.16], [-10, 74, 40, .28], [50, 68, 30, .12], [120, 60, 26, -.12], [180, 56, 26, .24], [-120, 58, 26, 0], [90, 84, 60, .2]]) mecha([[a - g, p + 6, 1.2], [a, p, 2.6], [a + g, p - 9, 2.2]], 1.6, .5, t); },
+          espetadoc() { espetos(2.6); },
+          espetado() { espetos(4.4); },
+          espetadol() { espetos(6.4); },
+          // short quiff: shaved sides and nape, short hair over the whole top, lifted at the forehead
+          topete() { const F = curvaDe(FIM.curto); cabeca(.45, 0, (a, v) => v > F(a) ? [rala(v - F(a) < .14 ? .5 : .78), 0] : null, 14, .6); topo(a => curva([[0, .86], [30, .82], [46, .7], [64, .56], [110, .52], [180, .34]], abs(a)), [1.5, 1.3, .8], 'tras', { testa: 1 }); if (chapeu) return; for (const [a, t] of [[-32, -.08], [-11, .26], [12, -.08], [33, .2]]) mecha([[a, 56, .3], [a * 1.02, 62, 1.7], [a, 70, 2.6], [a * .9, 84, 1.6]], 1.6, .9, t); },
+          delado() { const F = a => a > -50 && a < 50 ? curva([[-50, .42], [-20, .54], [20, .7], [50, .62]], a) : a > 0 ? TOPO(.36, -.1)(a) : TOPO(.28, -.1)(a); topo(F, [1.2, 1.4, .9], 'lado', { dente: .05 }); if (chapeu) return; for (const [p, t] of [[70, .26], [58, -.12], [48, .22]]) mecha([[36, p + 2, .7], [8, p + 3, 2.2], [-24, p - 3, 2.2], [-54, p - 14, .8]], 1.5, .6, t); },
+          // long fringe swept to one side, over textured layers
+          franja() { const F = a => abs(a) < 60 ? curva([[-60, .1], [-40, .2], [-14, .5], [8, .76], [30, .72], [60, .46]], a) : TOPO(.4, -.14)(a); topo(F, [1, .7, .7], 'lado', { dente: .06 }); if (chapeu) return; for (const [p, t] of [[72, .3], [60, -.2], [50, .26]]) mecha([[24, p + 3, .6], [4, p + 3, 1.6], [-18, p - 9, 1.9], [-40, p - 27, 1.5], [-54, p - 40, .4]], 1.4, .45, t); mecha([[28, 66, .6], [46, 50, 1.4], [58, 32, .4]], 1.2, .45, .1); },
+
+
+
+          social() { massa({ alto: (a, v) => .35 + max(0, v) * .55 + (a > -70 && a < 34 ? max(0, v - .5) * 1.4 : 0), fim: BORDA.social, vai: 'lado', sulco: .16 }); if (chapeu) return; for (let p = 40; p < 80; p += 4) { const q = em(...onde([42 + max(0, p - 56) * 1.2, p, 1])); px(floor(q[0]), floor(q[1]), q[2] + 3, HR, 1, 14); } },
+          topetem() { paraTras(.55, .8); },
+          pompadour() { paraTras(1, 1); },
+          moicano() { crista(24, 1); },
+          moicanom() { crista(4, 1.25); },
+          moicanol() { crista(-38, 2.4); },
+          pixie() { const F = a => abs(a) < 64 ? curva([[-64, .02], [-36, .3], [8, .62], [40, .54], [64, .16]], a) : curva([[64, .06], [82, .16], [100, .1], [122, -.36], [180, -.6]], abs(a)); topo(F, [1.5, 1.5, 1.1], 'lado', { dente: .08 }); if (chapeu) return; for (const [p, t] of [[70, .14], [57, -.08], [47, .14]]) mecha([[34, p + 4, .8], [6, p + 3, 2.4], [-24, p - 9, 2.3], [-52, p - 30, .7]], 1.6, .5, t); for (const s of [1, -1]) mecha([[s * 64, 24, .8], [s * 68, 4, 1.1], [s * 60, -16, .4]], 1.2, .5, .04); },
+          /* ----- medium ----- */
+          cortina() { const F = a => curva([[0, .74], [20, .56], [44, .24], [68, .02], [84, .12], [102, .06], [120, -.34], [180, -.62]], abs(a)); topo(F, [1.4, 1.5, 1.2], 'lado', { dente: .06 }); if (chapeu) return; for (const s of [1, -1]) for (const [d, t] of [[0, .16], [13, -.08]]) mecha([[s * 4, 76 + d * .3, .9], [s * (20 + d), 60 + d * .4, 2.5], [s * (42 + d), 32 + d * .5, 2.6], [s * (56 + d * .8), 6 + d * .4, .7]], 1.6, .55, t); },
+          mulletc() { mulletde(rz * 1.06); },
+          mullet() { mulletde(OMBRO + 1 * k); },
+          mulletl() { mulletde(OMBRO + 5 * k, true); },
+          chanel() { massa({ alto: (a, v) => .8 + max(0, v) * .7, fim: BORDA.partido, vai: 'baixo', sulco: COMLUZ ? .14 : .22 }); if (o.lie) return COMLUZ ? queda(rz * .8) : pano(rz * .8, 72); if (COMLUZ) queda(rz * .9, { abre: 74, sino: 1, dente: .8 }); else pano(rz * .95, 74); moldura(rz * .86, { r: 1.8 }); if (COMLUZ && !chapeu) mecha([[14, 70, .5], [-14, 54, 1], [-42, 24, 1], [-62, -8, .5]], .6, .5, 0, MEIO); },
+
+          chanelfranja() { massa({ alto: (a, v) => .8 + max(0, v) * .7, fim: BORDA.fios, vai: 'baixo', dente: .1 }); if (o.lie) return pano(rz * .8, 72); pano(rz * .95, 74); moldura(rz * .86, { r: 1.7 }); },
+
+          /* ----- long ----- */
+          longo() { massa({ alto: (a, v) => .9 + max(0, v) * .6, fim: BORDA.partido, vai: 'baixo' }); if (o.lie) return queda(rz * .8); queda(rz + tronco * .56 - (chao ? 4 : 0), { dente: 3.6 }); moldura(rz + tronco * .5); },
+          franjam() { reta(OMBRO + 1 * k); },
+          franjareta() { reta(rz + tronco * .62 - (chao ? 4 : 0)); },
+          ondulado() { massa({ alto: (a, v) => .9 + max(0, v) * .7, fim: BORDA.partido, vai: 'baixo' }); if (o.lie) return queda(rz * .8, { onda: .3 }); queda(rz + tronco * .46 - (chao ? 4 : 0), { onda: .8, sino: 1, dente: 3 }); moldura(rz + tronco * .4, { r: 1.8, onda: .8 }); },
+// blond to the shoulder, in waves, with natural strands in between
+          ondam() { massa({ alto: (a, v) => .8 + max(0, v) * .6 + (a > -80 && a < 10 ? max(0, v) * .5 : 0), fim: [[-180, -1], [-100, -1], [-76, -.8], [-60, -.1], [-40, .14], [-14, .42], [14, .66], [30, .78], [42, .6], [56, .3], [70, -.1], [84, -.7], [100, -1], [180, -1]], vai: 'baixo', sulco: COMLUZ ? .14 : .22 }); const f = o.lie ? rz * .8 : rz + 1.4 * k; queda(f, { onda: 1, sino: .4, dente: 3 });
+            if (frente && !o.lie) for (const [s, y1, r] of [[-1, f + 2.4 * k, 2], [1, f - 1.5 * k, 1.3]]) { const p = (l, u, y, q) => { const e = em(s * l, u, y, q * k); e[2] += 2.2; return e; }; membro([p(rx * .9, ry * .34, -rz * .2, 1.2), p(rx * 1.02 + .9, ry * .34, rz * .35, r), p(rx * .92 - .5, ry * .4, rz * .8, r), p(rx * .96 + .8, ry * .42, rz * 1.12, r * .9), p(rx * .84, ry * .46, y1, .8)], t => [abs(t - .5) < .12 && s < 0 && COMLUZ ? MEIO : HR, sin(t * 11) * .22], 15); }
+            if (!chapeu) for (const [q, t, m] of [[0, .16, HR], [10, -.08, HR], [17, COMLUZ ? 0 : -.2, COMLUZ ? MEIO : HR]]) mecha([[32, 72 - q * .5, .5], [6, 66 - q, 1.3], [-24, 48 - q, 1.5], [-48, 24 - q, 1.3], [-64, -2 - q, .7]], m === MEIO ? .6 : 1.3, .6, t, m); },
+          cachem() { cachosde(OMBRO); },
+          cacheado() { cachosde(rz + tronco * .36 - (chao ? 4 : 0) + tronco * .14); },
+          /* ----- afro ----- */
+          cachos() { capa(1, .45, a => abs(a) < 70 ? curva(BORDA.topo, a) + .04 : -.5); for (let j = 0; j < 54; j++) { const v = -.72 + 1.66 * (j + .5) / 54, a = norm(j * 137.5), q = sqrt(max(0, 1 - v * v)); if (abs(a) < 70 && v < .55 || chapeu && v > .35 || v < lamina(a)) continue; tufo(sin(a * rad) * rx * 1.08 * q, cos(a * rad) * ry * 1.08 * q, -v * rz * 1.08 - .6, 2 * k, HR, 14, ruido(j, 4) * .5); }
+            if (!chapeu) for (const [a, p, r, t] of [[-50, 34, 1.5, .1], [-30, 42, 1.7, -.16], [-10, 40, 1.5, .24], [10, 45, 1.7, -.08], [30, 39, 1.5, .2], [50, 34, 1.5, -.1]]) mecha([[a, p + 5, .7], [a + 4, p, .9]], r, r * .8, t); },
+          blackc() { afro(1.6, 96); },
+          black() { afro(3.4, 110); },
+          blackg() { afro(5.2, 150); },
+
+          nago() { const F = curvaDe(FIM.preso); cabeca(.8, 0, (a, v) => { if (v < F(a)) return null; const w = sqrt(1 - v * v), u = Math.atan2(sin(a * rad) * w, max(v, -.1)) / rad / 19, fr = u - floor(u); return fr < .3 ? rala(.5) : [HR, fr < .55 ? .2 : fr > .85 ? -.3 : hash(round(cos(a * rad) * w * 7), floor(u)) > .5 ? .3 : -.2]; }, 14, .8); if (!o.lie) for (const l of [-3.6, -1.2, 1.2, 3.6]) tranca([[l * k, -ry * .9, rz * .45], [l * 1.15 * k, -ry - 1, rz * 1.05], [l * 1.2 * k, -ry - 1.2, rz + tronco * .3]], 1.15, false, 1.6, l > 0 === abs(l) > 2 ? 1 : 0); },
+          boxeadora() { boxe(OMBRO + 2 * k); },
+          trancasm() { caixa(OMBRO + 1 * k); },
+          trancas() { caixa(rz + tronco * .52 - (chao ? 4 : 0)); },
+          dreadsc() { cordas(rz * .6); },
+          dreads() { cordas(rz * 1.05 + tronco * .16); },
+          dreadsl() { cordas(rz + tronco * .5 - (chao ? 4 : 0)); },
+          /* ----- tied ----- */
+          coque() { massa({ alto: (a, v) => .35 + max(0, v) * .4, fim: BORDA.alto, vai: 'baixo' }); if (o.lie || chapeu) return; coque([0, -ry * .3, -rz - 2.4 * k], 3 * k); fiapos(); },
+          preso() { massa({ alto: (a, v) => .35 + max(0, v) * .4, fim: BORDA.alto, vai: 'tras' }); if (o.lie) return; const q = em(0, -ry - .8 * k, 0, 3.5 * k); if (abs(giro) > 40) bola(q[0], q[1], q[2] - .6, q[3], HR, 14, { t: -.9 }); coque([0, -ry - 2.2 * k, 0], 2.9 * k); if (abs(giro) > 60) for (let i = -2; i <= 2; i++) { const c = em(i * .8 * k, -ry - 1.6 * k, -2.7 * k); px(floor(c[0]), floor(c[1]), c[2] + 5, LIGA, i < 0 ? 4 : 3, 16); } fiapos(); },
+          samurai() { topo(TOPO(.56, .4, .72), [.7, .7, .7], 'tras'); if (o.lie || chapeu) return; coque([0, -ry * .62, -rz * .98 - 1.2 * k], 2.3 * k); },
+          raboc() { rabode(rz * .7); },
+          rabo() { rabode(rz + tronco * .3); },
+          rabol() { rabode(rz + tronco * .85); },
+          trancac() { delado(rz * 1.3); },
+          tranca() { delado(rz + tronco * .5); },
+          trancal() { delado(rz + tronco * .9); },
+          chiquinhasc() { maria(rz * .8); },
+          chiquinhas() { maria(rz * 1.45); },
+          chiquinhasl() { maria(rz + tronco * .8); },
+        };
+        // a bun: a ball of hair wound around itself
+        function coque(p, r) { const [x, y, z] = em(...p, r); for (let j = floor(y - r); j <= y + r; j++) for (let i = floor(x - r); i <= x + r; i++) { const u = (i + .5 - x) / r, v = (j + .5 - y) / r, q = u * u + v * v; if (q > 1) continue; const w = sqrt(1 - q), n = (Math.atan2(v, u) / PI + sqrt(q) * 1.3) * 2.2; px(i, j, z + w * r + 1, HR, nivel(u * LX - v * LY + w * LZ + (n - floor(n) < .3 ? -.4 : .08)), 15); } const q = em(p[0] * .7, p[1] * .84, p[2] + (p[2] < -rz ? r * .9 : 0), r * .62); if (p[2] < -rz) for (let i = -r * .6; i <= r * .6; i++) px(floor(q[0] + i), floor(q[1]), q[2] + r * .7, LIGA, i < 0 ? 4 : 2, 16); }
+        // loose strands in front of the ears, for whoever ties the hair
+        function fiapos() { if (L.genero === 'ele' || !frente) return; for (const s of [1, -1]) mecha([[s * 58, 30, .8], [s * 66, 6, 1.4], [s * 58, -22, .8]], 1, .5, .05); }
+        // a braid: beads of alternating light along the line; the thick one shows the V of the weave
+        function tranca(P, r, liga = false, z = 1.6, n = 0) {
+           for (let s = 0; s + 1 < P.length; s++) { const [p, q] = [P[s], P[s + 1]], passos = max(1, round(hypot(q[0] - p[0], q[1] - p[1], q[2] - p[2]) / (r * 1.05 * k))); for (let j = 0; j < passos; j++, n++) { const t = j / passos, c = em(p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t, p[2] + (q[2] - p[2]) * t, max(.75, r * k * (s + t > P.length - 1.6 ? .82 : 1))); c[2] += z; if (r > 1.6) { bola(c[0] - r * .3 * k, c[1], c[2], c[3] * .82, HR, 15, { t: n % 2 ? .3 : -.2 }); bola(c[0] + r * .4 * k, c[1] + r * .4, c[2] + (n % 2 ? .3 : -.3), c[3] * .8, HR, 15, { t: n % 2 ? -.35 : .1 }); } else bola(...c, HR, 15, { t: n % 2 ? .34 : -.36 }); } }
+          const e = P[P.length - 1]; solto([[e[0], e[1], e[2], r * .7 * k], [e[0], e[1], e[2] + 2 * k, .6]], HR, -.1, 15, z); if (liga) { const q = em(...e, r * .75 * k); bola(q[0], q[1], q[2] + z + 1, q[3], LIGA, 16); }
         }
-        if (['coque', 'rabo', 'preso', 'chiquinhas'].includes(h)) {
-          const liga = ramp(['#2b2230', '#3a2a24', '#5a3524'].includes(cor) ? '#e58bab' : '#7c58ab'); cap(g * .7, .3, b(h === 'chiquinhas' ? 'reta' : 'topo')); if (o.lie) return;
-          if (h === 'coque' && !chapeu) { tufo(0, -ry * .3, -rz - 2.4, rx * .48); }
-          if (h === 'preso') tufo(0, -ry - 1.4, -.5, rx * .42);
-          if (h === 'rabo') { membro([em(0, -ry - 1.6, -rz * .3, 2.4), em(3.4, -ry - 3, rz * .5, 2.9), em(3.4, -ry - 3, rz + 5, 1.2)], () => HR, 15); if (abs(giro) > 60) tufo(0, -ry - 1.3, -rz * .34, 1.5, liga, 16); }
-          if (h === 'chiquinhas') for (const s of [1, -1]) { membro([em(s * (rx + 1.6), -1, -1, 1.6), em(s * (rx + 2.8), -1, rz * .5, 2.6), em(s * (rx + 2.8), -1, rz * 1.15, 1.1)], () => HR, 15); const q = em(s * (rx + 1.6), -1, -1.6, 1.4); bola(q[0], q[1], q[2] + 1, 1.4, liga, 16); }
-          return;
-        }
-        cap(g, h === 'topete' ? 1 : .5, b(h === 'franja' ? 'franja' : h === 'delado' ? 'delado' : 'curto')); if (chapeu) return;
-        if (h === 'franja') for (const [l, f, y, r] of [[-.35, .86, -.62, .3], [-.68, .66, -.42, .27], [.1, .86, -.76, .3]]) tufo(l * rx, f * ry, y * rz, r * rx);
-        if (h === 'delado') for (const [l, f, y, r] of [[-.5, .7, -.66, .34], [-.1, .8, -.82, .34], [.3, .5, -1, .3]]) tufo(l * rx, f * ry, y * rz, r * rx);
-        if (h === 'topete') for (const [l, f, y, r] of [[-.4, .5, -1.08, .38], [0, .66, -1.24, .46], [.4, .5, -1.16, .4], [.05, .9, -.86, .3], [0, 0, -1.08, .4]]) tufo(l * rx, f * ry, y * rz, r * rx);
-        if (h === 'textura') for (let k = 0; k < 16; k++) { const a = k * 137.5 * rad, q = .25 + .62 * sqrt(k / 16); tufo(sin(a) * rx * q, cos(a) * ry * q, -rz * sqrt(max(.1, 1 - q * q)) - 1.1, 2); }
-        if (h === 'espetado') for (const [l, f] of [[-.62, .3], [-.2, .5], [.24, .5], [.64, .3], [-.42, -.2], [.05, 0], [.48, -.2], [-.5, -.7], [0, -.7], [.5, -.7]]) { const y = -rz * sqrt(max(.1, 1 - l * l - f * f * .8)); membro([em(l * rx, f * ry, y, 1.7), em(l * rx * 1.34, f * ry * 1.15, y - 3.6, 1)], () => HR, 14, { t: .05 }); }
+        // shaved is not bald: short hair everywhere the machine passed, down to the hairline, around the ear and with a sideburn
+        if (RASPA && h === 'mullet') cabeca(.45, 0, (a, v) => { const b = abs(a), T = lamina(a), d = hypot((b - 92) / 62, v + .1); if (b < 40 || T < -1 || v > T + .25 || d < .2 || b < 88 && v < curva([[40, .5], [54, .34], [64, .1], [88, .02]], b)) return null; return [rala(d < .34 ? .34 : d < .46 ? .52 : d < .58 ? .68 : .84), 0]; }, 14, .6);
+        else if (RASPA) { const PELO = [[0, 9], [52, .5], [60, .12], [67, -.16], [77, -.12], [84, .16], [98, .14], [108, -.3], [122, -.5], [180, -.6]]; cabeca(.45, 0, (a, v) => { const b = abs(a), B = curva(PELO, b), T = lamina(a); if (v < B || T < -1 || v > T + .25) return null; return [rala(v - B < .1 ? .5 : T - v < .16 ? .84 : .7), 0]; }, 14, .6); }
+        (E[L.hair] || E.curto)();
       }
       function chapeu() {
         const k = hat, m = ramp(L.headColor), orelha = mix(L.headColor, '#ffb3c4', .75), casco = (g, up, corte, fm, i = 17) => cabeca(g, up, (a, v) => v > corte ? fm(a, v) : null, i, 2);
@@ -336,10 +524,11 @@
       }
       // The face: every feature has an angle on the head and lands on a whole pixel
       function rosto() {
-        const onde = a => { const t = a * rad; return [hx + rx * sin(t) * C + ry * cos(t) * Sn, cos(t + th)]; }, reto = giro === 0, perfil = abs(giro) > 70, s0 = Math.sign(giro) || 1, iris = L.eyeColor, claro = '#fffaf2', asi = L.eyes === 'asiatico', sob = mix(nua ? '#b9bcc9' : cor, L.skin, luz(cor) > .5 ? .1 : .18), boca = fem ? mix(L.skin, '#b0283f', .68) : mix(L.skin, '#8a2437', .58), somb = pele[2], pend = S === 'baixo' || S === 'cel' || S === 'cel2' ? 1 : S === 'vira' ? -1 : 0;
+        const onde = a => { const t = a * rad; return [hx + rx * sin(t) * C + ry * cos(t) * Sn, cos(t + th)]; }, reto = giro === 0, perfil = abs(giro) > 70, s0 = Math.sign(giro) || 1, iris = L.eyeColor, claro = '#fffaf2', asi = L.eyes === 'asiatico', corS = L.browColor === 'igual' ? nua ? '#b9bcc9' : cor : L.browColor, sob = mix(corS, L.skin, luz(corS) > .5 ? .1 : .18), boca = fem ? mix(L.skin, '#b0283f', .68) : mix(L.skin, '#8a2437', .58), somb = pele[2], pend = S === 'baixo' || S === 'cel' || S === 'cel2' ? 1 : S === 'vira' ? -1 : 0;
         const set = (x, y, c) => { x += round(entorta(y)); const q = y * W + x; if (x >= 0 && y >= 0 && x < W && y < H && mat[q] && zb[q] < 28) fixa[q] = c; };
         const ye = round(hy - .1) + (kid ? 1 : 0) + pend, yb = round(hy + rz * .6) + pend, yn = round(hy + rz * .28) + pend, olhos = [-1, 1].map(s => { const [x, c] = onde(s * (reto || perfil ? 25 : 22)); return { s, x, c }; }).filter(e => e.c > .12);
         const pel = (x, y) => mat[y * W + x + round(entorta(y))] === pele && id[y * W + x + round(entorta(y))] === 11;
+        for (const [c, l, n] of L.pintas) { const u = max(-1, min(1, (c + .5) / 6.4)), t = Math.asin(u), z = cos(t + th); if (z < .15) continue; const x = floor(hx + rx * u * C + ry * cos(t) * Sn), y = round(hy + l * rz / 6.6) + pend, tom = mix(L.skin, '#3a1f1a', n === 2 ? .86 : .5); if (!pel(x, y)) continue; set(x, y, tom); if (n === 2 && z > .5) { const x2 = x + (c < 0 ? 1 : -1); if (pel(x2, y)) set(x2, y, mix(L.skin, '#3a1f1a', .32)); } }
         for (const e of olhos) {
           const fora = perfil ? -s0 : e.s, w = e.c < .72 && !perfil ? 1 : 2, x = perfil ? floor(e.x - (s0 > 0 ? 1.6 : -.6)) : floor(e.x);
           if (fechado) { const c = mix(TINTA, L.skin, .15); set(x, ye + 1, c); if (w > 1) set(x + fora, ye + 1, c); if ((ela || kid) && w > 1) set(x + fora, ye + 2, mix(TINTA, L.skin, .45)); }

@@ -17,6 +17,7 @@ const Luzes = (() => {
     burger: (w, h) => ({ vidro: [12, 58, 158, 204].map(x => [x, h - 42, 36, 30]), cores: ['#fff3dc', '#f0b93a'] }),
     catedral: (w, h) => ({ vidro: [[0, 30, w, h - 48]], vitral: true, cores: ['#f0c45a'] }),
     meloy: (w, h) => ({ vidro: [[10, h - 46, 66, 34], [w - 76, h - 46, 66, 34]], cores: ['#fffaf0'] }),
+    torre: () => ({ cores: ['#ffe9c0', '#ffe08a'], pinta: ['#ffd98a', '#ffd77a', '#fff6d0', '#ffe9b8', '#ffe9c0', '#ffe08a'] }),
     faculdade: (w, h) => ({ vidro: [[12, h - 56, 36, 36], [w - 48, h - 56, 36, 36]], cores: ['#ffe08a'] })
   };
   const LADO = ['#ffd98a', '#e3ab58', '#ffd77a', '#fff6d0', '#ff9fc4', '#8fe0e0'].map(N);

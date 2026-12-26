@@ -1,9 +1,12 @@
 {
   "atualizado": "2026-12-26",
   "itens": [
-    { "titulo": "Cabelos novos e pintas no rosto", "estado": "fazendo" },
     { "titulo": "Conferir a velocidade no celular", "estado": "a fazer" },
     { "titulo": "Testar em celular e iPad de verdade", "estado": "a fazer" },
+    { "titulo": "Descrever apartamentos no wiki", "estado": "a fazer" },
+    { "titulo": "Visitar e comprar apartamentos", "estado": "a fazer" },
+    { "titulo": "Condomínio Hanami e casas prontas", "estado": "a fazer" },
+    { "titulo": "Bichos novos e aquário", "estado": "a fazer" },
     { "titulo": "Testar com mais pessoas online", "estado": "a fazer" },
     { "titulo": "Conferir as moedas no servidor", "estado": "travado" },
     { "titulo": "Analisar o uso com dados reais", "estado": "a fazer" },

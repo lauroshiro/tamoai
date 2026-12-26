@@ -166,9 +166,9 @@ const Casa = (() => {
   function contorna(img) { const W = img.width + 2, H = img.height + 2, c = cv(W, H), g = c.getContext('2d'); g.drawImage(img, 1, 1); const m = g.getImageData(0, 0, W, H), o = new Uint32Array(m.data.buffer), d = o.slice(); for (let i = 0; i < d.length; i++) if (d[i] <= 0xffffff) o[i] = contorno(d, W, H, i % W, i); g.putImageData(m, 0, 0); return c; }
   function sprite(fp, draw, line, ghost, small) {
     const chave = draw.chave && draw.chave + '|' + fp.slice(0, 5) + (line ? 1 : 0), ja = chave && iguais.get(chave); if (ja) return { ...ja, fp, ghost };
-    const W = small ? 80 : 620, H = small ? 200 : 500, ox = small ? 40 : 310, oy = small ? 150 : 230;
+    const torre = fp[2] + fp[5] > (small ? 146 : 226); if (torre) small = false; const W = small ? 80 : 620, H = small ? 200 : torre ? 700 : 500, ox = small ? 40 : 310, oy = small ? 150 : torre ? 430 : 230; // the towers need a taller sheet
     // one sheet of each size is kept to draw on, in plain memory, because every piece is read back once
-    const k = small ? 1 : 0, big = folhas[k] || cv(W, H), g = big.getContext('2d', { willReadFrequently: true }); folhas[k] = null; big.width = W; draw(new Pen(big, ox, oy));
+    const k = small ? 1 : torre ? 2 : 0, big = folhas[k] || cv(W, H), g = big.getContext('2d', { willReadFrequently: true }); folhas[k] = null; big.width = W; draw(new Pen(big, ox, oy));
     const d = new Uint32Array(g.getImageData(0, 0, W, H).data.buffer); folhas[k] = big; let a = W, b = H, c = 0, e = 0;
     for (let y = 0, i = 0; y < H; y++) for (let x = 0; x < W; x++, i++) if (d[i] > 0xffffff) { if (x < a) a = x; if (y < b) b = y; if (x >= c) c = x + 1; e = y + 1; }
     if (line && c) { a = Math.max(0, a - 1); b = Math.max(0, b - 1); c = Math.min(W, c + 1); e = Math.min(H, e + 1); }
@@ -207,7 +207,7 @@ const Casa = (() => {
           // dark jambs where the opening meets the wall, so a doorway reads as one
           const open = v => (w.doors || []).includes(v) || (w.glass || []).includes(v), jamb = [[t - 1, 0, .07], [t + 1, .93, 1]].filter(q => !open(q[0]));
           if (door && H > 40 && jamb.length) seg(0, lz, p => jamb.forEach(([, a, b]) => p.quad(Y ? [[a, T, 0], [b, T, 0], [b, T, lz], [a, T, lz]] : [[T, a, 0], [T, b, 0], [T, b, lz], [T, a, lz]], C.black)), 1);
-          if (pane) seg(0, lz, p => { const q = (y0, y1, z0, z1, k) => p.quad([[T, y0, z0], [T, y1, z0], [T, y1, z1], [T, y0, z1]], k); q(0, 1, 0, lz, C.glass); q(.3, .42, 14, 40, 'rgba(255,255,255,.4)'); q(0, .07, 0, lz, C.black); q(.93, 1, 0, lz, C.black); q(0, 1, 0, 2, C.black); }, 1);
+          if (pane) seg(0, lz, p => { const q = (y0, y1, z0, z1, k) => p.quad(Y ? [[y0, T, z0], [y1, T, z0], [y1, T, z1], [y0, T, z1]] : [[T, y0, z0], [T, y1, z0], [T, y1, z1], [T, y0, z1]], k); q(0, 1, 0, lz, C.glass); q(.3, .42, 14, 40, 'rgba(255,255,255,.4)'); q(0, .07, 0, lz, C.black); q(.93, 1, 0, lz, C.black); q(0, 1, 0, 2, C.black); }, 1);
         } else seg(0, H, p => draw(p, 0), 1);
       }
     });
@@ -537,7 +537,7 @@ const Casa = (() => {
   // places written in tiles of their own island: ponha/muro move them to the shared grid
   const rotulo = (i, q) => { const d = Object.getOwnPropertyDescriptor(i, 'label'); return d?.get ? Object.defineProperty(q, 'label', d) : q; }; // a label that is read each time (the price in the shops) stays so in the copy
   const ponha = (n, l, o = 0) => { const D = n * UP + o; return l.map(i => rotulo(i, { ...i, x: i.x + D, seats: i.seats?.map(s => ({ ...s, x: s.x + D })), lie: i.lie?.map(s => ({ ...s, x: s.x + D })), use: i.use?.map(([x, y, d]) => [x + D, y, d]), slide: i.slide?.map(([x, y]) => [x + D, y]) })); };
-  const muro = (n, l, o = 0) => { const D = n * UP + o; return l.map(w => w.ax === 'Y' ? { ...w, a: w.a + D, b: w.b + D, doors: w.doors?.map(t => t + D) } : { ...w, c: w.c + D }); };
+  const muro = (n, l, o = 0) => { const D = n * UP + o; return l.map(w => w.ax === 'Y' ? { ...w, a: w.a + D, b: w.b + D, doors: w.doors?.map(t => t + D), glass: w.glass?.map(t => t + D) } : { ...w, c: w.c + D }); };
   // the pool table of the games room and the bowling alley; mesa() is Sinuca.mesa(), made on the first click
   const sinuca = (id, x, y, mesa) => I(id, x, y, 4, 2, () => [P([.05, .05, 0, 3.9, 1.9, 22], p => { [[.2, .2], [3.5, .2], [.2, 1.5], [3.5, 1.5]].forEach(([a, b]) => p.box(a, b, 0, .3, .3, 10, '#4d2519')); p.box(.05, .05, 10, 3.9, 1.9, 7, '#6d3a24', '#8a4a2e'); p.flat(.25, .25, 3.5, 1.5, 17, '#2f8a63'); [[.25, .25], [2, .25], [3.7, .25], [.25, 1.7], [2, 1.7], [3.7, 1.7]].forEach(([a, b]) => { const [x, y] = p.pt(a, b, 17); p.oval(x, y, 3, 2, INK); }); [[2.6, 1, '#e2453a'], [2.8, .85, '#ffd35c'], [2.8, 1.15, '#4a86d8'], [3, .7, '#8c79d8'], [3, 1, INK], [3, 1.3, '#67b872'], [1, 1, '#ffffff']].forEach(([a, b, k]) => { const [x, y] = p.pt(a, b, 17); p.px(x - 1, y - 3, 3, 3, k); }); const [x, y] = p.pt(.4, 1.25, 19), [X, Y] = p.pt(.9, 1.05, 19); p.quad([[.1, 1.35, 19], [.9, 1.02, 19], [.9, 1.08, 19], [.1, 1.42, 19]], '#e0b878'); })], { label: 'Sinuca', verb: 'Jogar', acoes: J => [['Jogar sinuca', () => mesa().abrir(J)]], use: [[x + 1, y + 2, 'ny'], [x + 2, y + 2, 'ny'], [x - 1, y + 1, 'px'], [x + 4, y, 'nx']] });
   return { contorna, sizeOf, forget, tira, esquece, isSoft, juntar, isle, wallIsle, bakePlace, bakeSteps, hooks, PLACES, kit: { chama, sinuca, I, P, seat, CHAIR, plant, art, mix, lit, dim, seeded, chair, C, INK, T, ponha, muro },
