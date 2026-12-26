@@ -58,8 +58,8 @@ const TRACO = /^[012]{356}[01]{28}$/, planta = a => a === undefined || Array.isA
 // a fachada (fachada.js): nove valores, ou null
 const LIMITES = [6, 3, 0, 3, 4, 4, 4, 1, 1], fachada = f => f === undefined || f === null || Array.isArray(f) && f.length === 9 && f.every((q, i) => i === 2 ? typeof q === 'string' && /^[01]{25}$/.test(q) : Number.isInteger(q) && q >= 0 && q <= LIMITES[i]);
 const LOTES = 9, TERRA = { compra: 1, grava: 1, devolve: 1 };
-// apartamentos: 40 por prédio; prazos iguais aos de casa/aluguel.js
-const APES = 40, SEMANA = 7 * 864e5, GUARDA_APE = 2 * SEMANA, ADIANTA = 4, APE = { aluga: 1, paga: 1, sai: 1, grava: 1 };
+// apartamentos: 40 por prédio. Dia, juros (10% por dia jogado) e teto (20 diárias) iguais aos de casa/aluguel.js; DIARIAS, o preço de cada planta de casa/apartamentos.js
+const APES = 40, hojeApe = () => Math.floor((Date.now() - 3 * 36e5) / 864e5), DIARIAS = [[30, 30, 40, 40, 40, 50, 50, 50], [70, 70, 70, 100, 100, 100]], somaApe = (v, d) => Math.min(20 * v, Math.ceil(d * 110 / 100) + v), APE = { aluga: 1, paga: 1, deve: 1, planta: 1, sai: 1, grava: 1 };
 const GRUPO = 10, GRUPOS = 40, RECADOS = 300, ZAP = { lista: 1, gente: 1, cria: 1, poe: 1, abre: 1, manda: 1, lida: 1, sai: 1 }, LIMPA = /[\u0000-\u001f\u007f-\u009f\u061c\u200b\u200e\u200f\u2028-\u202e\u2060-\u206f\ufeff]/g;
 
 export default {
@@ -226,18 +226,19 @@ export class Sala extends DurableObject {
     else { if (tem?.u !== id) return { erro: 'fora' }; if (f === 'devolve') novo = { u: '' }; else { if (!objeto(v) || !planta(v.a) || !fachada(v.f)) return { erro: 'pedido' }; novo = { ...v, u: id }; } }
     const s = JSON.stringify(novo); if (s.length > 6000) return { erro: 'pedido' }; return this.poeLote(w, l, novo, s);
   }
-  /* ---------- apartamentos: contratos em predio-0 e predio-1 ({ a: { posição: [conta, nome, pago até] } }), móveis em ape-<conta> ---------- */
-  // o prazo conta no relógio daqui. As moedas ainda são conferidas só na página, como nos terrenos
+  /* ---------- apartamentos: contratos em predio-0 e predio-1 ({ a: { posição: [conta, nome, último dia contado, dívida, planta] } }), móveis em ape-<conta> ---------- */
+  // o dia é o do relógio daqui. As moedas ainda são conferidas só na página, como nos terrenos
   guardaDoc(w, d, novo) { const s = JSON.stringify(novo); if (s.length > 6000) return { erro: 'pedido' }; const t = Date.now(), doc = { v: s, t }; this.sql.exec("INSERT OR REPLACE INTO docs (c, d, t, v) VALUES ('lugares', ?, ?, ?)", d, t, JSON.stringify(doc)); this.todos({ k: 'bd', c: 'lugares', d, v: doc }, w); return { v: novo, d, doc }; }
   predio(p) { const o = this.sql.exec("SELECT v FROM docs WHERE c = 'lugares' AND d = ?", 'predio-' + p).toArray()[0]; try { const v = JSON.parse(JSON.parse(o.v).v); return objeto(v?.a) ? v.a : {}; } catch { return {}; } }
   async ape(w, conta, { f, p, i, v }) {
-    if (!Object.hasOwn(APE, f) || p !== 0 && p !== 1 || !Number.isInteger(i) || i < 0 || i >= APES) return { erro: 'pedido' }; const id = await this.idDono(conta), t = Date.now(), vale = e => Array.isArray(e) && e[2] + GUARDA_APE > t; // daqui em diante não há espera: ninguém entra no meio
-    const a = Object.fromEntries(Object.entries(this.predio(p)).filter(([, e]) => vale(e))), meu = a[i]?.[0] === id, nome = String(v ?? '').replace(LIMPA, ' ').trim().slice(0, 16);
-    if (f === 'aluga') { if (a[i]) return { erro: 'ocupado' }; if ([a, this.predio(1 - p)].some(q => Object.values(q).some(e => vale(e) && e[0] === id))) return { erro: 'ja-tem' }; a[i] = [id, nome, t + SEMANA]; }
+    if (!Object.hasOwn(APE, f) || p !== 0 && p !== 1 || !Number.isInteger(i) || i < 0 || i >= APES) return { erro: 'pedido' }; const id = await this.idDono(conta), hoje = hojeApe(); // daqui em diante não há espera: ninguém entra no meio
+    const a = this.predio(p), meu = a[i]?.[0] === id, nome = String(v?.n ?? '').replace(LIMPA, ' ').trim().slice(0, 16), l = v?.l ?? 0; if ((f === 'aluga' || f === 'planta') && (!Number.isInteger(l) || DIARIAS[p][l] === undefined)) return { erro: 'pedido' };
+    if (f === 'aluga') { if (a[i]) return { erro: 'ocupado' }; if ([a, this.predio(1 - p)].some(q => Object.values(q).some(e => e[0] === id))) return { erro: 'ja-tem' }; a[i] = [id, nome, hoje, 0, l]; }
     else if (!meu) return { erro: 'fora' };
-    else if (f === 'paga') { const ate = Math.max(t, a[i][2]) + SEMANA; if (ate > t + ADIANTA * SEMANA) return { erro: 'adiantado' }; a[i] = [id, nome || a[i][1], ate]; }
-    else if (f === 'sai') delete a[i];
-    else { if (!objeto(v) || !Array.isArray(v.m) || v.m.length > 90 || a[i][2] < t) return { erro: 'pedido' }; return this.guardaDoc(w, 'ape-' + id, { m: v.m, i: String(v.i ?? '').slice(0, 9), f: String(v.f ?? '').slice(0, 9) }); }
+    else if (f === 'paga' || f === 'deve') { const d = a[i][3] || 0; if (a[i][2] >= hoje && (f === 'deve' || !d)) return { erro: 'pago' }; a[i] = [id, nome || a[i][1], hoje, f === 'deve' ? somaApe(DIARIAS[p][a[i][4]], d) : 0, a[i][4]]; }
+    else if (f === 'planta') a[i] = [...a[i].slice(0, 4), l];
+    else if (f === 'sai') { if (a[i][3]) return { erro: 'deve' }; delete a[i]; }
+    else { if (!objeto(v) || !Array.isArray(v.m) || v.m.length > 90) return { erro: 'pedido' }; return this.guardaDoc(w, 'ape-' + id, { m: v.m, i: String(v.i ?? '').slice(0, 9), f: String(v.f ?? '').slice(0, 9) }); }
     return this.guardaDoc(w, 'predio-' + p, { a });
   }
   /* ---------- WhatsUp: conversas privadas ---------- */

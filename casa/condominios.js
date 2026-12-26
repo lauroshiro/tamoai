@@ -8,8 +8,8 @@ const Condominios = (() => {
   const art = (w, h, f) => Casa.kit.art(w, h, r => f(r, w, h));
   const ANDARES = 10, POR_ANDAR = 4, W = 12, T = 88, A = 22, H = T + ANDARES * A + 8;
   const PREDIOS = [
-    { id: 'ipes', n: 85, nome: 'Residencial dos Ipês', letreiro: 'RESIDENCIAL DOS IPES', onde: 'na Avenida dos Ipês', rua: 88, x: 14, atras: 87, y: 14, d: 6, cor: '#e9d9c3', faixa: '#b5654a', letra: '#ffe9c0', guarda: '#d98f6a', teto: '#b9a68e' },
-    { id: 'central', n: 86, nome: 'Edifício Central', letreiro: 'EDIFICIO CENTRAL', onde: 'no centro, atrás da pracinha', rua: 57, x: 72, atras: 53, y: 15, d: 5, cor: '#c9d6dc', faixa: '#2f4f6f', letra: '#ffe08a', guarda: '#7fb4c8', teto: '#8d9aa3' }
+    { id: 'ipes', n: 85, nome: 'El Meridiano', letreiro: 'EL MERIDIANO', onde: 'na Avenida dos Ipês', rua: 88, x: 14, atras: 87, y: 14, d: 6, cor: '#e9d9c3', faixa: '#b5654a', letra: '#ffe9c0', guarda: '#d98f6a', teto: '#b9a68e' },
+    { id: 'central', n: 86, nome: 'Royal Parc', letreiro: 'ROYAL PARC', onde: 'no centro, atrás da pracinha', rua: 57, x: 72, atras: 53, y: 15, d: 5, cor: '#c9d6dc', faixa: '#2f4f6f', letra: '#ffe08a', guarda: '#7fb4c8', teto: '#8d9aa3' }
   ];
   const ACESA = ['#ffd98a', '#ffd77a', '#fff6d0'], APAGADA = ['#3c5468', '#465f68', '#35495f'];
 
@@ -64,7 +64,7 @@ const Condominios = (() => {
   Casa.juntar({ n: 0, zones: {}, walls: [], items: [
     ...por(87, [...[0, 5, 10, 15].map((y, i) => sebe('cdSn' + i, 0, y, 5, 1)), ...[1, 5, 9].map((x, i) => sebe('cdN' + i, x, 19, 4)), sebe('cdN3', 27, 19, 4)]),
     ...por(88, [pilar('cdPa', 0, 0), pilar('cdPb', 0, 13), viga('cdViga', 0, 1, 12, 'RUA DOS BORDOS'), guarita('cdGuarita', 0, 6), cancela('cdCa', 0, 3), cancela('cdCb', 0, 9), sebe('cdSm0', 0, 14, 3, 1), sebe('cdSm1', 0, 17, 3, 1), ...ipes.map((x, i) => arvore('cdI' + i, x, 6, 1)),
-      ...[[1, 4], [5, 4], [9, 1], [14, 4], [18, 4], [22, 4], [26, 4], [34, 5], [39, 5]].map(([x, n], i) => sebe('cdS' + i, x, 13, n)), portao('cdPortao', 10, 13), ...pos.map((x, i) => poste('cdPo' + i, x, 12)), poste('cdPo4', 5, 1), banco('cdB0', 8, 1, 'py'), banco('cdB1', 28, 1, 'py'), placa('cdPlaca', 43, 2, 'AV DOS IPES', '“Avenida dos Ipês. Residencial, Geep e, no fim, a Rua dos Bordos.”')]),
+      ...[[1, 4], [5, 4], [9, 1], [14, 4], [18, 4], [22, 4], [26, 4], [34, 5], [39, 5]].map(([x, n], i) => sebe('cdS' + i, x, 13, n)), portao('cdPortao', 10, 13), ...pos.map((x, i) => poste('cdPo' + i, x, 12)), poste('cdPo4', 5, 1), banco('cdB0', 8, 1, 'py'), banco('cdB1', 28, 1, 'py'), placa('cdPlaca', 43, 2, 'AV DOS IPES', '“Avenida dos Ipês. El Meridiano, Geep e, no fim, a Rua dos Bordos.”')]),
     ...por(89, [0, 5, 10, 15].map((y, i) => sebe('cdSs' + i, 0, y, 5, 1)))
   ] });
   Casa.PLACES[88].lamps.push(...pos.map(x => [x, 12, 90]), [5, 1, 90], [1, 6, 70]);
@@ -84,7 +84,9 @@ const Condominios = (() => {
       floor: (x, y) => { const a = Math.floor(x), b = Math.floor(y), u = x - a, v = y - b; if (x > 5.7 && x < 9.3 && y > 1) return x < 5.86 || x > 9.14 ? dim(F, .3) : lit(F, .12); return u < .05 || v < .05 ? '#c9bfae' : (a + b) % 2 ? '#efe8dc' : '#e2d8c8'; },
       walls: muro(n, [{ id: k + 'Fundo', ax: 'Y', c: 0, a: 0, b: 14, h: 70, tall: () => true, face }, { id: k + 'Lado', ax: 'X', c: 0, a: 0, b: 10, h: 70, tall: () => true, face }]),
       items: ponha(n, [elevador, caixas, balcao, sofa(k + 'Sofa', 12, 3, 'nx'), mesinha, saida, I(k + 'V1', 4, 0, 1, 1, () => plant('#c4562f', true)), I(k + 'V2', 12, 1, 1, 1, () => plant('#fffaf0', true)), I(k + 'V3', 1, 8, 1, 1, () => plant('#c4562f', true))]),
-      gente: [{ ...porteiro, rota: [[3, 3, 14, 'sw'], [4, 6, 8, 's'], [3, 5, 10, 'sw']], falas: { oi: ['Bem-vindo! Procurando apartamento?', 'Oi! O elevador é logo ali no fundo.'], papo: ['São dez andares, com quatro apartamentos em cada um.', 'O painel do elevador mostra o que está vago e o que já tem morador.', 'O aluguel vale para uma pessoa por vez, e cada conta aluga um apartamento só.', 'Os móveis que você compra nas lojas vão para o seu apartamento. Eles são seus, não do prédio.'], sozinho: ['Dez andares… ainda bem que tem elevador.', 'Encomenda para o 72.', 'Que movimento hoje!'] } }] });
+      gente: [{ ...porteiro, rota: [[3, 3, 14, 'sw'], [4, 6, 8, 's'], [3, 5, 10, 'sw']], falas: { oi: ['Bem-vindo! Procurando apartamento?', 'Oi! O elevador é logo ali no fundo.'], papo: ['São dez andares, com quatro apartamentos em cada um.', ...(p ? ['Já foi no andar de lazer? Tem piscina, academia e área kids. É só chamar o elevador.'] : []), 'O painel do elevador mostra o que está vago e o que já tem morador.', 'O aluguel vale para uma pessoa por vez, e cada conta aluga um apartamento só.', 'Os móveis que você compra nas lojas vão para o seu apartamento. Eles são seus, não do prédio.'], sozinho: ['Dez andares… ainda bem que tem elevador.', 'Encomenda para o 72.', 'Que movimento hoje!'] } }] });
   });
-  return { PREDIOS, ANDARES, POR_ANDAR, SAIDA };
+  // the leisure floor of Royal Parc (lugares/lazer.js), up the same lift
+  const LAZER = 84; Cidade.PAI[LAZER] = 86; Cidade.PORTAS.lzElev = [86, [86 * UP + 6, 1], 'sw', true];
+  return { LAZER, PREDIOS, ANDARES, POR_ANDAR, SAIDA };
 })();
