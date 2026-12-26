@@ -13,7 +13,7 @@ const Planta = (() => {
   // [name, colour on the board, tiled floor and walls]
   const TIPOS = {
     sala: ['Sala', '#f3e2ab'], cozinha: ['Cozinha', '#f2c9a0', 1], jantar: ['Sala de jantar', '#f0d3b8'], quarto: ['Quarto', '#cfd9f0'], banheiro: ['Banheiro', '#bfe0dc', 1], lavanderia: ['Lavanderia', '#d3e6ea', 1],
-    escritorio: ['Escritório', '#d8d0c0'], atelie: ['Ateliê', '#f2d0d6'], jogos: ['Sala de jogos', '#dcd3ea'], closet: ['Closet', '#e8d8e8'], corredor: ['Corredor', '#e9e4d8'], comodo: ['Cômodo', '#fffaf0']
+    escritorio: ['Escritório', '#d8d0c0'], atelie: ['Ateliê', '#f2d0d6'], jogos: ['Sala de jogos', '#dcd3ea'], closet: ['Closet', '#e8d8e8'], corredor: ['Corredor', '#e9e4d8'], varanda: ['Varanda', '#d5e3c4'], comodo: ['Cômodo', '#fffaf0']
   };
 
   /* ---------- the edges of the grid ---------- */
@@ -138,7 +138,7 @@ const Planta = (() => {
       const e = pinta(), c = custo(o.atual, p), mudou = !igual(p, o.atual), falta = c.total - o.moedas(), perde = mudou && !e ? o.perde(p) : 0; o.guarda(mudou ? copia(p) : null);
       barra.replaceChildren(...Object.keys(NOMES).map(k => { const b = bt(NOMES[k], () => { usa = k; tudo(); }, usa === k ? FORTE : ''); b.setAttribute('aria-pressed', usa === k); return b; }));
       const d = bt('Desfazer', () => { p = volta.pop(); tudo(); }); d.disabled = !volta.length; barra.append(d); tipos.style.display = usa === 'comodo' ? 'flex' : 'none';
-      tipos.replaceChildren(...Object.entries(TIPOS).map(([k, t]) => { const b = bt(t[0], () => { tipo = k; tudo(); }, `background:${t[1]};color:#1d2130;` + (tipo === k ? 'box-shadow:inset 0 0 0 3px #1d2130;font-weight:700' : '')); b.setAttribute('aria-pressed', tipo === k); return b; }));
+      tipos.replaceChildren(...Object.entries(TIPOS).filter(([k]) => k !== 'varanda').map(([k, t]) => { const b = bt(t[0], () => { tipo = k; tudo(); }, `background:${t[1]};color:#1d2130;` + (tipo === k ? 'box-shadow:inset 0 0 0 3px #1d2130;font-weight:700' : '')); b.setAttribute('aria-pressed', tipo === k); return b; }));
       aviso.textContent = recado || (e ? e.texto : AJUDA[usa]); aviso.style.fontWeight = recado || e ? 700 : 400; tela.setAttribute('aria-label', 'Planta: ' + comodos(p).lista.map(q => q.nome).join(', ') + '. Setas movem o ponto, Enter usa a ferramenta.');
       const n = (q, a, b) => q ? [q + ' ' + (q === 1 ? a : b)] : [], partes = [...n(c.paredes, 'pedaço de parede', 'pedaços de parede'), ...n(c.portas, 'porta', 'portas'), ...n(c.janelas, 'janela', 'janelas')];
       conta.replaceChildren(el('p', mudou ? 'Esta reforma: ' + o.din(c.total) : 'A planta de hoje', 'margin:0;font-size:20px;font-weight:700'), el('p', [partes.length ? partes.join(', ') + '.' : '', c.tira ? 'Derrubar é de graça, mas o material não volta.' : '', perde ? (perde === 1 ? 'Um móvel não cabe mais e volta' : perde + ' móveis não cabem mais e voltam') + ' para a sua lista.' : ''].filter(Boolean).join(' ') || `Parede: ${PRECOS.parede} por pedaço. Porta: ${PRECOS.porta}. Janela: ${PRECOS.janela}.`, 'margin:0'), el('p', 'Você tem ' + o.din(o.moedas()) + '.' + (mudou && falta > 0 ? ' Faltam ' + o.din(falta) + '. O desenho fica guardado.' : ''), 'margin:0'));

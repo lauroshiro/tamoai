@@ -18,9 +18,9 @@ const Aluguel = (() => {
   const chaveDe = u => 'ape-' + String(u).replace(/[^\w-]/g, '').slice(0, 34);
 
   /* ---------- the ready-made plans (apartamentos.js) ---------- */
-  const PLANTAS = Apartamentos.PLANTAS, TIPOS = Apartamentos.TIPOS, planta = v => PLANTAS[v.ap - 1][v.l] || PLANTAS[v.ap - 1][0], minha = n => PLANTAS[predioDe(n)][contrato(n)?.[4] || 0], entrada = n => minha(n).tam[1] - 2;
+  const PLANTAS = Apartamentos.PLANTAS, TIPOS = Apartamentos.TIPOS, planta = v => PLANTAS[v.ap - 1][v.l] || PLANTAS[v.ap - 1][0], minha = n => PLANTAS[predioDe(n)][contrato(n)?.[4] || 0], entrada = n => minha(n).tam[1] - 2, ent = n => minha(n).ent;
   // one button for each plan, under the name and the rent of its type
-  const escolhe = (p, atual, f) => { const s = el('div', '', 'display:grid;gap:12px'); TIPOS[p].forEach((t, i) => { const d = el('div', '', 'display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px'); PLANTAS[p].forEach((o, l) => { if (o.tipo !== i) return; const b = bt('', () => f(l), 'display:grid;gap:4px;align-content:start;justify-items:start;text-align:left;padding:8px;' + (l === atual ? 'background:#f2b13c' : '')); b.append(Apartamentos.mini(o), el('b', o.nome)); if (atual !== undefined) b.setAttribute('aria-pressed', l === atual); b.setAttribute('aria-label', t.nome + ', planta ' + o.nome + ', ' + din(o.preco) + ' por dia'); b.dataset.planta = l; d.append(b); }); s.append(el('b', t.nome + ': ' + din(t.preco) + ' por dia'), d); }); return s; };
+  const escolhe = (p, atual, f) => { const s = el('div', '', 'display:grid;gap:12px'); TIPOS[p].forEach((t, i) => { const d = el('div', '', 'display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:8px'); PLANTAS[p].forEach((o, l) => { if (o.tipo !== i) return; const b = bt('', () => f(l), 'display:grid;gap:4px;align-content:start;justify-items:start;text-align:left;padding:8px;' + (l === atual ? 'background:#f2b13c' : '')); b.append(Apartamentos.mini(o), el('b', o.nome)); if (atual !== undefined) b.setAttribute('aria-pressed', l === atual); b.setAttribute('aria-label', t.nome + ', planta ' + o.nome + ', ' + din(o.preco) + ' por dia'); b.dataset.planta = l; d.append(b); }); s.append(el('b', t.nome + ': ' + din(t.preco) + ' por dia'), d); }); return s; };
 
   /* ---------- contracts ---------- */
   function chega(p, v) {
@@ -54,11 +54,11 @@ const Aluguel = (() => {
   const saguao = p => [PREDIOS[p].n * UP + 7, 1];
   async function vai(n) {
     const e = contrato(n); if (!e) return; const meu = e[0] === M().eu; if (!await abre(n)) return J.diz('O elevador parou. Tente de novo.');
-    [0, .12, .24].forEach((t, i) => J.bip(520 + i * 130, .1, 'triangle', .05, t)); G.vai((100 + n) * UP + 4, entrada(n), 'ne', meu ? 'Lar, doce lar!' : 'Apartamento ' + numero(n) + ', de ' + e[1] + '.');
+    [0, .12, .24].forEach((t, i) => J.bip(520 + i * 130, .1, 'triangle', .05, t)); G.vai((100 + n) * UP + ent(n), entrada(n), 'ne', meu ? 'Lar, doce lar!' : 'Apartamento ' + numero(n) + ', de ' + e[1] + '.');
   }
   // for people walking from the lobby to an apartment (jogo.js): the lift works as the door
   const porta = (a, b) => { if (Condominios.LAZER.some(l => l[0] === b) && a === PREDIOS[1].n) return { id: 'elevador', use: [[a * UP + 6, 0, 'ny'], [a * UP + 7, 0, 'ny']], para: b }; const n = b - 100; return ehApe(n) && a === PREDIOS[predioDe(n)].n ? { id: 'elevador', use: [[a * UP + 6, 0, 'ny'], [a * UP + 7, 0, 'ny']], para: b } : null; };
-  const chegadaEm = b => [b, [b * UP + 4, entrada(b - 100)], 'ne'], paiDe = b => PREDIOS[predioDe(b - 100)].n;
+  const chegadaEm = b => [b, [b * UP + ent(b - 100), entrada(b - 100)], 'ne'], paiDe = b => PREDIOS[predioDe(b - 100)].n;
 
   /* ---------- panels ---------- */
   const el = (...a) => M().el(...a), bt = (...a) => M().bt(...a), p_ = t => el('p', t, 'margin:0'), ESCURO = 'background:#1d2130;color:#fff;font-weight:700', AMARELO = 'background:#f2b13c;font-weight:700';
@@ -72,7 +72,7 @@ const Aluguel = (() => {
     const p = predioDe(n), o = PREDIOS[p]; if (!M().eu) return M().pergunta('Alugar é para quem tem conta', 'O contrato fica no nome da sua conta. Crie uma, é só um usuário e um PIN, e volte aqui.', 'Criar ou entrar', () => window.claude.conta.abre());
     if (meuN()) return J.diz('Você já mora no ' + numero(meuN()) + ' do ' + PREDIOS[predioDe(meuN())].nome + '. Devolva o seu antes de mudar: os móveis vão junto.');
     const box = el('div', '', 'display:grid;gap:12px;max-width:640px'), fecha = J.painel('Alugar o ' + numero(n), box); let ocupado = false;
-    box.append(p_(o.nome + ', ' + o.onde + '. O aluguel é por dia, só nos dias em que você jogar, e o de hoje é pago agora. Se faltar moeda, o dia vira dívida com ' + JUROS + '% de juros por dia jogado. Você tem ' + din(J.moedas) + '.'), el('h3', 'Escolha a planta para alugar', 'margin:0;font-size:18px'), escolhe(p, undefined, async l => {
+    box.append(p_(o.nome + ', ' + o.onde + '. O aluguel é por dia, só nos dias em que você jogar, e o de hoje é pago agora. Se faltar moeda, o dia vira dívida com ' + JUROS + '% de juros por dia jogado. Você tem ' + din(J.moedas) + '. Já vêm prontos a cozinha, os banheiros e a área de serviço; os outros móveis do desenho são só sugestão.'), el('h3', 'Escolha a planta para alugar', 'margin:0;font-size:18px'), escolhe(p, undefined, async l => {
       if (ocupado) return; ocupado = true; const ok = await M().cobra(PLANTAS[p][l].preco, () => pede('aluga', n, { l })); ocupado = false; if (!ok) return; fecha(); J.anuncia('Aluguei um apartamento!'); J.conta('aluguel'); if (await abre(n)) await arranja(n); await vai(n); }), p_('Dá para trocar de planta depois.'));
   }
   // changes the plan of my apartment. A dearer one costs the difference of today
@@ -98,7 +98,7 @@ const Aluguel = (() => {
       box.append(secao('Móveis', p_('O que você comprou na Topstop e na MeloyRerlin entra aqui.'), aqui ? bt('Arrumar os móveis', () => { fecha(); M().arruma(n); }, AMARELO) : bt('Ir para o meu apartamento', () => { fecha(); vai(n); }, AMARELO)));
       if (!aqui) box.append(p_('Para mudar as cores e a planta, entre no apartamento.')); else {
         const s = secao('Cores'), linha = (t, k) => { const d = el('div', '', 'display:flex;flex-wrap:wrap;gap:6px;align-items:center'); d.append(el('span', t, 'flex:0 0 72px')); M().CORES[k].forEach(c => { const b = bt('', async () => { if (await M().grava(n, o => { o.cor[k] = c; })) pinta(); }, `width:34px;min-height:34px;padding:0;background:${c};` + (q.cor[k] === c ? 'box-shadow:inset 0 0 0 3px #fff,inset 0 0 0 5px #1d2130' : '')); b.setAttribute('aria-label', t + ' ' + c); b.setAttribute('aria-pressed', q.cor[k] === c); d.append(b); }); s.append(d); }; linha('Parede', 'i'); linha('Piso', 'f'); box.append(s);
-        box.append(secao('Planta', p_('Só as plantas prontas do prédio: não dá para criar cômodos. Uma mais cara cobra hoje a diferença. O que não couber volta para a sua lista.'), escolhe(p, e[4], async l => { if (l === e[4]) return; if (await troca(n, l)) { fecha(); G.vai((100 + n) * UP + 4, entrada(n), 'ne', 'Planta nova: ' + PLANTAS[p][l].nome + '.'); } })));
+        box.append(secao('Planta', p_('Só as plantas prontas do prédio: não dá para criar cômodos. Os móveis do desenho são só sugestão. Uma mais cara cobra hoje a diferença. O que não couber volta para a sua lista.'), escolhe(p, e[4], async l => { if (l === e[4]) return; if (await troca(n, l)) { fecha(); G.vai((100 + n) * UP + ent(n), entrada(n), 'ne', 'Planta nova: ' + PLANTAS[p][l].nome + '.'); } })));
       }
       box.append(secao('Mudança', bt('Devolver o apartamento', () => { fecha(); M().pergunta('Devolver o ' + numero(n) + '?', 'O apartamento volta a ficar vago na hora. O aluguel de hoje não volta. Os móveis ficam guardados e aparecem no próximo apartamento que você alugar.', 'Devolver', async () => { if (await pede('sai', n)) J.diz('Apartamento devolvido. Seus móveis ficam guardados.'); }); })));
     })();
