@@ -1,11 +1,11 @@
-/* o resumo público: os totais do jogo e, em "jogadores", o que cada conta mostra a todos: nome da conta, nome do personagem, tempo de jogo e rosto.
+/* Resumo interno do dono. A rota pública seleciona apenas os totais.
    Nada mais de uma pessoa sai daqui: nem conversa, nem PIN, nem moedas, nem por onde ela andou.
    Fica fora de servidor.js porque o Worker só pode exportar a página e a Sala.
-   contas: [{ u, nome, criada, dia, dados }], fotos: [{ u, dia, v }] em ordem de dia, rostos: Map de u para o endereço da imagem. Os contadores só crescem, então o tempo de um dia é a diferença entre duas fotos seguidas.
+   contas: [{ u, nome, criada, dia, dados }], fotos: [{ u, dia, v }] em ordem de dia, rostos: Map de u para o identificador da imagem. Os contadores só crescem, então o tempo de um dia é a diferença entre duas fotos seguidas.
    A primeira foto de uma conta mais velha é só ponto de partida: não se sabe em que dias aquele tempo foi jogado. */
 const DIA = 864e5, JOGADORES = 100, INVISIVEL = /[\u0000-\u001f\u007f-\u009f\u061c\u200b\u200e\u200f\u2028-\u202e\u2060-\u206f\ufeff]/g;
 const personagem = dados => { try { const n = JSON.parse(JSON.parse(dados).eu).name; return typeof n === 'string' && [...n.replace(INVISIVEL, ' ').trim()].slice(0, 20).join('').trim() || null; } catch { return null; } };
-export const resumoPublico = (contas, fotos, { dia, paraAnalise, rostos = new Map(), agora = Date.now() }) => {
+export const resumoInterno = (contas, fotos, { dia, paraAnalise, rostos = new Map(), agora = Date.now() }) => {
   const hoje = dia(agora), dias = Array.from({ length: 7 }, (_, i) => dia(agora - (6 - i) * DIA)), seg = Object.fromEntries(dias.map(d => [d, 0])), jogou = Object.fromEntries(dias.map(d => [d, new Set()])), lugares = {}, por = new Map(), jogadores = []; let total = 0;
   for (const f of fotos) { let v = f.v; if (typeof v === 'string') try { v = JSON.parse(v); } catch { continue; } if (por.has(f.u)) por.get(f.u).push([f.dia, v?.n?.tempo || 0]); else por.set(f.u, [[f.dia, v?.n?.tempo || 0]]); }
   for (const c of contas) {

@@ -47,8 +47,14 @@ Para ajudar quem esquece o PIN, crie outro segredo, chamado `DONO`, com pelo men
 
 ### Resumo público
 
-`GET /ao-vivo/resumo` devolve, sem senha: quem está online, contas, ativos e tempo de jogo por dia, lugares mais visitados e a versão no ar. Em `jogadores` vão até 100 contas, da que mais jogou para a que menos jogou, com o nome da conta, o nome do personagem, o tempo de jogo total e de hoje, em segundos, e o endereço do rosto. Não leva conversas nem PIN. É o que o widget da Tela de Início lê.
+`GET /ao-vivo/resumo` devolve sem senha apenas totais, contagem de conexões online, lugares mais visitados e versão. O widget pode usar esses totais. O campo `jogadores` continua sendo uma lista, agora sempre vazia. Em grupos pequenos, os totais ainda podem dar pistas sobre a atividade de uma pessoa.
 
-O rosto é um PNG de 128 por 128 que o próprio jogo desenha e envia. Ele abre em `/ao-vivo/rosto.png?j=...`, em que `j` é um código que não revela a conta.
+### Resumo do dono
+
+Use `POST /ao-vivo/dono` com JSON contendo `dono` (segredo DONO) e `fazer` igual a `resumo`. A resposta inclui até 100 jogadores com nome de conta, personagem, segundos totais e de hoje e identificador de rosto. Para ler o PNG, envie outra requisição à mesma rota com `dono`, `fazer` igual a `rosto` e `j` igual ao identificador. Não coloque DONO no widget, em links ou nos arquivos públicos. O antigo GET de rostos deixa de funcionar. Cópias já armazenadas em cache podem durar até 24 horas.
+
+### Validação e testes
+
+O servidor aceita saldos inteiros de 0 a 99.999 em texto ou uma conta ainda sem saldo. Ainda falta validar a origem dos ganhos e gastos. Rode `node --test tests/*.mjs` com Node 24 para testar as rotas localmente.
 
 Para testar no computador, ponha `SENHA=alguma-coisa` em um arquivo `.dev.vars` e rode `npx wrangler dev`.

@@ -2,14 +2,13 @@
    POST /ao-vivo/entrar {senha}   confere a senha (segredo SENHA) e devolve um passe
    POST /ao-vivo/conta {fazer, ...}   contas de jogador, só com o passe (cabeçalho x-passe):
      criar {u, pin, dados}, entrar {u, pin}, trocar {s, pin, novo}, ler {s}, salvar {s, dados, base}, sair {s}
-   POST /ao-vivo/dono {dono, fazer: 'lista' | 'criar' | 'pin' | 'alfa' | 'lar' | 'dados', u, v}   só com o segredo DONO: vê os usuários, cria conta, dá PIN provisório
+   POST /ao-vivo/dono {dono, fazer: 'lista' | 'criar' | 'pin' | 'alfa' | 'lar' | 'dados' | 'resumo' | 'rosto', u, v}   só com o segredo DONO: vê os usuários, cria conta, dá PIN provisório
      e escolhe quem vê o visual novo na tela de início (alfa, v: 1 ou 0)
      e quem é dono da casa original da rua (lar, v: 1 ou 0)
      dados: números de jogo de todas as contas, sem usuário, conversa nem PIN, para análise
    GET  /ao-vivo/resumo           público e sem senha: totais do jogo (online, contas, ativos, tempo por dia, lugares), a versão no ar
-     e "jogadores": nome da conta, nome do personagem, tempo total e de hoje e o endereço do rosto. É o que o widget da Tela de Início lê. Nunca leva conversa nem PIN
    POST /ao-vivo/rosto            corpo: o PNG do rosto (rosto.js); cabeçalhos x-passe e x-sessao. A página desenha, porque aqui não há canvas. Um por conta
-   GET  /ao-vivo/rosto.png?j=ID   público: o rosto de uma conta. O ID é um resumo com sal secreto, nunca o usuário
+   POST /ao-vivo/dono com fazer 'resumo' inclui jogadores; 'rosto' recebe j e devolve PNG.
    GET  /ao-vivo/sala             WebSocket; subprotocolos "tamo" e o passe
    O resto são os arquivos do jogo, servidos direto. Mudar a SENHA invalida todos os passes.
 
@@ -26,7 +25,7 @@
    A Sala dorme quando ninguém manda nada; ao acordar, pede a presença de todos de novo (rep). */
 import { DurableObject } from 'cloudflare:workers';
 import { Juiz } from './xadrez-juiz.js';
-import { resumoPublico } from './resumo.js';
+import { resumoInterno } from './resumo.js';
 import { pngDeRosto, PESO } from './rosto.js';
 
 const PESSOAS = 40, TEXTO = 9000, GUARDA = 350, OBJETOS = 400;
@@ -44,7 +43,10 @@ const sorteio = n => hex(crypto.getRandomValues(new Uint8Array(n))), chaveDe = u
 const embaralha = async (pin, sal) => hex(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: new TextEncoder().encode(sal), iterations: 100000 }, await crypto.subtle.importKey('raw', new TextEncoder().encode(pin), 'PBKDF2', false, ['deriveBits']), 256));
 const facil = p => /^(\d)\1+$/.test(p) || '01234567890123456789'.includes(p) || '98765432109876543210'.includes(p);
 // o que a página pode guardar na conta: textos curtos com nomes conhecidos
-const dadosDe = v => { if (!objeto(v)) return null; const l = Object.entries(v); if (l.length > 200 || !l.every(([k, x]) => ITEM.test(k) && typeof x === 'string')) return null; const s = JSON.stringify(v); return s.length > DADOS ? null : s; };
+const dadosDe = v => { if (!objeto(v)) return null;
+  // A carteira é um inteiro serializado pelo jogo. Contas novas podem não ter saldo ainda.
+  if (Object.hasOwn(v, 'moedas') && (typeof v.moedas !== 'string' || !/^(0|[1-9][0-9]{0,4})$/.test(v.moedas))) return null;
+  const l = Object.entries(v); if (l.length > 200 || !l.every(([k, x]) => ITEM.test(k) && typeof x === 'string')) return null; const s = JSON.stringify(v); return s.length > DADOS ? null : s; };
 
 // para a análise: só números com nomes conhecidos; nenhum texto escrito por alguém passa daqui
 const dia = t => new Date(t - 108e5).toISOString().slice(0, 10), FOTOS = 400; // dia no horário de Brasília; fotos guardadas por 400 dias
@@ -110,7 +112,10 @@ export class Sala extends DurableObject {
     }
     if (u.pathname === '/ao-vivo/dono' && req.method === 'POST') {
       const chave = (this.env.DONO || '').trim(); if (chave.length < 10) return json({ erro: 'sem-dono' }, 503); if (e.length >= 10) return json({ erro: 'espere' }, 429);
-      const m = await this.pedido(req, 1000); if (!m) return json({ erro: 'pedido' }, 400); return await igual(String(m.dono ?? '').trim(), chave) ? json(await this.dono(m)) : errou();
+      const m = await this.pedido(req, 1000); if (!m) return json({ erro: 'pedido' }, 400); if (!await igual(String(m.dono ?? '').trim(), chave)) return errou();
+      if (m.fazer === 'resumo') return json(this.resumo());
+      if (m.fazer === 'rosto') return this.rosto(m.j);
+      return json(await this.dono(m));
     }
     if (u.pathname === '/ao-vivo/conta' && req.method === 'POST') {
       if (!await igual(req.headers.get('x-passe') || '', await passe(senha))) return json({ erro: 'passe' }, 403);
@@ -119,8 +124,11 @@ export class Sala extends DurableObject {
     if (u.pathname === '/ao-vivo/rosto' && req.method === 'POST') {
       if (!await igual(req.headers.get('x-passe') || '', await passe(senha))) return json({ erro: 'passe' }, 403); const r = await this.poeRosto(req); return json(r, r.erro === 'sessao' ? 403 : r.erro === 'espere' ? 429 : r.erro ? 400 : 200);
     }
-    if (u.pathname === '/ao-vivo/rosto.png' && req.method === 'GET') return this.rosto(u.searchParams.get('j'), u.searchParams.get('v'));
-    if (u.pathname === '/ao-vivo/resumo' && req.method === 'GET') return json(this.resumo());
+    if (u.pathname === '/ao-vivo/resumo' && req.method === 'GET') {
+      // Lista explícita para que novos campos administrativos nunca saiam pelo resumo público.
+      const { formato, feito, contas, ativos, tempo, dias, lugares, online } = this.resumo();
+      return json({ formato, feito, contas, ativos, tempo, dias, lugares, online, jogadores: [] });
+    }
     if (u.pathname !== '/ao-vivo/sala' || req.headers.get('Upgrade') !== 'websocket') return json({ erro: 'nada-aqui' }, 404);
     const [, meu = ''] = (req.headers.get('Sec-WebSocket-Protocol') || '').split(',').map(s => s.trim()), [a, b] = Object.values(new WebSocketPair());
     const recusa = (c, r) => { b.accept(); b.close(c, r); return new Response(null, { status: 101, webSocket: a, headers: { 'Sec-WebSocket-Protocol': 'tamo' } }); };
@@ -161,7 +169,7 @@ export class Sala extends DurableObject {
   }
   // refeito no máximo uma vez por minuto; quem está online é sempre de agora
   resumo() {
-    if (!(Date.now() - this.resumoT < 6e4)) { this.resumoV = resumoPublico(this.sql.exec('SELECT u, nome, criada, dia, dados FROM contas').toArray(), this.sql.exec('SELECT u, dia, v FROM fotos WHERE dia >= ? ORDER BY dia', dia(Date.now() - 40 * DIA)).toArray(), { dia, paraAnalise, rostos: new Map(this.sql.exec('SELECT u, id, h FROM rostos').toArray().map(r => [r.u, `/ao-vivo/rosto.png?j=${r.id}&v=${r.h}`])) }); this.resumoT = Date.now(); }
+    if (!(Date.now() - this.resumoT < 6e4)) { this.resumoV = resumoInterno(this.sql.exec('SELECT u, nome, criada, dia, dados FROM contas').toArray(), this.sql.exec('SELECT u, dia, v FROM fotos WHERE dia >= ? ORDER BY dia', dia(Date.now() - 40 * DIA)).toArray(), { dia, paraAnalise, rostos: new Map(this.sql.exec('SELECT u, id FROM rostos').toArray().map(r => [r.u, r.id])) }); this.resumoT = Date.now(); }
     return { ...this.resumoV, online: this.ctx.getWebSockets().filter(w => this.ficha(w).peer).length };
   }
   async poeRosto(req) {
@@ -171,9 +179,9 @@ export class Sala extends DurableObject {
     let sal = await this.ctx.storage.get('sal-rosto'); if (!sal) await this.ctx.storage.put('sal-rosto', sal = sorteio(24)); const id = (await resumo(sal + c.u)).slice(0, 24);
     this.sql.exec('INSERT OR REPLACE INTO rostos (u, id, h, png) VALUES (?, ?, ?, ?)', c.u, id, h, b); this.resumoT = 0; return { v: h };
   }
-  rosto(j, v) {
-    const r = /^[0-9a-f]{24}$/.test(j || '') && this.sql.exec('SELECT h, png FROM rostos WHERE id = ?', j).toArray()[0]; if (!r) return json({ erro: 'nada-aqui' }, 404);
-    return new Response(r.png, { headers: { 'content-type': 'image/png', 'x-content-type-options': 'nosniff', 'cache-control': v === r.h ? 'public, max-age=86400' : 'no-cache' } });
+  rosto(j) {
+    const r = typeof j === 'string' && /^[0-9a-f]{24}$/.test(j || '') && this.sql.exec('SELECT png FROM rostos WHERE id = ?', j).toArray()[0]; if (!r) return json({ erro: 'nada-aqui' }, 404);
+    return new Response(r.png, { headers: { 'content-type': 'image/png', 'x-content-type-options': 'nosniff', 'cache-control': 'private, no-store' } });
   }
   async conta_sair({ s }) { if (typeof s === 'string' && SESSAO.test(s)) this.sql.exec('DELETE FROM sessoes WHERE s = ?', await resumo(s)); return {}; }
   async dono({ fazer, u, v }) {
